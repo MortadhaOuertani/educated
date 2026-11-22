@@ -1,0 +1,79 @@
+<h1>Examens et notes</h1>
+@if (error()) {
+  <p class="edu-error">{{ error() }}</p>
+}
+<div class="actions">
+  <label for="class">Classe</label>
+  <select id="class" name="class" [(ngModel)]="classId" (ngModelChange)="load()">
+    <option value="">Choisir…</option>
+    @for (c of year.classes(); track c.id) {
+      <option [value]="c.id">{{ c.code }}</option>
+    }
+  </select>
+  <label for="period">Semestre</label>
+  <select id="period" name="period" [(ngModel)]="periodId" (ngModelChange)="load()">
+    @for (p of year.year()?.periods ?? []; track p.id) {
+      <option [value]="p.id">{{ p.name.fr }}</option>
+    }
+  </select>
+</div>
+
+@if (classId && periodId) {
+  <h2>Grilles de notes</h2>
+  <table class="data">
+    <tbody>
+      @for (g of grids(); track g.id) {
+        <tr>
+          <td>{{ g.subjectName }}</td>
+          <td>{{ assessmentLabels[g.assessmentType] ?? g.assessmentType }}</td>
+          <td>
+            <span [class]="'badge ' + statuses[g.status].badge">{{ statuses[g.status].label }}</span>
+          </td>
+          <td>
+            @if (canPublish && g.status === 'CONFIRMED') {
+              <button type="button" class="btn" (click)="publishGrid(g)">Publier</button>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td class="edu-muted">Aucune grille pour cette classe.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+
+  <h2>Bulletins</h2>
+  <div class="actions">
+    <button type="button" class="btn btn-secondary" (click)="generate()">Calculer les bulletins</button>
+    <button type="button" class="btn" [disabled]="cards().length === 0" (click)="publishCards()">
+      Publier les bulletins
+    </button>
+  </div>
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Rang</th>
+        <th>Apprenant</th>
+        <th>Moyenne</th>
+        <th>Crédits</th>
+        <th>Appréciation</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (c of cards(); track c.id) {
+        <tr>
+          <td>{{ c.rankInClass }}</td>
+          <td>
+            {{ c.fullName }} <span class="edu-muted">{{ c.matricule }}</span>
+          </td>
+          <td>{{ c.average | number: '1.2-2' }}</td>
+          <td>{{ c.creditsEarned }}</td>
+          <td>{{ c.appreciation }}</td>
+          <td>{{ c.published ? 'Publié' : '' }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}

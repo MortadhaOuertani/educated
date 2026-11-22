@@ -1,0 +1,63 @@
+<h1>Demandes de documents</h1>
+
+<form class="card" (ngSubmit)="submit()">
+  <h2>Nouvelle demande</h2>
+  <div class="form">
+    <div class="field">
+      <label for="type">Document</label>
+      <select id="type" name="type" [(ngModel)]="documentTypeId" required>
+        <option value="">Choisir un document…</option>
+        @for (type of types(); track type.id) {
+          <option [value]="type.id">{{ type.label.fr }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="reason">Motif</label>
+      <input id="reason" name="reason" [(ngModel)]="reason" placeholder="Ex. : dossier de bourse" />
+    </div>
+    <div class="field">
+      <label for="proof">Justificatif (facultatif, PDF/JPG/PNG, 5 Mo)</label>
+      <input id="proof" type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="pickProof($event)" />
+    </div>
+    <button class="btn" type="submit" [disabled]="!documentTypeId || sending()">Envoyer la demande</button>
+  </div>
+  @if (formError()) {
+    <p class="edu-error">{{ formError() }}</p>
+  }
+  @if (sent()) {
+    <p class="edu-success">Votre demande a été déposée.</p>
+  }
+</form>
+
+<h2>Mes demandes</h2>
+@if (requests().length === 0) {
+  <p class="edu-muted">Aucune demande pour le moment.</p>
+} @else {
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Document</th>
+        <th>Langue</th>
+        <th>Demandée le</th>
+        <th>Statut</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (request of requests(); track request.id) {
+        <tr>
+          <td>{{ request.documentType.label.fr }}</td>
+          <td>{{ languages[request.documentType.language] }}</td>
+          <td>{{ request.requestedAt | date: 'dd/MM/yyyy' }}</td>
+          <td>
+            <span [class]="'badge ' + statuses[request.status].badge">{{ statuses[request.status].label }}</span>
+            @if (request.rejectionReason) {
+              <div class="edu-muted">{{ request.rejectionReason }}</div>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <p class="edu-muted">Une demande « Traitée » est prête : retirez votre document à la scolarité.</p>
+}

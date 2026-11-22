@@ -1,0 +1,323 @@
+<h1>Matières et plans d'étude</h1>
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<div class="tabs" role="tablist">
+  <button
+    type="button"
+    role="tab"
+    class="tab"
+    [class.active]="tab() === 'plans'"
+    [attr.aria-selected]="tab() === 'plans'"
+    (click)="tab.set('plans')"
+  >
+    Plans d'étude
+  </button>
+  <button
+    type="button"
+    role="tab"
+    class="tab"
+    [class.active]="tab() === 'subjects'"
+    [attr.aria-selected]="tab() === 'subjects'"
+    (click)="tab.set('subjects')"
+  >
+    Matières
+  </button>
+  <button
+    type="button"
+    role="tab"
+    class="tab"
+    [class.active]="tab() === 'assignments'"
+    [attr.aria-selected]="tab() === 'assignments'"
+    (click)="tab.set('assignments')"
+  >
+    Affectations
+  </button>
+</div>
+
+@switch (tab()) {
+  @case ('plans') {
+    @for (plan of plans(); track plan.id) {
+      <section class="card">
+        <header class="card-header">
+          <strong>{{ plan.code }}</strong>
+          <span>
+            <span class="edu-muted">{{ levelCode()[plan.studyLevelId] }} · semestre {{ plan.semesterNumber }}</span>
+            <span class="badge" [class]="planStatus[plan.status].badge">{{ planStatus[plan.status].label }}</span>
+          </span>
+        </header>
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">Unité</th>
+              <th scope="col">Matière</th>
+              <th scope="col">Coef.</th>
+              <th scope="col">Crédits</th>
+              <th scope="col">Évaluation</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (unit of plan.units; track unit.id) {
+              @for (s of unit.subjects; track s.id; let first = $first) {
+                <tr>
+                  <td>
+                    @if (first) {
+                      <strong>{{ unit.code }}</strong> {{ unit.name.fr }}
+                    }
+                  </td>
+                  <td>
+                    {{ s.subjectName.fr }} <span class="edu-muted">{{ s.subjectCode }}</span>
+                  </td>
+                  <td class="num">{{ s.coefficient }}</td>
+                  <td class="num">{{ s.credits }}</td>
+                  <td>{{ weights(s.assessments) }}</td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+        @if (session.can('StudyPlan', 'WRITE')) {
+          <div class="actions">
+            @if (plan.status !== 'ACTIVE') {
+              <button type="button" class="btn btn-secondary" (click)="setStatus(plan, 'ACTIVE')">Activer</button>
+            }
+            @if (plan.status === 'ACTIVE') {
+              <button type="button" class="btn btn-secondary" (click)="setStatus(plan, 'ARCHIVED')">Archiver</button>
+            }
+          </div>
+        }
+      </section>
+    } @empty {
+      <p class="edu-muted">Aucun plan d'étude.</p>
+    }
+
+    @if (session.can('StudyPlan', 'CREATE')) {
+      <form class="card" (ngSubmit)="createPlan()">
+        <h2>Nouveau plan d'étude</h2>
+        <p class="edu-muted">
+          Une unité d'enseignement pour commencer ; chaque matière reçoit les mêmes poids d'évaluation.
+        </p>
+        <div class="form">
+          <div class="field">
+            <label for="plan-code">Code</label><input id="plan-code" name="code" [(ngModel)]="newPlan.code" required />
+          </div>
+          <div class="field">
+            <label for="plan-level">Niveau</label>
+            <select id="plan-level" name="level" [(ngModel)]="newPlan.studyLevelId" required>
+              <option value="">Choisir…</option>
+              @for (l of levels(); track l.id) {
+                <option [value]="l.id">{{ l.code }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="plan-semester">Semestre</label>
+            <select id="plan-semester" name="semester" [(ngModel)]="newPlan.semesterNumber">
+              <option [ngValue]="1">1</option>
+              <option [ngValue]="2">2</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="unit-code">Code de l'unité</label
+            ><input id="unit-code" name="unitCode" [(ngModel)]="newPlan.unitCode" required />
+          </div>
+          <div class="field">
+            <label for="unit-name">Nom de l'unité</label
+            ><input id="unit-name" name="unitName" [(ngModel)]="newPlan.unitName" required />
+          </div>
+          <div class="field">
+            <label for="w-exam">Poids de l'examen (%)</label
+            ><input id="w-exam" name="exam" type="number" min="0" max="100" [(ngModel)]="newPlan.examWeight" />
+          </div>
+          <div class="field">
+            <label for="w-test">Poids du contrôle continu (%)</label
+            ><input id="w-test" name="test" type="number" min="0" max="100" [(ngModel)]="newPlan.testWeight" />
+          </div>
+        </div>
+        <fieldset class="question">
+          <legend>Matières de l'unité</legend>
+          <div class="check-grid">
+            @for (s of subjects(); track s.id) {
+              <label class="choice">
+                <input
+                  type="checkbox"
+                  [checked]="newPlan.subjectIds.includes(s.id)"
+                  (change)="toggleSubject(s.id, $any($event.target).checked)"
+                />
+                {{ s.name.fr }}
+              </label>
+            }
+          </div>
+        </fieldset>
+        <button
+          class="btn"
+          type="submit"
+          [disabled]="!newPlan.code || !newPlan.studyLevelId || !newPlan.unitCode || newPlan.subjectIds.length === 0"
+        >
+          Créer le plan
+        </button>
+      </form>
+    }
+  }
+
+  @case ('subjects') {
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col">Code</th>
+          <th scope="col">Matière</th>
+          <th scope="col">Coef. par défaut</th>
+          <th scope="col">Crédits par défaut</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (s of subjects(); track s.id) {
+          <tr>
+            <td>
+              <strong>{{ s.code }}</strong>
+            </td>
+            <td>{{ s.name.fr }}</td>
+            <td class="num">{{ s.defaultCoefficient }}</td>
+            <td class="num">{{ s.defaultCredits }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="4" class="edu-muted">Aucune matière.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (session.can('Subject', 'CREATE')) {
+      <form class="card" (ngSubmit)="createSubject()">
+        <h2>Nouvelle matière</h2>
+        <div class="form">
+          <div class="field">
+            <label for="subject-code">Code</label
+            ><input id="subject-code" name="code" [(ngModel)]="newSubject.code" required />
+          </div>
+          <div class="field">
+            <label for="subject-name">Nom</label
+            ><input id="subject-name" name="name" [(ngModel)]="newSubject.name" required />
+          </div>
+          <div class="field">
+            <label for="subject-coef">Coefficient</label
+            ><input
+              id="subject-coef"
+              name="coef"
+              type="number"
+              min="0"
+              step="0.5"
+              [(ngModel)]="newSubject.defaultCoefficient"
+            />
+          </div>
+          <div class="field">
+            <label for="subject-credits">Crédits</label
+            ><input id="subject-credits" name="credits" type="number" min="0" [(ngModel)]="newSubject.defaultCredits" />
+          </div>
+          <button class="btn" type="submit" [disabled]="!newSubject.code || !newSubject.name">Ajouter</button>
+        </div>
+      </form>
+    }
+  }
+
+  @case ('assignments') {
+    <div class="actions">
+      <div class="field">
+        <label for="assign-class">Classe</label>
+        <select id="assign-class" [ngModel]="classId()" (ngModelChange)="selectClass($event)">
+          <option value="">Choisir une classe…</option>
+          @for (c of year.classes(); track c.id) {
+            <option [value]="c.id">{{ c.code }}</option>
+          }
+        </select>
+      </div>
+    </div>
+    @if (classId()) {
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Matière</th>
+            <th scope="col">Type</th>
+            <th scope="col">Heures</th>
+            <th scope="col">Enseignant</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (a of assignments(); track a.id) {
+            <tr>
+              <td>
+                {{ a.subjectName.fr }} <span class="edu-muted">{{ a.subjectCode }}</span>
+              </td>
+              <td>{{ sessionTypes[a.sessionType] ?? a.sessionType }}</td>
+              <td class="num">{{ a.plannedHours }}</td>
+              <td>
+                @if (session.can('TeachingAssignment', 'WRITE')) {
+                  <select
+                    [attr.aria-label]="'Enseignant de ' + a.subjectName.fr"
+                    [ngModel]="a.teacherId ?? ''"
+                    (ngModelChange)="changeTeacher(a, $event)"
+                  >
+                    <option value="">Non affecté</option>
+                    @for (t of teachers(); track t.id) {
+                      <option [value]="t.id">{{ teacherLabel(t) }}</option>
+                    }
+                  </select>
+                } @else {
+                  {{ a.teacherName ?? 'Non affecté' }}
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="edu-muted">Aucune matière affectée à cette classe.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      @if (session.can('TeachingAssignment', 'CREATE')) {
+        <form class="card" (ngSubmit)="createAssignment()">
+          <h2>Affecter une matière</h2>
+          <div class="form">
+            <div class="field">
+              <label for="new-plan-subject">Matière du plan</label>
+              <select id="new-plan-subject" name="planSubject" [(ngModel)]="newAssignment.studyPlanSubjectId" required>
+                <option value="">Choisir…</option>
+                @for (item of classPlanSubjects(); track item.subject.id) {
+                  <option [value]="item.subject.id">{{ item.subject.subjectName.fr }} ({{ item.plan.code }})</option>
+                }
+              </select>
+            </div>
+            <div class="field">
+              <label for="new-type">Type</label>
+              <select id="new-type" name="type" [(ngModel)]="newAssignment.sessionType">
+                <option value="LECTURE">Cours</option>
+                <option value="TUTORIAL">TD</option>
+                <option value="LAB">TP</option>
+                <option value="PROJECT">Projet</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="new-hours">Heures prévues</label
+              ><input id="new-hours" name="hours" type="number" min="1" [(ngModel)]="newAssignment.plannedHours" />
+            </div>
+            <div class="field">
+              <label for="new-teacher">Enseignant</label>
+              <select id="new-teacher" name="teacher" [(ngModel)]="newAssignment.teacherId">
+                <option value="">Plus tard</option>
+                @for (t of teachers(); track t.id) {
+                  <option [value]="t.id">{{ teacherLabel(t) }}</option>
+                }
+              </select>
+            </div>
+            <button class="btn" type="submit" [disabled]="!newAssignment.studyPlanSubjectId">Affecter</button>
+          </div>
+        </form>
+      }
+    }
+  }
+}

@@ -93,10 +93,24 @@ class CommunicationIntegrationTest extends IntegrationTest {
                 .andExpect(status().isCreated());
 
         mvc.perform(get("/api/me/conversations").with(as("student.demo")))
-                .andExpect(jsonPath("$[*].id", hasItem(conversation)));
+                .andExpect(jsonPath("$[*].id", hasItem(conversation)))
+                .andExpect(jsonPath("$[0].otherName").value("TEACHER Demo"));
         mvc.perform(get("/api/me/conversations/" + conversation + "/messages").with(as("student.demo")))
                 .andExpect(jsonPath("$[0].content").value("Bonjour, votre rapport ?"));
         mvc.perform(get("/api/me/conversations/" + conversation + "/messages").with(as("scolarite.agent")))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void studentsWriteOnlyToTheirTeachersAndTheStaff() throws Exception {
+        String teacherUserId = signIn("teacher.demo");
+        String outsider = signIn("someone.else");
+        mvc.perform(get("/api/me/contacts").with(as("student.demo")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.kind == 'TEACHER')].userId", hasItem(teacherUserId)))
+                .andExpect(jsonPath("$[*].userId", not(hasItem(outsider))));
+        mvc.perform(post("/api/me/conversations").with(as("student.demo"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"userId\": \"" + outsider + "\"}"))
+                .andExpect(status().is4xxClientError());
     }
 }

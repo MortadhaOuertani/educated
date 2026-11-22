@@ -31,4 +31,12 @@ export default [
     // Override or add rules here
     rules: {},
   },
+  {
+    // Frontend standard (FRONTEND-STANDARD.md): templates go in their own .html file.
+    files: ['**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      '@angular-eslint/component-max-inline-declarations': ['error', { template: 0, styles: 0 }],
+    },
+  },
 ];

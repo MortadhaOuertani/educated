@@ -3,6 +3,7 @@ package tn.tekup.unitek.vieetablissement.web;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -21,6 +22,7 @@ import tn.tekup.unitek.shared.security.CurrentUser;
 import tn.tekup.unitek.shared.security.CurrentUserProvider;
 import tn.tekup.unitek.vieetablissement.service.CampusService;
 import tn.tekup.unitek.vieetablissement.service.SurveyService;
+import tn.tekup.unitek.vieetablissement.web.CampusViews.MenuDto;
 import tn.tekup.unitek.vieetablissement.web.CampusViews.ReservationDto;
 import tn.tekup.unitek.vieetablissement.web.CampusViews.SurveyDto;
 import tn.tekup.unitek.vieetablissement.web.CampusViews.TicketDto;
@@ -60,6 +62,15 @@ class CampusPortalController {
     @Transactional
     void answer(@PathVariable UUID id, @Valid @RequestBody AnswersRequest r) {
         surveys.respond(id, currentUserProvider.require(), r.answers());
+    }
+
+    /** The canteen menus of the next two weeks, so students and teachers can reserve a meal. */
+    @GetMapping("/api/me/canteen-menus")
+    @Transactional(readOnly = true)
+    List<MenuDto> upcomingMenus() {
+        person();
+        LocalDate today = LocalDate.now();
+        return campus.menus(today, today.plusDays(14)).stream().map(m -> MenuDto.from(m, null)).toList();
     }
 
     @GetMapping("/api/me/meal-reservations")

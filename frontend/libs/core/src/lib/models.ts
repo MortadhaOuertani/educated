@@ -106,7 +106,11 @@ export interface Enrollment {
   enrollmentType: 'NEW' | 'RE_ENROLLMENT' | 'TRANSFER';
   status: 'PENDING' | 'ENROLLED' | 'CANCELLED' | 'TRANSFERRED_OUT';
   repeating: boolean;
-  assignments: { schoolClassId: string; startDate: string; endDate: string | null }[];
+  assignments: {
+    schoolClassId: string;
+    startDate: string;
+    endDate: string | null;
+  }[];
 }
 
 export interface AcademicYear {

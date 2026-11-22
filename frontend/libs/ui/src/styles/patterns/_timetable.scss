@@ -1,0 +1,14 @@
+// Week view of a timetable: one block per day, sessions in a fixed column rhythm (time | subject | room).
+
+.week-day {
+  margin-block-end: var(--edu-space-5);
+}
+
+.week-day h3 {
+  margin: 0 0 var(--edu-space-2);
+  font-size: var(--edu-text-md);
+}
+
+.week-day h3::first-letter {
+  text-transform: uppercase;
+}

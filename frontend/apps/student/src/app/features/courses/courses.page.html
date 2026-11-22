@@ -1,0 +1,68 @@
+<h1>Mes cours</h1>
+@if (error()) {
+  <p class="edu-error">{{ error() }}</p>
+}
+<h2>Matières</h2>
+<table class="data">
+  <thead>
+    <tr>
+      <th>Matière</th>
+      <th>Type</th>
+      <th>Heures</th>
+      <th>Enseignant</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (s of subjects(); track s.id) {
+      <tr>
+        <td>
+          {{ s.subjectName.fr }}
+          <span class="edu-muted">{{ s.subjectCode }}</span>
+        </td>
+        <td>{{ sessionTypes[s.sessionType] ?? s.sessionType }}</td>
+        <td>{{ s.plannedHours }}</td>
+        <td>{{ s.teacherName ?? '—' }}</td>
+      </tr>
+    }
+  </tbody>
+</table>
+
+<h2>Supports de cours</h2>
+@if (materials().length === 0) {
+  <p class="edu-muted">Aucun support publié.</p>
+}
+<table class="data">
+  <tbody>
+    @for (m of materials(); track m.id) {
+      <tr>
+        <td>
+          <strong>{{ m.title }}</strong>
+          <div class="edu-muted">{{ m.subjectName.fr }} · {{ m.materialType }}</div>
+        </td>
+        <td>{{ m.publishedAt | date: 'dd/MM/yyyy' }}</td>
+        <td>
+          <button type="button" class="btn btn-secondary" (click)="download(m)">Télécharger</button>
+        </td>
+      </tr>
+    }
+  </tbody>
+</table>
+
+<h2>Devoirs</h2>
+@if (homework().length === 0) {
+  <p class="edu-muted">Aucun devoir.</p>
+}
+<table class="data">
+  <tbody>
+    @for (h of homework(); track h.id) {
+      <tr>
+        <td>
+          <strong>{{ h.title }}</strong>
+          <div class="edu-muted">{{ h.subjectName.fr }}</div>
+          <div>{{ h.description }}</div>
+        </td>
+        <td>Pour le {{ h.dueDate | date: 'dd/MM/yyyy' }}</td>
+      </tr>
+    }
+  </tbody>
+</table>

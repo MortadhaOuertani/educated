@@ -1,0 +1,102 @@
+<div class="card-header">
+  <h1>Emploi du temps</h1>
+  <span class="edu-muted">Cliquez sur une séance pour faire l'appel ou demander un rattrapage.</span>
+</div>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+
+@if (selected(); as s) {
+  <section class="panel session-bar" aria-labelledby="selected-title">
+    <div class="panel-item">
+      <span class="icon-box tone-blue"><edu-icon name="calendar" /></span>
+      <div class="session-bar-text">
+        <p class="panel-item-title" id="selected-title">{{ s.subjectName }} · {{ s.classCode }}</p>
+        <p class="panel-item-detail">
+          {{ s.date | date: 'EEEE d MMMM' }} · {{ time(s.startTime) }} – {{ time(s.endTime) }} · salle
+          {{ s.roomCode ?? 'à définir' }}
+        </p>
+        <p>
+          @if (s.status === 'CANCELLED') {
+            <span class="badge badge-danger">Annulée</span>
+          } @else if (callStates()[s.id]; as state) {
+            <span class="badge" [class]="callLabel[state].badge">{{ callLabel[state].label }}</span>
+          }
+          @if (s.makeUp) {
+            <span class="badge badge-info">Rattrapage</span>
+          }
+        </p>
+      </div>
+      <div class="actions">
+        @if (s.status !== 'CANCELLED') {
+          <a class="btn" [routerLink]="['/seances', s.id, 'appel']">Faire l'appel</a>
+        }
+        <button type="button" class="btn btn-secondary" (click)="startMakeUp(s)">Demander un rattrapage</button>
+        <button type="button" class="btn btn-secondary" (click)="selected.set(null)">Fermer</button>
+      </div>
+    </div>
+
+    @if (makeUpFor(); as session) {
+      <form class="panel-body" (ngSubmit)="requestMakeUp(session)">
+        <h2>Rattrapage du {{ session.date | date: 'dd/MM/yyyy' }}</h2>
+        <div class="form">
+          <div class="field">
+            <label for="date">Date</label>
+            <input id="date" name="date" type="date" [(ngModel)]="makeUpDate" required />
+          </div>
+          <div class="field">
+            <label for="start">Début</label>
+            <input id="start" name="start" type="time" [(ngModel)]="makeUpStart" required />
+          </div>
+          <div class="field">
+            <label for="end">Fin</label>
+            <input id="end" name="end" type="time" [(ngModel)]="makeUpEnd" required />
+          </div>
+          <div class="field">
+            <label for="reason">Motif</label>
+            <input id="reason" name="reason" [(ngModel)]="makeUpReason" />
+          </div>
+          <div class="actions">
+            <button class="btn" type="submit" [disabled]="!makeUpDate || !makeUpStart || !makeUpEnd">
+              Envoyer la demande
+            </button>
+            <button class="btn btn-secondary" type="button" (click)="makeUpFor.set(null)">Annuler</button>
+          </div>
+        </div>
+      </form>
+    }
+  </section>
+}
+
+<edu-calendar [events]="events()" (rangeChange)="load($event)" (eventSelect)="select($event)" />
+
+<ul class="calendar-legend" aria-label="Légende">
+  <li><span class="legend-dot edu-event-amber"></span>Appel à faire</li>
+  <li><span class="legend-dot edu-event-green"></span>Appel fait</li>
+  <li><span class="legend-dot edu-event-red"></span>Délai de l'appel dépassé</li>
+  <li><span class="legend-dot edu-event-blue"></span>À venir</li>
+  <li><span class="legend-dot edu-event-violet"></span>Rattrapage</li>
+  <li><span class="legend-dot edu-event-cancelled"></span>Annulée</li>
+</ul>
+
+<section class="panel" aria-labelledby="make-ups-title">
+  <div class="panel-head">
+    <h2 id="make-ups-title">Mes demandes de rattrapage</h2>
+  </div>
+  <table class="data">
+    <tbody>
+      @for (r of makeUps(); track r.id) {
+        <tr>
+          <td>{{ r.subjectName.fr }}</td>
+          <td>{{ r.requestedDate | date: 'dd/MM/yyyy' }} · {{ time(r.startTime) }} – {{ time(r.endTime) }}</td>
+          <td>{{ makeUpStatus[r.status] ?? r.status }}</td>
+        </tr>
+      } @empty {
+        <tr>
+          <td class="edu-muted">Aucune demande.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

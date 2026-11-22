@@ -1,0 +1,241 @@
+<h1>Emplois du temps</h1>
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+<div class="actions">
+  <div class="field">
+    <label for="class">Classe</label>
+    <select id="class" name="class" [(ngModel)]="classId" (ngModelChange)="load()">
+      <option value="">Choisir une classe…</option>
+      @for (c of year.classes(); track c.id) {
+        <option [value]="c.id">{{ c.code }}</option>
+      }
+    </select>
+  </div>
+</div>
+
+@if (!classId) {
+  <p class="edu-muted">Choisissez une classe pour voir ses emplois du temps et ses séances.</p>
+} @else {
+  @for (t of timetables(); track t.id) {
+    <section class="card">
+      <header class="card-header">
+        <strong>{{ t.name }} · version {{ t.versionNumber }}</strong>
+        <span class="badge" [class.badge-success]="t.status === 'PUBLISHED'" [class.badge-info]="t.status === 'DRAFT'">
+          {{ publication[t.status] ?? t.status }}
+        </span>
+      </header>
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Jour</th>
+            <th scope="col">Heure</th>
+            <th scope="col">Matière</th>
+            <th scope="col">Enseignant</th>
+            <th scope="col">Salle</th>
+            <th scope="col">Rythme</th>
+            @if (t.status === 'DRAFT' && canEdit) {
+              <th scope="col"><span class="visually-hidden">Action</span></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of sorted(t.slots); track s.id) {
+            <tr>
+              <td>{{ days[s.dayOfWeek] }}</td>
+              <td>{{ time(s.startTime) }} – {{ time(s.endTime) }}</td>
+              <td>{{ s.subjectName }}</td>
+              <td>{{ s.teacherName ?? '—' }}</td>
+              <td>{{ s.roomCode ?? '—' }}</td>
+              <td>{{ weekPatterns[s.weekPattern] ?? s.weekPattern }}</td>
+              @if (t.status === 'DRAFT' && canEdit) {
+                <td><button type="button" class="btn btn-danger" (click)="removeSlot(t, s)">Retirer</button></td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="edu-muted">Aucun créneau.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      @if (t.status === 'DRAFT' && canEdit) {
+        <form class="form" (ngSubmit)="addSlot(t)">
+          <div class="field">
+            <label for="slot-subject">Matière</label>
+            <select id="slot-subject" name="subject" [(ngModel)]="newSlot.teachingAssignmentId" required>
+              <option value="">Choisir…</option>
+              @for (a of assignments(); track a.id) {
+                <option [value]="a.id">
+                  {{ a.subjectName.fr }} ({{ sessionTypes[a.sessionType] ?? a.sessionType }},
+                  {{ a.teacherName ?? 'sans enseignant' }})
+                </option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="slot-day">Jour</label>
+            <select id="slot-day" name="day" [(ngModel)]="newSlot.dayOfWeek">
+              @for (d of dayKeys; track d) {
+                <option [value]="d">{{ days[d] }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="slot-time">Créneau</label>
+            <select id="slot-time" name="time" [(ngModel)]="newSlot.timeSlotCode" required>
+              <option value="">Choisir…</option>
+              @for (ts of timeSlots(); track ts.id) {
+                <option [value]="ts.code">{{ time(ts.startTime) }} – {{ time(ts.endTime) }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="slot-room">Salle</label>
+            <select id="slot-room" name="room" [(ngModel)]="newSlot.roomId">
+              <option value="">Sans salle</option>
+              @for (r of rooms(); track r.id) {
+                <option [value]="r.id">{{ r.code }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="slot-pattern">Rythme</label>
+            <select id="slot-pattern" name="pattern" [(ngModel)]="newSlot.weekPattern">
+              <option value="EVERY_WEEK">Chaque semaine</option>
+              <option value="ODD_WEEKS">Semaines impaires</option>
+              <option value="EVEN_WEEKS">Semaines paires</option>
+            </select>
+          </div>
+          <button
+            class="btn btn-secondary"
+            type="submit"
+            [disabled]="!newSlot.teachingAssignmentId || !newSlot.timeSlotCode"
+          >
+            Ajouter le créneau
+          </button>
+        </form>
+        <div class="actions">
+          <label [for]="'target-' + t.id">Appliquer cette semaine à</label>
+          <select [id]="'target-' + t.id" [name]="'target-' + t.id" [(ngModel)]="target[t.id]">
+            <option value="">Tout le semestre</option>
+            @for (p of partsOf(t); track p.code) {
+              <option [value]="p.code">
+                {{ p.code }} · semaines {{ p.firstWeek }}–{{ p.lastWeek }} ({{ p.startDate | date: 'dd/MM' }} –
+                {{ p.endDate | date: 'dd/MM' }})
+              </option>
+            }
+            <option value="WEEKS">Semaines choisies…</option>
+          </select>
+          @if (target[t.id] === 'WEEKS') {
+            <input
+              [name]="'weeks-' + t.id"
+              [(ngModel)]="weeks[t.id]"
+              placeholder="ex. 1, 2, 5"
+              aria-label="Numéros de semaine"
+            />
+          }
+          <button type="button" class="btn" (click)="publish(t)" [disabled]="t.slots.length === 0">
+            Publier cette version
+          </button>
+          <span class="edu-muted">La version publiée remplace la précédente à partir d'aujourd'hui.</span>
+        </div>
+      }
+      @if (t.status === 'PUBLISHED' && canEdit) {
+        <div class="actions">
+          <label [for]="'target-' + t.id">Appliquer cette semaine à</label>
+          <select [id]="'target-' + t.id" [name]="'target-' + t.id" [(ngModel)]="target[t.id]">
+            <option value="">Tout le semestre</option>
+            @for (p of partsOf(t); track p.code) {
+              <option [value]="p.code">
+                {{ p.code }} · semaines {{ p.firstWeek }}–{{ p.lastWeek }} ({{ p.startDate | date: 'dd/MM' }} –
+                {{ p.endDate | date: 'dd/MM' }})
+              </option>
+            }
+            <option value="WEEKS">Semaines choisies…</option>
+          </select>
+          @if (target[t.id] === 'WEEKS') {
+            <input
+              [name]="'weeks-' + t.id"
+              [(ngModel)]="weeks[t.id]"
+              placeholder="ex. 1, 2, 5"
+              aria-label="Numéros de semaine"
+            />
+          }
+          <button type="button" class="btn btn-secondary" (click)="publish(t)">Dupliquer sur ces semaines</button>
+        </div>
+      }
+    </section>
+  } @empty {
+    <p class="edu-muted">Aucun emploi du temps pour cette classe.</p>
+  }
+
+  @if (canCreate && !draft()) {
+    <form class="card" (ngSubmit)="createTimetable()">
+      <h2>Nouvelle version</h2>
+      <div class="form">
+        <div class="field">
+          <label for="new-period">Semestre</label>
+          <select id="new-period" name="period" [(ngModel)]="newPeriodId" required>
+            <option value="">Choisir…</option>
+            @for (p of periods(); track p.id) {
+              <option [value]="p.id">{{ p.code }}</option>
+            }
+          </select>
+        </div>
+        <button class="btn" type="submit" [disabled]="!newPeriodId">Créer un brouillon</button>
+      </div>
+    </form>
+  }
+
+  <h2>Séances</h2>
+  <div class="actions">
+    <button type="button" class="btn btn-secondary" (click)="moveWeek(-7)">‹ Semaine précédente</button>
+    <span>Semaine du {{ monday() | date: 'd MMMM y' }}</span>
+    <button type="button" class="btn btn-secondary" (click)="moveWeek(7)">Semaine suivante ›</button>
+  </div>
+  <table class="data">
+    <thead>
+      <tr>
+        <th scope="col">Date</th>
+        <th scope="col">Matière</th>
+        <th scope="col">Enseignant</th>
+        <th scope="col">Salle</th>
+        <th scope="col">État</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (s of sessions(); track s.id) {
+        <tr>
+          <td>{{ s.date | date: 'EEEE d MMM' }}, {{ time(s.startTime) }}</td>
+          <td>
+            {{ s.subjectName }}
+            @if (s.makeUp) {
+              <span class="badge badge-info">Rattrapage</span>
+            }
+          </td>
+          <td>{{ s.teacherName }}</td>
+          <td>{{ s.roomCode ?? '—' }}</td>
+          <td>
+            @if (s.status === 'CANCELLED') {
+              <span class="badge badge-danger">Annulée</span>
+              @if (s.cancellationReason) {
+                <div class="edu-muted">{{ s.cancellationReason }}</div>
+              }
+            } @else if (canCancel) {
+              <button type="button" class="btn btn-danger" (click)="cancel(s)">Annuler la séance</button>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="5" class="edu-muted">Aucune séance cette semaine.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}

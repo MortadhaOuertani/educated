@@ -1,0 +1,80 @@
+<h1>Utilisateurs</h1>
+<div class="actions">
+  <input name="search" [(ngModel)]="search" (keyup.enter)="load()" placeholder="Identifiant ou e-mail" />
+  <button type="button" class="btn btn-secondary" (click)="load()">Rechercher</button>
+</div>
+@if (message()) {
+  <p [class]="messageIsError() ? 'edu-error' : 'edu-success'">{{ message() }}</p>
+}
+<table class="data">
+  <thead>
+    <tr>
+      <th>Identifiant</th>
+      <th>E-mail</th>
+      <th>Type</th>
+      <th>Actif</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (u of users(); track u.id) {
+      <tr>
+        <td>{{ u.username }}</td>
+        <td>{{ u.email }}</td>
+        <td>{{ personTypes[u.personType ?? ''] ?? '—' }}</td>
+        <td>{{ u.active ? 'Oui' : 'Non' }}</td>
+        <td>
+          <button type="button" class="btn btn-secondary" (click)="open(u)">Rôles</button>
+        </td>
+      </tr>
+    }
+  </tbody>
+</table>
+
+@if (selected(); as s) {
+  <section class="card" aria-labelledby="user-title">
+    <header class="card-header">
+      <h2 id="user-title">{{ s.user.username }}</h2>
+      @if (s.user.active) {
+        <span class="badge badge-success">Actif</span>
+      } @else {
+        <span class="badge badge-danger">Désactivé</span>
+      }
+    </header>
+    <h3>Rôles</h3>
+    <ul class="edu-list">
+      @for (r of s.roles; track r.id) {
+        <li>
+          {{ r.name }}
+          @if (canWrite) {
+            <button type="button" class="btn btn-secondary" (click)="removeRole(s, r)">Retirer</button>
+          }
+        </li>
+      } @empty {
+        <li class="edu-muted">Aucun rôle.</li>
+      }
+    </ul>
+    @if (canWrite) {
+      <div class="actions">
+        <label class="visually-hidden" for="role-to-give">Rôle à attribuer</label>
+        <select id="role-to-give" name="role" [(ngModel)]="roleId">
+          <option value="">Choisir un rôle…</option>
+          @for (r of roles(); track r.id) {
+            <option [value]="r.id">{{ r.name }}</option>
+          }
+        </select>
+        <button type="button" class="btn" [disabled]="!roleId" (click)="assign(s.user)">Attribuer</button>
+      </div>
+      <p class="edu-muted">
+        Un rôle administratif demande l'accord d'un second Super Admin. Personne ne peut modifier ses propres rôles.
+      </p>
+      <div class="actions">
+        @if (s.user.active) {
+          <button type="button" class="btn btn-danger" (click)="setActive(s, false)">Désactiver le compte</button>
+        } @else {
+          <button type="button" class="btn" (click)="setActive(s, true)">Réactiver le compte</button>
+        }
+      </div>
+    }
+  </section>
+}

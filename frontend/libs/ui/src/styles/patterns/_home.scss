@@ -1,0 +1,167 @@
+// Home pages (the first screen of each portal): the welcome banner, the row of figures, panels side by side and
+// the quick access tiles. Built from components: .icon-box (components/_icon.scss) and .panel (components/_panel.scss).
+@use '../settings/breakpoints' as *;
+
+// Welcome banner: <section class="welcome"><div><p>Bonjour,</p><p class="welcome-name">…</p>…</div><svg/></section>
+.welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--edu-space-4);
+  margin-block-end: var(--edu-space-5);
+  padding: var(--edu-space-5) var(--edu-space-6);
+  border: 1px solid var(--edu-banner-border);
+  border-radius: var(--edu-radius-lg);
+  background: var(--edu-banner);
+}
+
+.welcome p {
+  margin: 0;
+}
+
+.welcome-name {
+  color: var(--edu-primary);
+  font-size: var(--edu-text-xl);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.welcome-detail {
+  margin-block-start: var(--edu-space-1);
+  color: var(--edu-muted);
+}
+
+.welcome-art {
+  display: block;
+  flex-shrink: 0;
+  width: 11rem;
+}
+
+.welcome-art svg {
+  width: 100%;
+  height: auto;
+}
+
+// Row of figures: <div class="stat-row"><a class="stat-card">icon-box + .stat-text</a>…</div>
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--edu-space-4);
+  margin-block-end: var(--edu-space-5);
+}
+
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  padding: var(--edu-space-4);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius-lg);
+  background: var(--edu-surface);
+  box-shadow: var(--edu-shadow-1);
+  color: var(--edu-text);
+  text-decoration: none;
+}
+
+a.stat-card:hover {
+  border-color: var(--edu-primary);
+}
+
+.stat-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.stat-label {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+}
+
+.stat-value {
+  font-size: var(--edu-stat);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-hint {
+  font-size: var(--edu-text-xs);
+}
+
+// Panels side by side: <div class="panel-grid"> with .panel children (two or three columns on wide screens).
+.panel-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--edu-space-5);
+  margin-block-end: var(--edu-space-5);
+}
+
+.panel-grid.is-thirds {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+// Quick access: tiles of an icon square and a label.
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--edu-space-2);
+  padding: 0 var(--edu-space-4) var(--edu-space-4);
+}
+
+.quick-grid a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--edu-space-2);
+  padding: var(--edu-space-3) var(--edu-space-1);
+  border-radius: var(--edu-radius);
+  color: var(--edu-text);
+  font-size: var(--edu-text-sm);
+  text-align: center;
+  text-decoration: none;
+}
+
+.quick-grid a:hover {
+  background: var(--edu-surface-2);
+}
+
+// Quick access across the whole width (back office): six tiles in one row.
+.quick-grid.is-wide {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+@media (max-width: 1100px) {
+  .panel-grid,
+  .panel-grid.is-thirds {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: $edu-phone) {
+  .welcome {
+    padding: var(--edu-space-4);
+  }
+
+  .welcome-art {
+    display: none;
+  }
+
+  .stat-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--edu-space-3);
+  }
+
+  .stat-card {
+    padding: var(--edu-space-3);
+  }
+
+  .stat-card .icon-box {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .quick-grid.is-wide {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

@@ -1,0 +1,112 @@
+<h1>Notes</h1>
+@if (error()) {
+  <p class="edu-error">{{ error() }}</p>
+}
+<form class="card" (ngSubmit)="open()">
+  <div class="form">
+    <div class="field">
+      <label for="assignment">Matière</label>
+      <select id="assignment" name="assignment" [(ngModel)]="assignmentId" required>
+        <option value="">Choisir…</option>
+        @for (a of assignments(); track a.id) {
+          <option [value]="a.id">
+            {{ a.subjectName.fr }} · {{ a.classCode }} ({{ sessionTypes[a.sessionType] ?? a.sessionType }})
+          </option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="period">Semestre</label>
+      <select id="period" name="period" [(ngModel)]="periodId" required>
+        @for (p of periods(); track p.id) {
+          <option [value]="p.id">{{ p.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="type">Épreuve</label>
+      <select id="type" name="type" [(ngModel)]="assessmentType">
+        @for (t of assessmentTypes; track t) {
+          <option [value]="t">{{ assessmentLabels[t] ?? t }}</option>
+        }
+      </select>
+    </div>
+    <button class="btn" type="submit" [disabled]="!assignmentId || !periodId">Ouvrir la grille</button>
+  </div>
+</form>
+
+@if (grid(); as g) {
+  <h2>
+    {{ g.subjectName }} · {{ g.classCode }} · {{ assessmentLabels[g.assessmentType] ?? g.assessmentType }} (sur
+    {{ g.maxScore }})
+  </h2>
+  <p>
+    <span class="badge" [class]="gridStatus[g.status].badge">{{ gridStatus[g.status].label }}</span>
+  </p>
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Apprenant</th>
+        <th>Note</th>
+        <th>Ou motif</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (r of rows(); track r.studentId) {
+        <tr>
+          <td>
+            {{ r.fullName }} <span class="edu-muted">{{ r.matricule }}</span>
+          </td>
+          <td>
+            <input
+              type="number"
+              step="0.25"
+              min="0"
+              [max]="g.maxScore"
+              [(ngModel)]="r.score"
+              [name]="'score-' + r.studentId"
+              [disabled]="locked(g)"
+              [attr.aria-label]="'Note de ' + r.fullName"
+            />
+          </td>
+          <td>
+            <select [(ngModel)]="r.reason" [name]="'reason-' + r.studentId" [disabled]="locked(g)" aria-label="Motif">
+              <option [ngValue]="null">—</option>
+              <option value="JUSTIFIED_ABSENCE">Absence justifiée</option>
+              <option value="UNJUSTIFIED_ABSENCE">Absence non justifiée</option>
+              <option value="EXEMPTED">Dispensé(e)</option>
+              <option value="FRAUD">Fraude</option>
+            </select>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  @if (!locked(g)) {
+    <div class="actions">
+      <button type="button" class="btn btn-secondary" (click)="save(g)">Enregistrer</button>
+      <button type="button" class="btn" (click)="confirm(g)">Confirmer la grille</button>
+    </div>
+  }
+  @if (message()) {
+    <p class="edu-success">{{ message() }}</p>
+  }
+}
+
+<h2>Mes surveillances</h2>
+<table class="data">
+  <tbody>
+    @for (i of invigilations(); track i.examId) {
+      <tr>
+        <td>{{ i.examDate | date: 'dd/MM/yyyy' }} {{ time(i.startTime) }} – {{ time(i.endTime) }}</td>
+        <td>{{ i.subjectName }}</td>
+        <td>{{ i.roomCode }}</td>
+        <td>{{ i.role === 'HEAD_INVIGILATOR' ? 'Responsable de salle' : 'Surveillant' }}</td>
+      </tr>
+    } @empty {
+      <tr>
+        <td class="edu-muted">Aucune surveillance publiée.</td>
+      </tr>
+    }
+  </tbody>
+</table>

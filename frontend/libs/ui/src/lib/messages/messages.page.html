@@ -1,0 +1,112 @@
+<h1>Messages</h1>
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+
+<div class="tabs" role="tablist">
+  <button
+    type="button"
+    role="tab"
+    class="tab"
+    [class.active]="tab() === 'discussions'"
+    [attr.aria-selected]="tab() === 'discussions'"
+    (click)="tab.set('discussions')"
+  >
+    Discussions
+  </button>
+  <button
+    type="button"
+    role="tab"
+    class="tab"
+    [class.active]="tab() === 'inbox'"
+    [attr.aria-selected]="tab() === 'inbox'"
+    (click)="tab.set('inbox')"
+  >
+    Messages de l'établissement
+    @if (unreadInbox() > 0) {
+      <span class="badge badge-info">{{ unreadInbox() }}</span>
+    }
+  </button>
+</div>
+
+@if (tab() === 'discussions') {
+  <div class="split">
+    <section class="split-list" aria-label="Mes discussions">
+      <div class="card">
+        <div class="field">
+          <label for="new-contact">Nouvelle discussion</label>
+          <select id="new-contact" [(ngModel)]="newContactId">
+            <option value="">Choisir une personne…</option>
+            @for (c of contacts(); track c.userId) {
+              <option [value]="c.userId">{{ c.name }} ({{ kindLabel[c.kind] }})</option>
+            }
+          </select>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn" (click)="startConversation()" [disabled]="!newContactId">Écrire</button>
+        </div>
+      </div>
+
+      @if (loading()) {
+        <p class="edu-muted">Chargement…</p>
+      } @else if (sortedConversations().length === 0) {
+        <p class="edu-muted">Aucune discussion pour le moment.</p>
+      } @else {
+        <ul class="pick-list">
+          @for (c of sortedConversations(); track c.id) {
+            <li>
+              <button type="button" [class.active]="selected()?.id === c.id" (click)="open(c)">
+                <strong>{{ c.otherName }}</strong>
+                @if (c.lastMessageAt) {
+                  <span class="edu-muted">{{ c.lastMessageAt | date: 'd MMM, HH:mm' }}</span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="split-detail" aria-live="polite">
+      @if (selected(); as conversation) {
+        <h2>{{ conversation.otherName }}</h2>
+        @if (chat().length === 0) {
+          <p class="edu-muted">Pas encore de message. Écrivez le premier.</p>
+        }
+        <ol class="chat">
+          @for (m of chat(); track m.id) {
+            <li class="bubble" [class.bubble-mine]="m.senderUserId === myUserId()">
+              <p>{{ m.content }}</p>
+              <span class="edu-muted">{{ m.sentAt | date: 'd MMM, HH:mm' }}</span>
+            </li>
+          }
+        </ol>
+        <form class="chat-form" (ngSubmit)="send()">
+          <label class="visually-hidden" for="chat-draft">Votre message</label>
+          <textarea id="chat-draft" name="draft" rows="2" [(ngModel)]="draft" placeholder="Votre message"></textarea>
+          <button type="submit" class="btn" [disabled]="sending() || !draft.trim()">Envoyer</button>
+        </form>
+      } @else {
+        <p class="edu-muted">Choisissez une discussion pour la lire.</p>
+      }
+    </section>
+  </div>
+} @else {
+  @if (inbox().length === 0) {
+    <p class="edu-muted">Aucun message de l'établissement.</p>
+  }
+  @for (m of inbox(); track m.id) {
+    <article class="card" [class.card-unread]="!m.readAt">
+      <header class="card-header">
+        <strong>{{ m.subject }}</strong>
+        <span class="edu-muted"
+          >{{ categoryLabel[m.category] ?? m.category }} · {{ m.sentAt | date: 'd MMM y, HH:mm' }}</span
+        >
+      </header>
+      <p>{{ m.body }}</p>
+      @if (!m.readAt) {
+        <button type="button" class="btn btn-secondary" (click)="markRead(m)">Marquer comme lu</button>
+      }
+    </article>
+  }
+}

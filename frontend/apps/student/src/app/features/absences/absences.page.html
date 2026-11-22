@@ -1,0 +1,128 @@
+<h1>Mes absences</h1>
+<p class="lead">
+  Seuls les appels confirmés par l'enseignant comptent. À risque à partir de 10 %, critique à partir de 25 %.
+</p>
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+<h2>Par matière</h2>
+@if (statistics().length === 0) {
+  <p class="edu-muted">Aucun appel confirmé pour le moment.</p>
+} @else {
+  <table class="data">
+    <thead>
+      <tr>
+        <th scope="col">Matière</th>
+        <th scope="col">Séances</th>
+        <th scope="col" class="num">Taux</th>
+        <th scope="col"><span class="visually-hidden">Niveau</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (s of statistics(); track s.teachingAssignmentId) {
+        <tr>
+          <td>{{ s.subjectName }}</td>
+          <td>
+            <edu-tiles
+              [tiles]="tilesOf(s)"
+              [summary]="s.unjustifiedAbsences + ' absence(s) non justifiée(s) sur ' + s.sessions + ' séances'"
+            />
+            <span class="edu-muted">{{ s.unjustifiedAbsences }} sur {{ s.sessions }}</span>
+          </td>
+          <td class="num">{{ s.absencePercent }} %</td>
+          <td>
+            <span [class]="'badge ' + levels[s.level].badge">{{ levels[s.level].label }}</span>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <ul class="tiles-legend" aria-hidden="true">
+    <li><span class="tile tile-bad"></span> Absence non justifiée</li>
+    <li><span class="tile tile-ok"></span> Séance suivie ou justifiée</li>
+  </ul>
+}
+
+<h2>Absences et retards</h2>
+@if (absences().length === 0) {
+  <p class="edu-muted">Aucune absence.</p>
+}
+<table class="data">
+  <tbody>
+    @for (a of absences(); track a.recordId) {
+      <tr>
+        <td>{{ a.date | date: 'dd/MM/yyyy' }} {{ time(a.startTime) }}</td>
+        <td>{{ a.subjectName }}</td>
+        <td>{{ a.status === 'LATE' ? 'Retard (' + (a.lateMinutes ?? 0) + ' min)' : 'Absence' }}</td>
+        <td>
+          <span [class]="'badge ' + (a.justified ? 'badge-success' : 'badge-warning')">
+            {{ a.justified ? 'Justifiée' : 'Non justifiée' }}
+          </span>
+        </td>
+      </tr>
+    }
+  </tbody>
+</table>
+
+<form class="card" (ngSubmit)="submit()">
+  <h2>Justifier une absence</h2>
+  <div class="form">
+    <div class="field">
+      <label for="from">Du</label>
+      <input id="from" name="from" type="datetime-local" [(ngModel)]="from" required />
+    </div>
+    <div class="field">
+      <label for="to">Au</label>
+      <input id="to" name="to" type="datetime-local" [(ngModel)]="to" required />
+    </div>
+    <div class="field">
+      <label for="reason">Motif</label>
+      <input id="reason" name="reason" [(ngModel)]="reason" required />
+    </div>
+    <div class="field">
+      <label for="proof">Justificatif (PDF/JPG/PNG, 5 Mo)</label>
+      <input id="proof" type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="pickProof($event)" />
+    </div>
+    <button class="btn" type="submit" [disabled]="!from || !to || !reason || sending()">Envoyer</button>
+  </div>
+  @if (formError()) {
+    <p class="edu-error">{{ formError() }}</p>
+  }
+</form>
+
+<h2>Mes demandes</h2>
+<table class="data">
+  <tbody>
+    @for (r of requests(); track r.id) {
+      <tr>
+        <td>{{ r.fromDateTime | date: 'dd/MM/yyyy HH:mm' }} → {{ r.toDateTime | date: 'dd/MM/yyyy HH:mm' }}</td>
+        <td>{{ r.reason }}</td>
+        <td>{{ requestStatus[r.status] }}</td>
+      </tr>
+    }
+  </tbody>
+</table>
+
+<h2>Mes billets d'entrée</h2>
+@if (tickets().length === 0) {
+  <p class="edu-muted">Aucun billet d'entrée.</p>
+} @else {
+  <table class="data">
+    <thead>
+      <tr>
+        <th scope="col">Valable le</th>
+        <th scope="col">Motif</th>
+        <th scope="col">Note</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (t of tickets(); track t.id) {
+        <tr>
+          <td>{{ t.validForDate | date: 'EEEE d MMM' }}</td>
+          <td>{{ ticketReasons[t.reason] ?? t.reason }}</td>
+          <td>{{ t.note ?? '—' }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}

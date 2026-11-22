@@ -1,0 +1,33 @@
+<h1>Mon profil</h1>
+@if (error()) {
+  <p class="edu-error">{{ error() }}</p>
+}
+@if (profile(); as p) {
+  <div class="card">
+    <h2>Carte étudiant</h2>
+    <p>
+      <strong>{{ p.student.person.lastName?.toUpperCase() }} {{ p.student.person.firstName }}</strong>
+    </p>
+    <p>Matricule : {{ p.student.matricule }}</p>
+    <p>Classe : {{ p.currentClass?.code ?? 'non affecté' }}</p>
+    <p>Statut : {{ statuses[p.student.status] }}</p>
+    @if (p.student.admissionDate) {
+      <p>Admis le {{ p.student.admissionDate | date: 'dd/MM/yyyy' }}</p>
+    }
+    <p class="edu-muted">Vos informations sont tenues par la scolarité. Signalez-lui toute erreur.</p>
+  </div>
+}
+<div class="card">
+  <h2>Apparence</h2>
+  <div class="actions">
+    <button type="button" class="btn" [class.btn-secondary]="theme.isDark()" (click)="theme.set('light')">Clair</button>
+    <button type="button" class="btn" [class.btn-secondary]="!theme.isDark()" (click)="theme.set('dark')">
+      Sombre
+    </button>
+  </div>
+</div>
+<div class="card">
+  <h2>Mot de passe</h2>
+  <p>Le mot de passe et la double authentification se gèrent dans votre compte de connexion.</p>
+  <a class="btn btn-secondary" [href]="accountUrl" target="_blank" rel="noopener">Ouvrir mon compte de connexion</a>
+</div>

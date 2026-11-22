@@ -1,0 +1,150 @@
+@switch (session.status()) {
+  @case ('loading') {
+    <div class="edu-center" role="status">
+      <img class="edu-center-logo" src="tekup-logo.png" alt="" width="72" height="72" />
+      <p>Connexion…</p>
+    </div>
+  }
+  @case ('redirecting') {
+    <div class="edu-center" role="status">
+      <img class="edu-center-logo" src="tekup-logo.png" alt="" width="72" height="72" />
+      <p>Ouverture de votre espace…</p>
+    </div>
+  }
+  @case ('error') {
+    <div class="edu-center">
+      <img class="edu-center-logo" src="tekup-logo.png" alt="" width="72" height="72" />
+      <h1>Connexion impossible</h1>
+      <p class="edu-error">{{ session.error() }}</p>
+      <button type="button" class="btn" (click)="reload()">Réessayer</button>
+    </div>
+  }
+  @default {
+    <div class="edu-app">
+      <aside class="edu-side" aria-label="Menu">
+        <div class="edu-side-brand">
+          <img class="edu-logo" src="tekup-logo.png" alt="Tekup" width="48" height="48" />
+          <span class="edu-brand">Unitek</span>
+          <span class="edu-portal">{{ title() }}</span>
+        </div>
+        <nav class="edu-nav" aria-label="Navigation principale">
+          @for (item of navItems(); track item.link) {
+            <a
+              [routerLink]="item.link"
+              routerLinkActive="active"
+              ariaCurrentWhenActive="page"
+              [routerLinkActiveOptions]="activeOptions(item.link)"
+            >
+              <edu-icon [name]="item.icon ?? 'grid'" />
+              <span>{{ item.label }}</span>
+            </a>
+          }
+        </nav>
+        <div class="edu-side-foot">
+          @if (session.establishments().length > 1) {
+            <select
+              aria-label="Établissement"
+              [value]="session.selectedEstablishmentId()"
+              (change)="switchEstablishment($event)"
+            >
+              @for (establishment of session.establishments(); track establishment.id) {
+                <option [value]="establishment.id">{{ establishment.name.fr ?? establishment.code }}</option>
+              }
+            </select>
+          }
+          <button type="button" class="edu-logout" (click)="session.logout()">
+            <edu-icon name="logout" />
+            <span>Se déconnecter</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="edu-page">
+        <header class="edu-topbar">
+          <img class="edu-logo edu-topbar-logo" src="tekup-logo.png" alt="Tekup" width="32" height="32" />
+          <span class="edu-topbar-title">{{ pageTitle() || title() }}</span>
+          <button
+            type="button"
+            class="edu-topbar-button"
+            (click)="theme.toggle()"
+            [attr.aria-label]="theme.isDark() ? 'Passer en mode clair' : 'Passer en mode sombre'"
+          >
+            <edu-icon [name]="theme.isDark() ? 'sun' : 'moon'" />
+          </button>
+          <a
+            class="edu-topbar-button edu-bell"
+            routerLink="/notifications"
+            [attr.aria-label]="unread() > 0 ? 'Notifications, ' + unread() + ' non lues' : 'Notifications'"
+          >
+            <edu-icon name="bell" />
+            @if (unread() > 0) {
+              <span class="edu-bell-count">{{ unread() > 99 ? '99+' : unread() }}</span>
+            }
+          </a>
+          <div class="edu-me">
+            <span class="edu-avatar" aria-hidden="true">{{ initials() }}</span>
+            <span class="edu-me-text">
+              <span class="edu-user">{{ session.displayName() }}</span>
+              @if (session.establishments().length > 0) {
+                <span class="edu-me-detail"
+                  >{{ title() }} · {{ session.establishments()[0].name.fr ?? session.establishments()[0].code }}</span
+                >
+              } @else {
+                <span class="edu-me-detail">{{ title() }}</span>
+              }
+            </span>
+          </div>
+        </header>
+
+        <main class="edu-main" id="contenu">
+          <ng-content />
+        </main>
+      </div>
+
+      <nav class="edu-bottom-bar" aria-label="Sections principales">
+        @for (item of bottomItems(); track item.link) {
+          <a
+            [routerLink]="item.link"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            [routerLinkActiveOptions]="activeOptions(item.link)"
+            (click)="menuOpen.set(false)"
+          >
+            <edu-icon [name]="item.icon ?? 'grid'" />
+            <span>{{ item.label }}</span>
+          </a>
+        }
+        <button
+          type="button"
+          [class.active]="menuOpen()"
+          [attr.aria-expanded]="menuOpen()"
+          aria-controls="edu-more"
+          (click)="menuOpen.set(!menuOpen())"
+        >
+          <edu-icon [name]="menuOpen() ? 'close' : 'menu'" />
+          <span>Plus</span>
+        </button>
+      </nav>
+      @if (menuOpen()) {
+        <nav class="edu-more" id="edu-more" aria-label="Toutes les sections">
+          @for (item of navItems(); track item.link) {
+            <a
+              [routerLink]="item.link"
+              routerLinkActive="active"
+              ariaCurrentWhenActive="page"
+              [routerLinkActiveOptions]="activeOptions(item.link)"
+              (click)="menuOpen.set(false)"
+            >
+              <edu-icon [name]="item.icon ?? 'grid'" />
+              <span>{{ item.label }}</span>
+            </a>
+          }
+          <button type="button" class="edu-logout" (click)="session.logout()">
+            <edu-icon name="logout" />
+            <span>Se déconnecter</span>
+          </button>
+        </nav>
+      }
+    </div>
+  }
+}

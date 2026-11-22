@@ -13,7 +13,7 @@ Design documents are in [`docs/`](docs/): roles and functionalities (EN/FR) and 
 
 ```
 backend/    Spring Boot application (one package per module)
-frontend/   Nx workspace (apps/ and libs/core, libs/ui)
+frontend/   Nx workspace (apps/ and libs/core, libs/ui). Rules for adding code: frontend/FRONTEND-STANDARD.md
 infra/      docker-compose.yml, Keycloak realm, database init
 docs/       design documents
 ```
@@ -61,6 +61,8 @@ docs/       design documents
 4. Sign in with the local test accounts defined in `infra/keycloak/unitek-realm.json`
    (`superadmin`, `scolarite.agent`, `teacher.demo`, `student.demo`). Their passwords are in that file and are
    for local development only. `superadmin` becomes Super Admin automatically on first sign-in.
+   You can open any portal: after sign-in each person is sent to their own (students to 4200, teachers to 4201,
+   staff to 4202), so all three portals must be running.
 
 ## Tests
 

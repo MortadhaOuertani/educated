@@ -1,0 +1,5 @@
+<ul class="tiles" [class.tiles-large]="large()" [attr.aria-label]="summary()">
+  @for (tile of tiles(); track $index) {
+    <li class="tile" [class]="'tile tile-' + tile.state" [title]="tile.label" aria-hidden="true"></li>
+  }
+</ul>

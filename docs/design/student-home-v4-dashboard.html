@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Educated · Tableau de bord étudiant (maquette)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+  :root {
+    --blue: #1d5fd6; --blue-dark: #1449ad; --blue-soft: #eaf1fd; --banner: #eef4fe;
+    --page: #f5f7fb; --surface: #fff; --text: #1f2a44; --muted: #6b7690; --line: #e6eaf2;
+    --green: #1f9d55; --green-soft: #e4f6ec; --violet: #7c4ddb; --violet-soft: #efe9fc;
+    --amber: #d98a04; --amber-soft: #fdf3dd; --red: #e0444f; --red-soft: #fde8ea; --cyan: #0e97b5; --cyan-soft: #e1f5f9;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.5 'Poppins', system-ui, sans-serif; }
+  a { color: inherit; text-decoration: none; }
+  .muted { color: var(--muted); }
+  .app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+
+  /* Sidebar */
+  .side { background: var(--surface); border-inline-end: 1px solid var(--line); display: flex; flex-direction: column; }
+  .brand { background: var(--blue); color: #fff; text-align: center; padding: 22px 16px 18px; }
+  .brand i { font-size: 34px; }
+  .brand b { display: block; font-size: 20px; font-weight: 600; letter-spacing: 0.02em; }
+  .brand span { font-size: 12px; color: #d6e3fb; }
+  .nav { padding: 14px 12px; display: flex; flex-direction: column; gap: 2px; flex: 1; }
+  .nav a { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 8px; color: #44506b; font-size: 13.5px; }
+  .nav a i { font-size: 18px; }
+  .nav a:hover { background: var(--blue-soft); color: var(--blue); }
+  .nav a.on { background: var(--blue); color: #fff; font-weight: 500; }
+  .nav .sep { height: 1px; background: var(--line); margin: 10px 4px; }
+  .logout { padding: 12px 24px 20px; border-top: 1px solid var(--line); color: var(--red); display: flex; gap: 10px; align-items: center; }
+
+  /* Top bar */
+  .top { display: flex; align-items: center; gap: 16px; padding: 12px 28px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .top h1 { margin: 0; font-size: 17px; font-weight: 600; flex: 1; }
+  .search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; color: var(--muted); width: 260px; background: var(--page); }
+  .bell { position: relative; font-size: 22px; color: #44506b; }
+  .bell b { position: absolute; top: -4px; right: -6px; background: var(--red); color: #fff; font-size: 10px; border-radius: 99px; padding: 1px 5px; }
+  .me { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--blue-soft); color: var(--blue); display: flex; align-items: center; justify-content: center; font-weight: 600; }
+  .me small { display: block; color: var(--muted); font-size: 12px; line-height: 1.2; }
+
+  main { padding: 24px 28px 32px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+
+  /* Welcome banner */
+  .welcome { background: var(--banner); border: 1px solid #dbe6fb; border-radius: 12px; padding: 22px 28px; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  .welcome p { margin: 0; }
+  .welcome .hello { font-size: 15px; }
+  .welcome .name { font-size: 26px; font-weight: 600; color: var(--blue); line-height: 1.25; }
+
+  /* Stat cards */
+  .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .stat { padding: 16px; display: flex; gap: 14px; align-items: center; }
+  .ico { width: 46px; height: 46px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+  .stat .label { color: var(--muted); font-size: 12px; }
+  .stat .value { font-size: 22px; font-weight: 600; line-height: 1.2; }
+  .stat .hint { font-size: 12px; }
+
+  .row { display: grid; gap: 18px; margin-bottom: 18px; }
+  .row.a { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  .row.b { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .head { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px 10px; }
+  .head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .head a { color: var(--blue); font-size: 12.5px; font-weight: 500; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: start; color: var(--muted); font-weight: 500; font-size: 12px; padding: 8px 18px; background: #f8fafd; }
+  td { padding: 10px 18px; border-top: 1px solid var(--line); }
+  .grade { display: inline-block; white-space: nowrap; min-width: 34px; text-align: center; border-radius: 6px; padding: 2px 8px; font-weight: 600; font-size: 12px; }
+
+  .notice { display: flex; gap: 14px; padding: 12px 18px; border-top: 1px solid var(--line); }
+  .notice .ico { width: 38px; height: 38px; font-size: 18px; }
+  .notice b { font-weight: 600; font-size: 13px; display: block; }
+  .notice p { margin: 0; color: var(--muted); font-size: 12.5px; }
+  .notice .date { color: var(--blue); font-size: 12px; }
+
+  /* Calendar */
+  .cal { padding: 0 18px 16px; }
+  .cal .month { text-align: center; font-weight: 600; margin: 0 0 8px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; font-size: 12.5px; }
+  .cal-grid .d { color: var(--muted); font-size: 11.5px; font-weight: 500; }
+  .cal-grid span { padding: 5px 0; border-radius: 6px; }
+  .cal-grid .out { color: #b9c1d3; }
+  .cal-grid .today { background: var(--blue); color: #fff; font-weight: 600; }
+  .cal-grid .exam { background: var(--red-soft); color: var(--red); font-weight: 600; }
+  .cal-grid .due { background: var(--amber-soft); color: var(--amber); font-weight: 600; }
+  .cal-legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 10px; flex-wrap: wrap; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-inline-end: 6px; }
+
+  /* Quick access */
+  .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 4px 18px 18px; }
+  .quick a { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 4px; border-radius: 10px; font-size: 12.5px; text-align: center; }
+  .quick a:hover { background: var(--page); }
+
+  /* Donut */
+  .perf { display: flex; align-items: center; gap: 18px; padding: 6px 18px 18px; }
+  .perf ul { list-style: none; margin: 0; padding: 0; flex: 1; font-size: 12.5px; }
+  .perf li { display: flex; justify-content: space-between; padding: 5px 0; }
+
+  footer { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; padding: 4px 2px; }
+  .bottom { display: none; }
+
+  @media (max-width: 1180px) {
+    .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .row.b { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  }
+  @media (max-width: 760px) {
+    .app { display: block; }
+    .side { display: none; }
+    .top { padding: 10px 16px; position: sticky; top: 0; z-index: 5; }
+    .search, .me div { display: none; }
+    main { padding: 16px 16px 88px; }
+    .welcome { padding: 18px; }
+    .welcome svg { display: none; }
+    .welcome .name { font-size: 22px; }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .stat { padding: 12px; gap: 10px; }
+    .ico { width: 40px; height: 40px; font-size: 19px; }
+    .stat .value { font-size: 19px; }
+    .row.a, .row.b { grid-template-columns: 1fr; }
+    .hide-phone { display: none; }
+    footer { display: none; }
+    .bottom { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; inset-inline: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--line); z-index: 5; }
+    .bottom a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px 12px; font-size: 11px; color: var(--muted); }
+    .bottom a i { font-size: 21px; }
+    .bottom a.on { color: var(--blue); font-weight: 500; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><i class="ti ti-school" aria-hidden="true"></i><b>Educated</b><span>TEK-UP · Espace étudiant</span></div>
+    <nav class="nav" aria-label="Navigation principale">
+      <a class="on" href="#"><i class="ti ti-layout-dashboard"></i>Tableau de bord</a>
+      <a href="#"><i class="ti ti-user"></i>Mon profil</a>
+      <a href="#"><i class="ti ti-book"></i>Mes cours</a>
+      <a href="#"><i class="ti ti-chart-bar"></i>Notes et résultats</a>
+      <a href="#"><i class="ti ti-calendar-check"></i>Absences</a>
+      <a href="#"><i class="ti ti-file-text"></i>Examens</a>
+      <a href="#"><i class="ti ti-calendar-time"></i>Emploi du temps</a>
+      <a href="#"><i class="ti ti-speakerphone"></i>Annonces</a>
+      <div class="sep"></div>
+      <a href="#"><i class="ti ti-briefcase"></i>Mon stage</a>
+      <a href="#"><i class="ti ti-file-certificate"></i>Demandes de documents</a>
+      <a href="#"><i class="ti ti-wallet"></i>Paiements</a>
+      <a href="#"><i class="ti ti-message-circle"></i>Messages</a>
+    </nav>
+    <a class="logout" href="#"><i class="ti ti-logout"></i>Se déconnecter</a>
+  </aside>
+
+  <div>
+    <header class="top">
+      <h1>Tableau de bord</h1>
+      <div class="search"><i class="ti ti-search"></i>Rechercher un cours, une note…</div>
+      <a class="bell" href="#" aria-label="Notifications, 3 non lues"><i class="ti ti-bell"></i><b>3</b></a>
+      <div class="me"><span class="avatar">DS</span><div>Demo Student<small>ING-5-S-GLSI-B · 5e année</small></div></div>
+    </header>
+
+    <main>
+      <section class="welcome">
+        <div>
+          <p class="hello">Bonjour,</p>
+          <p class="name">Demo Student</p>
+          <p class="muted">Trois séances aujourd'hui, la première à 08:30 en salle B-213.</p>
+        </div>
+        <svg width="190" height="96" viewBox="0 0 190 96" aria-hidden="true">
+          <rect x="40" y="70" width="120" height="16" rx="3" fill="#1d5fd6"/>
+          <rect x="48" y="54" width="104" height="16" rx="3" fill="#f2b632"/>
+          <rect x="44" y="38" width="112" height="16" rx="3" fill="#1449ad"/>
+          <rect x="44" y="41" width="112" height="3" fill="#fff" opacity=".5"/>
+          <rect x="48" y="57" width="104" height="3" fill="#fff" opacity=".5"/>
+          <rect x="40" y="73" width="120" height="3" fill="#fff" opacity=".5"/>
+          <path d="M100 6 L140 20 L100 34 L60 20 Z" fill="#1f2a44"/>
+          <path d="M78 26 v8 c0 4 10 8 22 8 s22 -4 22 -8 v-8 l-22 8 Z" fill="#1f2a44"/>
+          <path d="M140 20 v14" stroke="#f2b632" stroke-width="2.5"/>
+          <circle cx="140" cy="36" r="3" fill="#f2b632"/>
+          <path d="M14 86 q4 -26 18 -34 q-2 18 -10 34 Z" fill="#1f9d55"/>
+          <path d="M20 86 q-10 -18 -6 -30 q10 12 10 30 Z" fill="#4cc27f"/>
+        </svg>
+      </section>
+
+      <section class="stats">
+        <div class="card stat"><span class="ico" style="background:var(--blue-soft);color:var(--blue)"><i class="ti ti-chart-line"></i></span><div><div class="label">Moyenne</div><div class="value">13,42</div><div class="hint" style="color:var(--blue)">Semestre 1</div></div></div>
+        <div class="card stat"><span class="ico" style="background:var(--green-soft);color:var(--green)"><i class="ti ti-books"></i></span><div><div class="label">Modules suivis</div><div class="value">8</div><div class="hint" style="color:var(--green)">Ce semestre</div></div></div>
+        <div class="card stat"><span class="ico" style="background:var(--violet-soft);color:var(--violet)"><i class="ti ti-clipboard-check"></i></span><div><div class="label">Examens passés</div><div class="value">4</div><div class="hint" style="color:var(--violet)">Sur 9 prévus</div></div></div>
+        <div class="card stat"><span class="ico" style="background:var(--amber-soft);color:var(--amber)"><i class="ti ti-trophy"></i></span><div><div class="label">Rang</div><div class="value">4</div><div class="hint" style="color:var(--amber)">Sur 26 étudiants</div></div></div>
+        <div class="card stat"><span class="ico" style="background:var(--red-soft);color:var(--red)"><i class="ti ti-calendar-event"></i></span><div><div class="label">Assiduité</div><div class="value">94 %</div><div class="hint" style="color:var(--red)">3 h d'absence</div></div></div>
+      </section>
+
+      <div class="row a">
+        <section class="card">
+          <div class="head"><h2>Derniers résultats</h2><a href="#">Voir tous les résultats</a></div>
+          <table>
+            <thead><tr><th>Module</th><th class="hide-phone">Épreuve</th><th>Mention</th><th>Note</th><th class="hide-phone">Date</th></tr></thead>
+            <tbody>
+              <tr><td>Bases de données</td><td class="hide-phone">Examen</td><td><span class="grade" style="background:var(--green-soft);color:var(--green)">Très bien</span></td><td>15,50/20</td><td class="hide-phone muted">18/11/2026</td></tr>
+              <tr><td>Architecture logicielle</td><td class="hide-phone">DS</td><td><span class="grade" style="background:var(--green-soft);color:var(--green)">Bien</span></td><td>14,00/20</td><td class="hide-phone muted">15/11/2026</td></tr>
+              <tr><td>Réseaux</td><td class="hide-phone">DS</td><td><span class="grade" style="background:var(--blue-soft);color:var(--blue)">Assez bien</span></td><td>12,00/20</td><td class="hide-phone muted">12/11/2026</td></tr>
+              <tr><td>Développement Jakarta EE</td><td class="hide-phone">TP noté</td><td><span class="grade" style="background:var(--green-soft);color:var(--green)">Bien</span></td><td>14,75/20</td><td class="hide-phone muted">07/11/2026</td></tr>
+              <tr><td>Anglais professionnel</td><td class="hide-phone">Oral</td><td><span class="grade" style="background:var(--amber-soft);color:var(--amber)">Passable</span></td><td>10,50/20</td><td class="hide-phone muted">04/11/2026</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="card">
+          <div class="head"><h2>Annonces</h2><a href="#">Toutes les annonces</a></div>
+          <div class="notice"><span class="ico" style="background:var(--blue-soft);color:var(--blue)"><i class="ti ti-speakerphone"></i></span><div><b>Calendrier des examens du semestre 1</b><p>Les examens commencent le 30 novembre. Les convocations sont disponibles.</p><span class="date">20/11/2026</span></div></div>
+          <div class="notice"><span class="ico" style="background:var(--green-soft);color:var(--green)"><i class="ti ti-file-check"></i></span><div><b>Notes de Bases de données publiées</b><p>Consultez votre note dans Notes et résultats.</p><span class="date">18/11/2026</span></div></div>
+          <div class="notice"><span class="ico" style="background:var(--amber-soft);color:var(--amber)"><i class="ti ti-briefcase"></i></span><div><b>Dépôt des rapports de stage</b><p>Dernier délai pour déposer le rapport : 15 décembre.</p><span class="date">16/11/2026</span></div></div>
+        </section>
+      </div>
+
+      <div class="row b">
+        <section class="card">
+          <div class="head"><h2>Calendrier</h2><a href="#">Emploi du temps</a></div>
+          <div class="cal">
+            <p class="month">Novembre 2026</p>
+            <div class="cal-grid">
+              <span class="d">Lun</span><span class="d">Mar</span><span class="d">Mer</span><span class="d">Jeu</span><span class="d">Ven</span><span class="d">Sam</span><span class="d">Dim</span>
+              <span class="out">26</span><span class="out">27</span><span class="out">28</span><span class="out">29</span><span class="out">30</span><span class="out">31</span><span>1</span>
+              <span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span>
+              <span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span>
+              <span>16</span><span>17</span><span>18</span><span>19</span><span>20</span><span class="today">21</span><span>22</span>
+              <span>23</span><span>24</span><span>25</span><span>26</span><span>27</span><span>28</span><span>29</span>
+              <span class="exam">30</span><span class="out">1</span><span class="out">2</span><span class="out">3</span><span class="out">4</span><span class="out">5</span><span class="out">6</span>
+            </div>
+            <div class="cal-legend"><span><i class="dot" style="background:var(--blue)"></i>Aujourd'hui</span><span><i class="dot" style="background:var(--red)"></i>Examens</span></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="head"><h2>Accès rapide</h2></div>
+          <div class="quick">
+            <a href="#"><span class="ico" style="background:var(--blue-soft);color:var(--blue)"><i class="ti ti-chart-bar"></i></span>Mes notes</a>
+            <a href="#"><span class="ico" style="background:var(--green-soft);color:var(--green)"><i class="ti ti-book"></i></span>Mes cours</a>
+            <a href="#"><span class="ico" style="background:var(--violet-soft);color:var(--violet)"><i class="ti ti-calendar-time"></i></span>Emploi du temps</a>
+            <a href="#"><span class="ico" style="background:var(--amber-soft);color:var(--amber)"><i class="ti ti-file-certificate"></i></span>Attestation</a>
+            <a href="#"><span class="ico" style="background:var(--cyan-soft);color:var(--cyan)"><i class="ti ti-file-upload"></i></span>Justifier une absence</a>
+            <a href="#"><span class="ico" style="background:var(--red-soft);color:var(--red)"><i class="ti ti-wallet"></i></span>Payer</a>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="head"><h2>Mes résultats</h2><a href="#">Détails</a></div>
+          <div class="perf">
+            <svg width="120" height="120" viewBox="0 0 42 42" role="img" aria-label="Moyenne 13,42 sur 20">
+              <circle cx="21" cy="21" r="15.9" fill="none" stroke="#e6eaf2" stroke-width="5"/>
+              <circle cx="21" cy="21" r="15.9" fill="none" stroke="#1f9d55" stroke-width="5" stroke-dasharray="37.5 62.5" stroke-dashoffset="25"/>
+              <circle cx="21" cy="21" r="15.9" fill="none" stroke="#1d5fd6" stroke-width="5" stroke-dasharray="37.5 62.5" stroke-dashoffset="87.5"/>
+              <circle cx="21" cy="21" r="15.9" fill="none" stroke="#d98a04" stroke-width="5" stroke-dasharray="12.5 87.5" stroke-dashoffset="50"/>
+              <circle cx="21" cy="21" r="15.9" fill="none" stroke="#e0444f" stroke-width="5" stroke-dasharray="12.5 87.5" stroke-dashoffset="37.5"/>
+              <text x="21" y="21" text-anchor="middle" font-size="6.5" font-weight="600" fill="#1f2a44" font-family="Poppins">13,42</text>
+              <text x="21" y="27" text-anchor="middle" font-size="3.6" fill="#6b7690" font-family="Poppins">sur 20</text>
+            </svg>
+            <ul>
+              <li><span><i class="dot" style="background:#1f9d55"></i>Très bien et bien</span><b>3</b></li>
+              <li><span><i class="dot" style="background:#1d5fd6"></i>Assez bien</span><b>3</b></li>
+              <li><span><i class="dot" style="background:#d98a04"></i>Passable</span><b>1</b></li>
+              <li><span><i class="dot" style="background:#e0444f"></i>À rattraper</span><b>1</b></li>
+            </ul>
+          </div>
+        </section>
+      </div>
+
+      <footer><span>© 2026 TEK-UP · Educated</span><span>Besoin d'aide ? Contactez la scolarité</span></footer>
+    </main>
+  </div>
+
+  <nav class="bottom" aria-label="Navigation">
+    <a class="on" href="#"><i class="ti ti-layout-dashboard"></i>Accueil</a>
+    <a href="#"><i class="ti ti-calendar-time"></i>Horaires</a>
+    <a href="#"><i class="ti ti-chart-bar"></i>Notes</a>
+    <a href="#"><i class="ti ti-speakerphone"></i>Annonces</a>
+    <a href="#"><i class="ti ti-menu-2"></i>Plus</a>
+  </nav>
+</div>
+</body>
+</html>

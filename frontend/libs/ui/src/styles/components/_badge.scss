@@ -1,0 +1,36 @@
+// Status badges: <span class="badge badge-success">Payée</span>. A soft ground and the state colour as text.
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--edu-space-1);
+  padding: 0.125rem 0.55rem;
+  border-radius: var(--edu-radius-pill);
+  background: var(--edu-surface-2);
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.badge-info {
+  background: var(--edu-info-soft);
+  color: var(--edu-info);
+}
+
+.badge-warning {
+  background: var(--edu-warning-soft);
+  color: var(--edu-warning);
+}
+
+.badge-success {
+  background: var(--edu-success-soft);
+  color: var(--edu-success);
+}
+
+.badge-danger {
+  background: var(--edu-danger-soft);
+  color: var(--edu-danger);
+}

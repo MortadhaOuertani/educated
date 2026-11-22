@@ -17,7 +17,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import tn.tekup.unitek.shared.files.FileStorage;
 
 /** Starts the whole application on embedded PostgreSQL. Requests carry a fake Keycloak token. */
-@SpringBootTest
+@SpringBootTest(properties = "unitek.bootstrap.demo-extras=false")
 @AutoConfigureMockMvc
 @Import(EmbeddedPostgresConfig.class)
 public abstract class IntegrationTest {

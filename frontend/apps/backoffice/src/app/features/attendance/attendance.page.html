@@ -1,0 +1,263 @@
+<h1>Assiduité</h1>
+@if (policy(); as p) {
+  <p class="edu-muted">
+    Règles : à risque à partir de {{ p.atRiskPercent }} % d'absences non justifiées, critique à partir de
+    {{ p.criticalPercent }} %. Un appel confirmé reste modifiable {{ p.editWindowHours }} h.
+  </p>
+}
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<div class="tabs" role="tablist">
+  <button
+    type="button"
+    role="tab"
+    class="tab"
+    [class.active]="tab() === 'requests'"
+    [attr.aria-selected]="tab() === 'requests'"
+    (click)="show('requests')"
+  >
+    Justifications
+    @if (requests().length > 0) {
+      <span class="badge badge-warning">{{ requests().length }}</span>
+    }
+  </button>
+  @if (session.can('AttendanceSheet', 'READ')) {
+    <button
+      type="button"
+      role="tab"
+      class="tab"
+      [class.active]="tab() === 'calls'"
+      [attr.aria-selected]="tab() === 'calls'"
+      (click)="show('calls')"
+    >
+      Feuilles d'appel
+    </button>
+  }
+  @if (session.can('TeacherAttendance', 'READ')) {
+    <button
+      type="button"
+      role="tab"
+      class="tab"
+      [class.active]="tab() === 'hours'"
+      [attr.aria-selected]="tab() === 'hours'"
+      (click)="show('hours')"
+    >
+      Heures des enseignants
+    </button>
+  }
+</div>
+
+@switch (tab()) {
+  @case ('requests') {
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col">Apprenant</th>
+          <th scope="col">Période</th>
+          <th scope="col">Motif</th>
+          <th scope="col">Justificatif</th>
+          <th scope="col"><span class="visually-hidden">Décision</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of requests(); track r.id) {
+          <tr>
+            <td>
+              {{ r.fullName }} <span class="edu-muted">{{ r.matricule }}</span>
+            </td>
+            <td>{{ r.fromDateTime | date: 'd MMM y, HH:mm' }} → {{ r.toDateTime | date: 'd MMM, HH:mm' }}</td>
+            <td>{{ r.reason }}</td>
+            <td>{{ r.hasProof ? 'Oui' : 'Non' }}</td>
+            <td class="actions">
+              @if (canReview) {
+                <button type="button" class="btn" (click)="review(r, 'APPROVED')">Accepter</button>
+                <button type="button" class="btn btn-danger" (click)="review(r, 'REJECTED')">Refuser</button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="edu-muted">Aucune demande en attente.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+
+  @case ('calls') {
+    <div class="form">
+      <div class="field">
+        <label for="call-class">Classe</label>
+        <select id="call-class" [(ngModel)]="callClassId" (ngModelChange)="loadDay()">
+          <option value="">Choisir…</option>
+          @for (c of year.classes(); track c.id) {
+            <option [value]="c.id">{{ c.code }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="call-date">Jour</label>
+        <input id="call-date" type="date" [(ngModel)]="callDate" (ngModelChange)="loadDay()" />
+      </div>
+    </div>
+    @if (callClassId) {
+      <ul class="pick-list">
+        @for (s of daySessions(); track s.id) {
+          <li>
+            <button type="button" [class.active]="sheet()?.sessionId === s.id" (click)="openSheet(s)">
+              <strong>{{ time(s.startTime) }} – {{ time(s.endTime) }} · {{ s.subjectName }}</strong>
+              <span class="edu-muted">{{ s.teacherName ?? 'Sans enseignant' }}</span>
+            </button>
+          </li>
+        } @empty {
+          <li class="edu-muted">Aucune séance ce jour-là.</li>
+        }
+      </ul>
+    }
+    @if (sheet(); as sh) {
+      <section class="card">
+        <header class="card-header">
+          <strong>{{ sh.subjectName }} · {{ sh.date | date: 'EEEE d MMMM' }}</strong>
+          <span
+            class="badge"
+            [class.badge-success]="sh.status !== 'DRAFT'"
+            [class.badge-warning]="sh.status === 'DRAFT'"
+            >{{ sheetStatus[sh.status] }}</span
+          >
+        </header>
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">Apprenant</th>
+              <th scope="col">Présence</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of sh.records; track r.studentId) {
+              <tr>
+                <td>
+                  {{ r.fullName }} <span class="edu-muted">{{ r.matricule }}</span>
+                </td>
+                <td>
+                  <div class="segmented" role="radiogroup" [attr.aria-label]="'Présence de ' + r.fullName">
+                    <button
+                      type="button"
+                      role="radio"
+                      [attr.aria-checked]="r.status === 'PRESENT'"
+                      [class.on]="r.status === 'PRESENT'"
+                      [disabled]="!sh.editable"
+                      (click)="setStatus(sh, r.studentId, 'PRESENT')"
+                    >
+                      Présent
+                    </button>
+                    <button
+                      type="button"
+                      class="is-absent"
+                      role="radio"
+                      [attr.aria-checked]="r.status === 'ABSENT'"
+                      [class.on]="r.status === 'ABSENT'"
+                      [disabled]="!sh.editable"
+                      (click)="setStatus(sh, r.studentId, 'ABSENT')"
+                    >
+                      Absent
+                    </button>
+                    <button
+                      type="button"
+                      class="is-late"
+                      role="radio"
+                      [attr.aria-checked]="r.status === 'LATE'"
+                      [class.on]="r.status === 'LATE'"
+                      [disabled]="!sh.editable"
+                      (click)="setStatus(sh, r.studentId, 'LATE')"
+                    >
+                      Retard
+                    </button>
+                  </div>
+                  @if (r.justified) {
+                    <span class="badge badge-success">Justifiée</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (sh.editable && session.can('AttendanceRecord', 'WRITE')) {
+          <div class="actions">
+            <button type="button" class="btn btn-secondary" (click)="saveSheet(sh, false)">Enregistrer</button>
+            @if (sh.status === 'DRAFT' && session.can('AttendanceSheet', 'WRITE')) {
+              <button type="button" class="btn" (click)="saveSheet(sh, true)">Enregistrer et confirmer</button>
+            }
+          </div>
+        } @else if (!sh.editable) {
+          <p class="edu-muted">Cet appel n'est plus modifiable.</p>
+        }
+      </section>
+    }
+  }
+
+  @case ('hours') {
+    <form class="form" (ngSubmit)="loadHours()">
+      <div class="field">
+        <label for="h-teacher">Enseignant</label>
+        <select id="h-teacher" name="teacher" [(ngModel)]="hoursQuery.teacherId" required>
+          <option value="">Choisir…</option>
+          @for (t of teachers(); track t.id) {
+            <option [value]="t.id">{{ teacherLabel(t) }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="h-from">Du</label
+        ><input id="h-from" name="from" type="date" [(ngModel)]="hoursQuery.from" required />
+      </div>
+      <div class="field">
+        <label for="h-to">Au</label><input id="h-to" name="to" type="date" [(ngModel)]="hoursQuery.to" required />
+      </div>
+      <button class="btn btn-secondary" type="submit" [disabled]="!hoursQuery.teacherId || !hoursQuery.from">
+        Afficher
+      </button>
+    </form>
+    @if (hours().length > 0) {
+      <p>
+        Heures à valider : <strong>{{ pendingHours() }} h</strong>
+      </p>
+    }
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col">Séance du</th>
+          <th scope="col">Semaine</th>
+          <th scope="col" class="num">Heures</th>
+          <th scope="col">Validation</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (h of hours(); track h.id) {
+          <tr>
+            <td>{{ h.sessionDate | date: 'EEEE d MMM' }}</td>
+            <td>{{ h.weekNumber }}</td>
+            <td class="num">{{ h.hours }}</td>
+            <td>
+              @if (h.validated) {
+                <span class="badge badge-success">Validée</span>
+              } @else if (session.can('TeacherAttendance', 'WRITE')) {
+                <button type="button" class="btn btn-secondary" (click)="validate(h)">Valider</button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="4" class="edu-muted">
+              Choisissez un enseignant et une période. Les heures viennent des appels confirmés.
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+}

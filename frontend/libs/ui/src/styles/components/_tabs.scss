@@ -1,0 +1,32 @@
+// Tabs: <div class="tabs" role="tablist"><button class="tab active" role="tab">…</button></div>.
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--edu-space-1);
+  margin-block-end: var(--edu-space-4);
+  border-block-end: 1px solid var(--edu-border);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--edu-space-2);
+  padding: var(--edu-space-2) var(--edu-space-3);
+  border: none;
+  border-block-end: 2px solid transparent;
+  background: transparent;
+  color: var(--edu-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--edu-text);
+}
+
+.tab.active {
+  border-block-end-color: var(--edu-primary);
+  color: var(--edu-text);
+  font-weight: 600;
+}

@@ -141,6 +141,23 @@ public class CatalogService {
         return studyPlans.save(plan);
     }
 
+    /** Adds a teaching unit (with its subjects) at the end of an existing study plan. */
+    public StudyPlan addUnit(UUID planId, UnitData unitData) {
+        StudyPlan plan = studyPlan(planId);
+        TeachingUnit unit = new TeachingUnit();
+        unit.setStudyPlan(plan);
+        unit.setCode(unitData.code());
+        unit.setName(unitData.name());
+        unit.setCoefficient(unitData.coefficient());
+        unit.setCredits(unitData.credits());
+        unit.setOrderIndex(plan.getUnits().size() + 1);
+        for (PlanSubjectData subjectData : unitData.subjects()) {
+            unit.getSubjects().add(planSubject(unit, subjectData));
+        }
+        plan.getUnits().add(unit);
+        return studyPlans.save(plan);
+    }
+
     public StudyPlan changeStatus(UUID id, StudyPlanStatus status) {
         StudyPlan plan = studyPlan(id);
         plan.setStatus(status);

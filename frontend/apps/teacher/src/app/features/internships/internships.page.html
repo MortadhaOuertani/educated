@@ -1,0 +1,60 @@
+<h1>Stages encadrés</h1>
+@if (error()) {
+  <p class="edu-error">{{ error() }}</p>
+}
+<table class="data">
+  <thead>
+    <tr>
+      <th>Apprenant</th>
+      <th>Sujet</th>
+      <th>Entreprise</th>
+      <th>Statut</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (i of internships(); track i.id) {
+      <tr>
+        <td>
+          {{ i.studentName }} <span class="edu-muted">{{ i.matricule }}</span>
+        </td>
+        <td>{{ i.title }}</td>
+        <td>{{ i.companyName }}</td>
+        <td>{{ statuses[i.status] ?? i.status }}</td>
+        <td>
+          @if (i.status === 'DEFENSE_REQUESTED') {
+            <button type="button" class="btn" (click)="authorize(i)">Autoriser la soutenance</button>
+          }
+        </td>
+      </tr>
+    } @empty {
+      <tr>
+        <td class="edu-muted">Aucun stage encadré.</td>
+      </tr>
+    }
+  </tbody>
+</table>
+
+<h2>Mes jurys</h2>
+@for (j of juries(); track j.id) {
+  <div class="card">
+    <strong>{{ j.code }}</strong> · {{ j.juryDate | date: 'dd/MM/yyyy' }}
+    <div class="edu-muted">
+      @for (m of j.members; track $index) {
+        {{ m.name }} ({{ juryRoles[m.role] ?? m.role }}){{ $last ? '' : ', ' }}
+      }
+    </div>
+    <ul>
+      @for (d of j.defenses; track d.id) {
+        <li>
+          {{ time(d.startTime) }} – {{ time(d.endTime) }} : {{ d.studentName }}
+          @if (d.grade !== null) {
+            · note {{ d.grade }} / 20
+          }
+        </li>
+      }
+    </ul>
+  </div>
+} @empty {
+  <p class="edu-muted">Aucun jury.</p>
+}

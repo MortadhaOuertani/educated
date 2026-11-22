@@ -1,0 +1,79 @@
+// Lists.
+// .edu-list: a plain list of lines. .pick-list: a list of buttons, one selected (.active).
+// .feed: a list of items such as notifications; add .unread on an item to mark it as new.
+@use '../settings/breakpoints' as *;
+
+.edu-list {
+  display: grid;
+  gap: var(--edu-space-2);
+  margin: 0 0 var(--edu-space-4);
+  padding-inline-start: var(--edu-space-5);
+}
+
+.pick-list {
+  display: grid;
+  gap: var(--edu-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pick-list button {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edu-space-1);
+  width: 100%;
+  padding: var(--edu-space-3);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius);
+  background: var(--edu-surface);
+  color: var(--edu-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.pick-list button.active {
+  border-color: var(--edu-primary);
+  background: var(--edu-primary-soft);
+}
+
+.feed {
+  display: grid;
+  gap: var(--edu-space-2);
+  margin: 0 0 var(--edu-space-6);
+  padding: 0;
+  list-style: none;
+}
+
+.feed-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--edu-space-3);
+  padding: var(--edu-space-3) var(--edu-space-4);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius);
+  background: var(--edu-surface);
+}
+
+.feed-item p {
+  margin: var(--edu-space-1) 0;
+}
+
+.feed-item.unread {
+  border-color: var(--edu-primary);
+  background: var(--edu-primary-soft);
+}
+
+.feed-type {
+  display: block;
+  font-size: var(--edu-text-xs);
+  color: var(--edu-muted);
+}
+
+@media (max-width: $edu-phone) {
+  .feed-item {
+    flex-direction: column;
+  }
+}

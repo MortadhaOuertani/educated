@@ -1,0 +1,73 @@
+// Panel: a card whose content runs to its edges (a table, a list of items), with a title line and a link.
+// <section class="panel"><div class="panel-head"><h2>…</h2><a>…</a></div> table.data | .panel-item | .panel-body</section>
+
+.panel {
+  min-width: 0;
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius-lg);
+  background: var(--edu-surface);
+  box-shadow: var(--edu-shadow-1);
+  overflow: hidden;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--edu-space-3);
+  padding: var(--edu-space-4) var(--edu-space-5) var(--edu-space-3);
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: var(--edu-text-md);
+}
+
+.panel-head a {
+  font-size: var(--edu-text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.panel-body {
+  padding: 0 var(--edu-space-5) var(--edu-space-5);
+}
+
+.panel table.data {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+}
+
+.panel table.data th:first-child,
+.panel table.data td:first-child {
+  padding-inline-start: var(--edu-space-5);
+}
+
+// A line in a panel list: icon square, title, detail, date.
+.panel-item {
+  display: flex;
+  gap: var(--edu-space-3);
+  padding: var(--edu-space-3) var(--edu-space-5);
+  border-block-start: 1px solid var(--edu-border);
+  color: var(--edu-text);
+  text-decoration: none;
+}
+
+.panel-item p {
+  margin: 0;
+}
+
+.panel-item-title {
+  font-weight: 600;
+}
+
+.panel-item-detail {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+}
+
+.panel-item-date {
+  color: var(--edu-primary);
+  font-size: var(--edu-text-xs);
+}

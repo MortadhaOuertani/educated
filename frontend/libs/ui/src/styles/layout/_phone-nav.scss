@@ -1,0 +1,122 @@
+// Phones (under $edu-phone): the side menu is hidden, the top bar shows the logo, and a bottom bar holds the main
+// sections plus "Plus", which opens the full list over the page.
+@use '../settings/breakpoints' as *;
+
+@media (max-width: $edu-phone) {
+  .edu-app {
+    display: block;
+  }
+
+  .edu-side {
+    display: none;
+  }
+
+  .edu-topbar {
+    padding: var(--edu-space-2) var(--edu-space-4);
+  }
+
+  .edu-topbar-logo {
+    display: block;
+  }
+
+  .edu-me {
+    padding-inline-start: 0;
+    border: none;
+  }
+
+  .edu-me-text {
+    display: none;
+  }
+
+  .edu-main {
+    padding: var(--edu-space-4) var(--edu-space-4) calc(var(--edu-bottom-bar) + var(--edu-space-6));
+  }
+
+  .edu-bottom-bar {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 10;
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    height: var(--edu-bottom-bar);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-block-start: 1px solid var(--edu-border);
+    background: var(--edu-surface);
+    box-shadow: var(--edu-shadow-up);
+  }
+
+  .edu-bottom-bar a,
+  .edu-bottom-bar button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    padding: var(--edu-space-1);
+    border: none;
+    background: transparent;
+    color: var(--edu-muted);
+    font: inherit;
+    font-size: var(--edu-text-2xs);
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .edu-bottom-bar span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .edu-bottom-bar .edu-icon {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+
+  .edu-bottom-bar .active {
+    color: var(--edu-primary);
+    font-weight: 600;
+  }
+
+  .edu-more {
+    position: fixed;
+    inset-inline: 0;
+    bottom: var(--edu-bottom-bar);
+    z-index: 9;
+    display: grid;
+    gap: 2px;
+    max-height: calc(100vh - var(--edu-bottom-bar) - 4rem);
+    padding: var(--edu-space-3);
+    overflow-y: auto;
+    border-block-start: 1px solid var(--edu-border);
+    border-radius: var(--edu-radius-lg) var(--edu-radius-lg) 0 0;
+    background: var(--edu-surface);
+    box-shadow: var(--edu-shadow-2);
+  }
+
+  .edu-more a {
+    display: flex;
+    align-items: center;
+    gap: var(--edu-space-3);
+    min-height: 2.75rem;
+    padding: 0 var(--edu-space-3);
+    border-radius: var(--edu-radius);
+    color: var(--edu-text);
+    text-decoration: none;
+  }
+
+  .edu-more a.active {
+    background: var(--edu-primary);
+    color: var(--edu-primary-text);
+    font-weight: 600;
+  }
+
+  .edu-more .edu-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}

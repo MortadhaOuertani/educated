@@ -31,6 +31,9 @@ import tn.tekup.unitek.shared.tenant.TenantContext;
 @Order(30)
 class ScolariteBootstrap implements ApplicationRunner {
 
+    /** The demo class created by the parametrage bootstrap. */
+    static final String DEMO_CLASS_CODE = "ING-5-S-GLSI-B";
+
     static final String DEMO_MATRICULE = "DEMO-0001";
 
     private record Doc(String code, DocumentLanguage language, String label) {
@@ -122,7 +125,8 @@ class ScolariteBootstrap implements ApplicationRunner {
         var student = studentService.create(new StudentData(person, DEMO_MATRICULE, LocalDate.of(2022, 9, 15),
                 "Mathématiques", null, 2022, null));
         parametrage.currentAcademicYear()
-                .flatMap(year -> parametrage.schoolClassesOf(year.id()).stream().findFirst())
+                .flatMap(year -> parametrage.schoolClassesOf(year.id()).stream()
+                        .filter(schoolClass -> DEMO_CLASS_CODE.equals(schoolClass.code())).findFirst())
                 .ifPresent(schoolClass -> enrollmentService.enroll(student.getId(), schoolClass.id(),
                         EnrollmentType.RE_ENROLLMENT, LocalDate.of(2026, 9, 1), false));
     }

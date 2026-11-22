@@ -1,0 +1,99 @@
+// The top bar over the content: page name, light/dark switch, notifications bell with the unread count, and the
+// person (avatar with initials, name, portal). On phones it also shows the logo (see _phone-nav.scss).
+
+.edu-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  min-height: var(--edu-topbar-height);
+  padding: var(--edu-space-2) var(--edu-space-6);
+  border-block-end: 1px solid var(--edu-border);
+  background: var(--edu-surface);
+}
+
+.edu-topbar-logo {
+  display: none;
+}
+
+.edu-topbar-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--edu-text-lg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edu-topbar-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: none;
+  border-radius: var(--edu-radius);
+  background: transparent;
+  color: var(--edu-side-text);
+  cursor: pointer;
+}
+
+.edu-topbar-button:hover {
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+}
+
+.edu-bell-count {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 2px;
+  min-width: 1.1rem;
+  padding: 0 4px;
+  border-radius: var(--edu-radius-pill);
+  background: var(--edu-danger);
+  color: var(--edu-on-danger);
+  font-size: var(--edu-text-2xs);
+  font-weight: 600;
+  line-height: 1.1rem;
+  text-align: center;
+}
+
+.edu-me {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  padding-inline-start: var(--edu-space-3);
+  border-inline-start: 1px solid var(--edu-border);
+}
+
+.edu-avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: 50%;
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+  font-weight: 600;
+}
+
+.edu-me-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.edu-user {
+  font-weight: 600;
+}
+
+.edu-me-detail {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+}

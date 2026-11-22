@@ -1,0 +1,56 @@
+// Card: a framed block of content, its title line, a highlighted card, and label / value pairs.
+
+.card {
+  margin-block-end: var(--edu-space-4);
+  padding: var(--edu-space-5);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius-lg);
+  background: var(--edu-surface);
+  box-shadow: var(--edu-shadow-1);
+}
+
+.card > :first-child {
+  margin-block-start: 0;
+}
+
+.card > :last-child {
+  margin-block-end: 0;
+}
+
+// Title line of a card: the title, then a muted detail.
+.card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--edu-space-2);
+  margin-block-end: var(--edu-space-3);
+}
+
+.card-header h2,
+.card-header h3 {
+  margin: 0;
+}
+
+// A card that needs attention (unread, waiting for a decision): full tinted frame.
+.card-unread {
+  border-color: var(--edu-primary);
+  background: var(--edu-primary-soft);
+}
+
+// Label / value pairs: <dl class="facts"><dt>Matricule</dt><dd>DEMO-0001</dd></dl>.
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--edu-space-2) var(--edu-space-5);
+  margin: 0 0 var(--edu-space-3);
+}
+
+.facts dt {
+  color: var(--edu-muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+}

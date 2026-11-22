@@ -12,6 +12,11 @@ export const appConfig: ApplicationConfig = {
       clientId: 'unitek-web',
       apiUrl: '/api',
       portal: 'TEACHER',
+      portalUrls: {
+        STUDENT: 'http://localhost:4200',
+        TEACHER: 'http://localhost:4201',
+        BACK_OFFICE: 'http://localhost:4202',
+      },
     }),
   ],
 };

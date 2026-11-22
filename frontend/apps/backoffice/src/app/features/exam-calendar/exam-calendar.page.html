@@ -1,0 +1,225 @@
+<h1>Calendrier des examens</h1>
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<table class="data">
+  <thead>
+    <tr>
+      <th scope="col">Session</th>
+      <th scope="col">Type</th>
+      <th scope="col">Dates</th>
+      <th scope="col">État</th>
+      <th scope="col"><span class="visually-hidden">Ouvrir</span></th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (s of sessions(); track s.id) {
+      <tr [class.unread]="selected()?.id === s.id">
+        <td>
+          <strong>{{ s.name }}</strong>
+        </td>
+        <td>{{ sessionTypes[s.sessionType] ?? s.sessionType }}</td>
+        <td>{{ s.startDate | date: 'd MMM' }} → {{ s.endDate | date: 'd MMM y' }}</td>
+        <td>
+          @if (s.published) {
+            <span class="badge badge-success">Publié</span>
+          } @else {
+            <span class="badge badge-info">En préparation</span>
+          }
+        </td>
+        <td><button type="button" class="btn btn-secondary" (click)="open(s)">Voir les examens</button></td>
+      </tr>
+    } @empty {
+      <tr>
+        <td colspan="5" class="edu-muted">Aucune session d'examens.</td>
+      </tr>
+    }
+  </tbody>
+</table>
+
+@if (session.can('ExamSession', 'CREATE')) {
+  <form class="card" (ngSubmit)="createSession()">
+    <h2>Nouvelle session</h2>
+    <div class="form">
+      <div class="field">
+        <label for="s-name">Nom</label><input id="s-name" name="name" [(ngModel)]="newSession.name" required />
+      </div>
+      <div class="field">
+        <label for="s-type">Type</label>
+        <select id="s-type" name="type" [(ngModel)]="newSession.sessionType">
+          <option value="MAIN">Session principale</option>
+          <option value="RESIT">Session de rattrapage</option>
+          <option value="CONTINUOUS">Contrôle continu</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="s-period">Semestre</label>
+        <select id="s-period" name="period" [(ngModel)]="newSession.academicPeriodId" required>
+          <option value="">Choisir…</option>
+          @for (p of periods(); track p.id) {
+            <option [value]="p.id">{{ p.code }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="s-start">Début</label
+        ><input id="s-start" name="start" type="date" [(ngModel)]="newSession.startDate" required />
+      </div>
+      <div class="field">
+        <label for="s-end">Fin</label
+        ><input id="s-end" name="end" type="date" [(ngModel)]="newSession.endDate" required />
+      </div>
+      <button
+        class="btn"
+        type="submit"
+        [disabled]="!newSession.name || !newSession.academicPeriodId || !newSession.startDate || !newSession.endDate"
+      >
+        Créer
+      </button>
+    </div>
+  </form>
+}
+
+@if (selected(); as s) {
+  <h2>{{ s.name }}</h2>
+  <table class="data">
+    <thead>
+      <tr>
+        <th scope="col">Date</th>
+        <th scope="col">Épreuve</th>
+        <th scope="col">Classes</th>
+        <th scope="col">Salles</th>
+        <th scope="col">Surveillants</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (e of sortedExams(); track e.id) {
+        <tr>
+          <td>
+            {{ e.examDate | date: 'EEEE d MMM' }}
+            <div class="edu-muted">{{ time(e.startTime) }} – {{ time(e.endTime) }}</div>
+          </td>
+          <td>
+            {{ e.subjectName }}
+            <div class="edu-muted">{{ assessmentLabels[e.assessmentType] ?? e.assessmentType }}</div>
+          </td>
+          <td>{{ e.classCodes.join(', ') }}</td>
+          <td>{{ e.roomCodes.join(', ') || '—' }}</td>
+          <td>{{ e.invigilators.join(', ') || '—' }}</td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="5" class="edu-muted">Aucun examen dans cette session.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+
+  @if (!s.published) {
+    @if (session.can('Exam', 'CREATE')) {
+      <form class="card" (ngSubmit)="createExam(s)">
+        <h3>Ajouter un examen</h3>
+        <div class="form">
+          <div class="field">
+            <label for="e-class">Classe</label>
+            <select
+              id="e-class"
+              name="class"
+              [ngModel]="newExam.classId"
+              (ngModelChange)="selectExamClass($event)"
+              required
+            >
+              <option value="">Choisir…</option>
+              @for (c of year.classes(); track c.id) {
+                <option [value]="c.id">{{ c.code }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="e-subject">Matière</label>
+            <select id="e-subject" name="subject" [(ngModel)]="newExam.studyPlanSubjectId" required>
+              <option value="">Choisir…</option>
+              @for (o of subjects(); track o.studyPlanSubjectId) {
+                <option [value]="o.studyPlanSubjectId">{{ o.subjectName.fr }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="e-type">Épreuve</label>
+            <select id="e-type" name="type" [(ngModel)]="newExam.assessmentType">
+              <option value="EXAM">Examen</option>
+              <option value="SUPERVISED_TEST">Devoir surveillé</option>
+              <option value="TEST">Contrôle continu</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="e-date">Date</label
+            ><input
+              id="e-date"
+              name="date"
+              type="date"
+              [min]="s.startDate"
+              [max]="s.endDate"
+              [(ngModel)]="newExam.examDate"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="e-start">Début</label
+            ><input id="e-start" name="start" type="time" [(ngModel)]="newExam.startTime" required />
+          </div>
+          <div class="field">
+            <label for="e-end">Fin</label
+            ><input id="e-end" name="end" type="time" [(ngModel)]="newExam.endTime" required />
+          </div>
+          <div class="field">
+            <label for="e-room">Salle</label>
+            <select id="e-room" name="room" [(ngModel)]="newExam.roomId">
+              <option value="">À définir</option>
+              @for (r of rooms(); track r.id) {
+                <option [value]="r.id">{{ r.code }} ({{ r.capacity }} places)</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="e-head">Responsable de salle</label>
+            <select id="e-head" name="head" [(ngModel)]="newExam.headId">
+              <option value="">Aucun</option>
+              @for (t of teachers(); track t.id) {
+                <option [value]="t.id">{{ teacherLabel(t) }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="e-second">Second surveillant</label>
+            <select id="e-second" name="second" [(ngModel)]="newExam.secondId">
+              <option value="">Aucun</option>
+              @for (t of teachers(); track t.id) {
+                <option [value]="t.id">{{ teacherLabel(t) }}</option>
+              }
+            </select>
+          </div>
+          <button
+            class="btn btn-secondary"
+            type="submit"
+            [disabled]="!newExam.classId || !newExam.studyPlanSubjectId || !newExam.examDate"
+          >
+            Ajouter
+          </button>
+        </div>
+      </form>
+    }
+    @if (session.can('ExamSession', 'WRITE')) {
+      <div class="actions">
+        <button type="button" class="btn" (click)="publish(s)" [disabled]="exams().length === 0">
+          Publier le calendrier
+        </button>
+        <span class="edu-muted">Après publication, le calendrier ne peut plus être modifié.</span>
+      </div>
+    }
+  }
+}

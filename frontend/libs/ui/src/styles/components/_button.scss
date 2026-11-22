@@ -1,0 +1,68 @@
+// Buttons: <button class="btn"> (main action, in the action colour), plus btn-secondary or btn-danger.
+// A link styled as a button uses the same classes: <a class="btn">.
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--edu-space-2);
+  min-height: 2.5rem;
+  padding: 0 var(--edu-space-4);
+  border: 1px solid var(--edu-primary);
+  border-radius: var(--edu-radius);
+  background: var(--edu-primary);
+  color: var(--edu-primary-text);
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--edu-duration) var(--edu-ease),
+    border-color var(--edu-duration) var(--edu-ease),
+    transform var(--edu-duration) var(--edu-ease);
+}
+
+.btn:hover {
+  border-color: var(--edu-primary-hover);
+  background: var(--edu-primary-hover);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  border-color: var(--edu-border);
+  background: var(--edu-surface-2);
+  color: var(--edu-muted);
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-secondary {
+  border-color: var(--edu-border-strong);
+  background: var(--edu-surface);
+  color: var(--edu-text);
+  font-weight: 600;
+}
+
+.btn-secondary:hover {
+  border-color: var(--edu-primary);
+  background: var(--edu-primary-soft);
+  color: var(--edu-text);
+}
+
+.btn-danger {
+  border-color: var(--edu-danger);
+  background: var(--edu-surface);
+  color: var(--edu-danger);
+  font-weight: 600;
+}
+
+.btn-danger:hover {
+  border-color: var(--edu-danger);
+  background: var(--edu-danger-soft);
+  color: var(--edu-danger);
+}

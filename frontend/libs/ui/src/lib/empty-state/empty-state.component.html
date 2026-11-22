@@ -1,0 +1,7 @@
+<div class="empty-state" role="status">
+  <strong>{{ title() }}</strong>
+  @if (hint()) {
+    <p>{{ hint() }}</p>
+  }
+  <ng-content />
+</div>

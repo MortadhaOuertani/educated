@@ -1,21 +1,56 @@
 import { Route } from '@angular/router';
-import { NotificationsPage } from '@edu/ui';
+import { CampusLifePage, MessagesPage, NotificationsPage } from '@edu/ui';
 
 export const appRoutes: Route[] = [
-  { path: '', loadComponent: () => import('./pages/home.page').then((m) => m.HomePage), title: 'Accueil' },
-  { path: 'seances', loadComponent: () => import('./pages/sessions.page').then((m) => m.SessionsPage), title: 'Mes séances' },
+  {
+    path: '',
+    loadComponent: () => import('./features/home/home.page').then((m) => m.HomePage),
+    title: 'Accueil',
+  },
+  {
+    path: 'seances',
+    loadComponent: () => import('./features/sessions/sessions.page').then((m) => m.SessionsPage),
+    title: 'Emploi du temps',
+  },
   {
     path: 'seances/:id/appel',
-    loadComponent: () => import('./pages/attendance.page').then((m) => m.AttendancePage),
+    loadComponent: () => import('./features/attendance/attendance.page').then((m) => m.AttendancePage),
     title: 'Appel',
   },
-  { path: 'classes', loadComponent: () => import('./pages/classes.page').then((m) => m.ClassesPage), title: 'Mes classes' },
-  { path: 'notes', loadComponent: () => import('./pages/grades.page').then((m) => m.GradesPage), title: 'Notes' },
+  {
+    path: 'classes',
+    loadComponent: () => import('./features/classes/classes.page').then((m) => m.ClassesPage),
+    title: 'Mes classes',
+  },
+  {
+    path: 'notes',
+    loadComponent: () => import('./features/grades/grades.page').then((m) => m.GradesPage),
+    title: 'Notes',
+  },
   {
     path: 'stages',
-    loadComponent: () => import('./pages/internships.page').then((m) => m.InternshipsPage),
+    loadComponent: () => import('./features/internships/internships.page').then((m) => m.InternshipsPage),
     title: 'Stages encadrés',
   },
-  { path: 'notifications', component: NotificationsPage, title: 'Notifications' },
+  {
+    path: 'profil',
+    loadComponent: () => import('./features/profile/profile.page').then((m) => m.ProfilePage),
+    title: 'Mon profil',
+  },
+  {
+    path: 'vie-campus',
+    component: CampusLifePage,
+    title: 'Vie du campus',
+  },
+  {
+    path: 'messages',
+    component: MessagesPage,
+    title: 'Messages',
+  },
+  {
+    path: 'notifications',
+    component: NotificationsPage,
+    title: 'Notifications',
+  },
   { path: '**', redirectTo: '' },
 ];

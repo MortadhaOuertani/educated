@@ -3,6 +3,7 @@ package tn.tekup.unitek.emploidutemps.setup;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
@@ -30,6 +31,9 @@ import tn.tekup.unitek.shared.tenant.TenantContext;
 @Order(45)
 class EmploiDuTempsBootstrap implements ApplicationRunner {
 
+    /** The demo class created by the parametrage bootstrap. */
+    static final String DEMO_CLASS_CODE = "ING-5-S-GLSI-B";
+
     private static final List<String[]> TIME_SLOTS = List.of(
             new String[] {"S1", "08:30", "10:00"}, new String[] {"S2", "10:15", "11:45"},
             new String[] {"S3", "12:00", "13:30"}, new String[] {"S4", "14:00", "15:30"},
@@ -42,11 +46,14 @@ class EmploiDuTempsBootstrap implements ApplicationRunner {
     private final ParametrageDirectory parametrage;
     private final TeachingDirectory teaching;
     private final boolean demoData;
+    private final boolean demoExtras;
     private final TransactionTemplate tx;
 
     EmploiDuTempsBootstrap(EstablishmentDirectory establishments, TimeSlotTemplateRepository timeSlots,
             TimetableRepository timetables, TimetableService timetableService, ParametrageDirectory parametrage,
-            TeachingDirectory teaching, UnitekProperties properties, PlatformTransactionManager transactionManager) {
+            TeachingDirectory teaching, UnitekProperties properties,
+            @Value("${unitek.bootstrap.demo-extras:false}") boolean demoExtras,
+            PlatformTransactionManager transactionManager) {
         this.establishments = establishments;
         this.timeSlots = timeSlots;
         this.timetables = timetables;
@@ -54,6 +61,7 @@ class EmploiDuTempsBootstrap implements ApplicationRunner {
         this.parametrage = parametrage;
         this.teaching = teaching;
         this.demoData = properties.bootstrap().demoData();
+        this.demoExtras = demoExtras;
         this.tx = new TransactionTemplate(transactionManager);
     }
 
@@ -72,9 +80,11 @@ class EmploiDuTempsBootstrap implements ApplicationRunner {
                         timeSlots.save(template);
                     }
                 }
-                if (demoData) {
+                // With the demo extras on, EmploiDuTempsDemoData builds the full timetables of every demo class.
+                if (demoData && !demoExtras) {
                     parametrage.currentAcademicYear()
-                            .flatMap(year -> parametrage.schoolClassesOf(year.id()).stream().findFirst())
+                            .flatMap(year -> parametrage.schoolClassesOf(year.id()).stream()
+                        .filter(schoolClass -> DEMO_CLASS_CODE.equals(schoolClass.code())).findFirst())
                             .filter(schoolClass -> timetables.findAllBySchoolClassIdOrderByCreatedAtDesc(
                                     schoolClass.id()).isEmpty())
                             .ifPresent(this::createDemoTimetable);
@@ -93,7 +103,8 @@ class EmploiDuTempsBootstrap implements ApplicationRunner {
         if (firstPeriod.isEmpty()) {
             return;
         }
-        var room = parametrage.rooms().stream().findFirst().map(RoomInfo::id).orElse(null);
+        var room = parametrage.rooms().stream().filter(r -> "B-213".equals(r.code())).findFirst().map(RoomInfo::id)
+                .orElse(null);
         Timetable timetable = timetableService.create(schoolClass.id(), firstPeriod.get().id(), null);
         timetableService.addSlot(timetable.getId(), new SlotData(assignments.get(0).id(), room, DayOfWeek.MONDAY,
                 null, null, WeekPattern.EVERY_WEEK, "S1"));

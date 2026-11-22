@@ -1,0 +1,126 @@
+<h1>Vie du campus</h1>
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<h2>Questionnaires</h2>
+@if (loading()) {
+  <p class="edu-muted">Chargement…</p>
+} @else if (surveys().length === 0) {
+  <p class="edu-muted">Aucun questionnaire ouvert pour vous.</p>
+}
+@for (survey of surveys(); track survey.id) {
+  <article class="card">
+    <header class="card-header">
+      <strong>{{ survey.title }}</strong>
+      <span class="edu-muted">
+        @if (survey.anonymous) {
+          Anonyme ·
+        }
+        @if (survey.closesAt) {
+          jusqu'au {{ survey.closesAt | date: 'd MMMM' }}
+        }
+      </span>
+    </header>
+    @if (survey.description) {
+      <p>{{ survey.description }}</p>
+    }
+
+    @if (survey.answered) {
+      <span class="badge badge-success">Répondu</span>
+    } @else if (openSurvey()?.id !== survey.id) {
+      <button type="button" class="btn" (click)="start(survey)">Répondre</button>
+    } @else {
+      <form class="survey" (submit)="$event.preventDefault(); submit(survey)">
+        @for (q of survey.questions; track q.id) {
+          <fieldset class="question">
+            <legend>
+              {{ q.text }}
+              @if (q.required) {
+                <span class="edu-muted">(obligatoire)</span>
+              }
+            </legend>
+            @switch (q.questionType) {
+              @case ('TEXT') {
+                <textarea
+                  rows="3"
+                  [attr.aria-label]="q.text"
+                  (input)="setAnswer(q, $any($event.target).value)"
+                ></textarea>
+              }
+              @case ('RATING') {
+                <div class="choice-row">
+                  @for (r of ratings; track r) {
+                    <label class="choice">
+                      <input type="radio" [name]="q.id" [value]="r" (change)="setAnswer(q, r)" />
+                      {{ r }}
+                    </label>
+                  }
+                </div>
+              }
+              @case ('SINGLE_CHOICE') {
+                @for (o of options(q); track o) {
+                  <label class="choice">
+                    <input type="radio" [name]="q.id" [value]="o" (change)="setAnswer(q, o)" />
+                    {{ o }}
+                  </label>
+                }
+              }
+              @case ('MULTIPLE_CHOICE') {
+                @for (o of options(q); track o) {
+                  <label class="choice">
+                    <input type="checkbox" [checked]="isChosen(q, o)" (change)="toggle(q, o)" />
+                    {{ o }}
+                  </label>
+                }
+              }
+            }
+          </fieldset>
+        }
+        <div class="actions">
+          <button type="submit" class="btn">Envoyer mes réponses</button>
+          <button type="button" class="btn btn-secondary" (click)="openSurvey.set(null)">Annuler</button>
+        </div>
+      </form>
+    }
+  </article>
+}
+
+<h2>Restaurant universitaire</h2>
+<p class="edu-muted">Réservez au plus tard la veille du repas.</p>
+@if (menus().length === 0) {
+  <p class="edu-muted">Aucun menu publié pour les deux prochaines semaines.</p>
+} @else {
+  <table class="data">
+    <thead>
+      <tr>
+        <th scope="col">Jour</th>
+        <th scope="col">Repas</th>
+        <th scope="col">Menu</th>
+        <th scope="col">Prix</th>
+        <th scope="col"><span class="visually-hidden">Réservation</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (m of menus(); track m.id) {
+        <tr>
+          <td>{{ m.menuDate | date: 'EEEE d MMM' }}</td>
+          <td>{{ mealType[m.mealType] ?? m.mealType }}</td>
+          <td>{{ m.items }}</td>
+          <td class="num">{{ m.price | number: '1.3-3' }} TND</td>
+          <td>
+            @if (reservationFor(m); as r) {
+              <span class="badge badge-success">Réservé</span>
+              <button type="button" class="btn btn-secondary" (click)="cancel(r)">Annuler</button>
+            } @else {
+              <button type="button" class="btn btn-secondary" (click)="reserve(m)">Réserver</button>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}

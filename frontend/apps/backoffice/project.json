@@ -8,9 +8,7 @@
   "targets": {
     "build": {
       "executor": "@angular/build:application",
-      "outputs": [
-        "{options.outputPath}"
-      ],
+      "outputs": ["{options.outputPath}"],
       "defaultConfiguration": "production",
       "options": {
         "outputPath": "dist/apps/backoffice",
@@ -23,8 +21,13 @@
             "input": "apps/backoffice/public"
           }
         ],
+        "stylePreprocessorOptions": {
+          "includePaths": ["libs/ui/src/styles"]
+        },
         "styles": [
-          "libs/ui/src/styles/unitek.scss",
+          "node_modules/fullcalendar/skeleton.css",
+          "node_modules/fullcalendar/themes/breezy/theme.css",
+          "libs/ui/src/styles/index.scss",
           "apps/backoffice/src/styles.scss"
         ]
       },
@@ -76,9 +79,7 @@
       "readyWhen": {
         "signal": true
       },
-      "dependsOn": [
-        "build"
-      ],
+      "dependsOn": ["build"],
       "executor": "@nx/web:file-server",
       "options": {
         "buildTarget": "backoffice:build",

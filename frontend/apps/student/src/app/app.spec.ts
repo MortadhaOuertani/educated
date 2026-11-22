@@ -5,10 +5,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { UNITEK_CONFIG, SessionService } from '@edu/core';
 import { App } from './app';
-import { AbsencesPage } from './pages/absences.page';
-import { DocumentRequestsPage, proofProblem } from './pages/document-requests.page';
-import { PaymentsPage } from './pages/payments.page';
-import { TimetablePage } from './pages/timetable.page';
+import { AbsencesPage } from './features/absences/absences.page';
+import { DocumentRequestsPage } from './features/document-requests/document-requests.page';
+import { proofProblem } from './shared/proof-file';
+import { PaymentsPage } from './features/payments/payments.page';
+import { toCalendarEvents } from './features/timetable/timetable.model';
 
 function fakeSession(personType: string | null) {
   return {
@@ -30,7 +31,15 @@ describe('student portal', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: SessionService, useValue: fakeSession(personType) },
-        { provide: UNITEK_CONFIG, useValue: { issuer: 'x', clientId: 'x', apiUrl: '/api', portal: 'STUDENT' } },
+        {
+          provide: UNITEK_CONFIG,
+          useValue: {
+            issuer: 'x',
+            clientId: 'x',
+            apiUrl: '/api',
+            portal: 'STUDENT',
+          },
+        },
       ],
     });
   }
@@ -47,10 +56,24 @@ describe('student portal', () => {
     const fixture = TestBed.createComponent(DocumentRequestsPage);
     const backend = TestBed.inject(HttpTestingController);
     backend.expectOne('/api/scolarite/document-types').flush([
-      { id: 't1', code: 'RELEVE_NOTES', label: { fr: 'Relevé des notes' }, language: 'FR' },
+      {
+        id: 't1',
+        code: 'RELEVE_NOTES',
+        label: { fr: 'Relevé des notes' },
+        language: 'FR',
+      },
     ]);
     backend.expectOne('/api/student/document-requests').flush([
-      { id: 'r1', documentType: { id: 't1', label: { fr: 'Relevé des notes' }, language: 'FR' }, status: 'IN_PROGRESS', requestedAt: '2026-11-20T10:00:00Z' },
+      {
+        id: 'r1',
+        documentType: {
+          id: 't1',
+          label: { fr: 'Relevé des notes' },
+          language: 'FR',
+        },
+        status: 'IN_PROGRESS',
+        requestedAt: '2026-11-20T10:00:00Z',
+      },
     ]);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -65,28 +88,37 @@ describe('student portal', () => {
     expect(proofProblem(null)).toBeNull();
     expect(proofProblem(new File(['x'], 'a.pdf', { type: 'application/pdf' }))).toBeNull();
     expect(proofProblem(new File(['x'], 'a.exe', { type: 'application/x-msdownload' }))).toContain('PDF');
-    const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.pdf', { type: 'application/pdf' });
+    const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.pdf', {
+      type: 'application/pdf',
+    });
     expect(proofProblem(big)).toContain('5 Mo');
   });
 
-  it('shows the week of sessions grouped by day', async () => {
-    setUp('STUDENT');
-    const fixture = TestBed.createComponent(TimetablePage);
-    const backend = TestBed.inject(HttpTestingController);
-    backend.expectOne((r) => r.url === '/api/student/timetable').flush([
-      { id: 's1', date: '2026-11-16', startTime: '08:30:00', endTime: '10:00:00', sessionType: 'LECTURE',
-        status: 'SCHEDULED', makeUp: false, subjectName: 'Architecture logicielle', roomCode: 'B-213' },
-      { id: 's2', date: '2026-11-18', startTime: '12:00:00', endTime: '13:30:00', sessionType: 'LAB',
-        status: 'CANCELLED', makeUp: false, cancellationReason: 'Grève', subjectName: 'Jakarta EE', roomCode: 'B-213' },
+  it('shows the class sessions in the calendar, coloured by kind', () => {
+    const session = (id: string, sessionType: string, status = 'SCHEDULED', makeUp = false) => ({
+      id,
+      date: '2026-11-16',
+      startTime: '08:30:00',
+      endTime: '10:00:00',
+      sessionType,
+      status,
+      makeUp,
+      cancellationReason: null,
+      subjectName: 'Architecture logicielle',
+      teacherName: 'Demo Teacher',
+      roomCode: 'B-213',
+    });
+    const events = toCalendarEvents([
+      session('a', 'LECTURE'),
+      session('b', 'TUTORIAL'),
+      session('c', 'LAB'),
+      session('d', 'PROJECT'),
+      session('e', 'LAB', 'SCHEDULED', true),
+      session('f', 'LECTURE', 'CANCELLED'),
     ]);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelectorAll('section.week-day').length).toBe(2);
-    expect(element.textContent).toContain('08:30 – 10:00');
-    expect(element.textContent).toContain('Annulée');
-    backend.verify();
+    expect(events.map((e) => e.tone)).toEqual(['blue', 'green', 'cyan', 'amber', 'violet', 'cancelled']);
+    expect(events[0].title).toBe('Architecture logicielle · Cours · B-213');
+    expect(events[0].startTime).toBe('08:30:00');
   });
 
   it('marks a subject with a high absence rate as critical', async () => {
@@ -94,18 +126,39 @@ describe('student portal', () => {
     const fixture = TestBed.createComponent(AbsencesPage);
     const backend = TestBed.inject(HttpTestingController);
     backend.expectOne('/api/student/absences').flush({
-      absences: [{ recordId: 'a1', date: '2026-11-16', startTime: '08:30:00', subjectName: 'Architecture logicielle',
-        status: 'ABSENT', lateMinutes: null, justified: false }],
-      statistics: [{ teachingAssignmentId: 't1', subjectName: 'Architecture logicielle', sessions: 2,
-        unjustifiedAbsences: 1, absencePercent: 50, level: 'CRITICAL' }],
+      absences: [
+        {
+          recordId: 'a1',
+          date: '2026-11-16',
+          startTime: '08:30:00',
+          subjectName: 'Architecture logicielle',
+          status: 'ABSENT',
+          lateMinutes: null,
+          justified: false,
+        },
+      ],
+      statistics: [
+        {
+          teachingAssignmentId: 't1',
+          subjectName: 'Architecture logicielle',
+          sessions: 2,
+          unjustifiedAbsences: 1,
+          absencePercent: 50,
+          level: 'CRITICAL',
+        },
+      ],
     });
     backend.expectOne('/api/student/absence-requests').flush([]);
+    backend
+      .expectOne('/api/student/entry-tickets')
+      .flush([{ id: 't1', reason: 'LATE_ARRIVAL', validForDate: '2026-11-17', note: 'Retard de 20 minutes' }]);
     fixture.detectChanges();
     await fixture.whenStable();
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Critique');
     expect(text).toContain('Non justifiée');
+    expect(text).toContain('Retard de 20 minutes');
     backend.verify();
   });
 
@@ -113,12 +166,28 @@ describe('student portal', () => {
     setUp('STUDENT');
     const fixture = TestBed.createComponent(PaymentsPage);
     const backend = TestBed.inject(HttpTestingController);
-    backend.expectOne((r) => r.url === '/api/parametrage/feature-toggles')
+    backend
+      .expectOne((r) => r.url === '/api/parametrage/feature-toggles')
       .flush([{ featureKey: 'student.payments', enabled: true }]);
     backend.expectOne('/api/student/payments').flush({
-      plans: [{ id: 'p1', totalAmount: 6300, paidAmount: 630, status: 'ACTIVE', installments: [
-        { id: 'i1', number: 1, dueDate: '2026-09-15', amount: 630, paidAmount: 630, status: 'PAID' },
-      ] }],
+      plans: [
+        {
+          id: 'p1',
+          totalAmount: 6300,
+          paidAmount: 630,
+          status: 'ACTIVE',
+          installments: [
+            {
+              id: 'i1',
+              number: 1,
+              dueDate: '2026-09-15',
+              amount: 630,
+              paidAmount: 630,
+              status: 'PAID',
+            },
+          ],
+        },
+      ],
       payments: [],
     });
     fixture.detectChanges();

@@ -1,0 +1,297 @@
+<p><a routerLink="/apprenants">← Apprenants</a></p>
+@if (error()) {
+  <p class="edu-error">{{ error() }}</p>
+}
+@if (student(); as s) {
+  <h1>{{ s.person.lastName?.toUpperCase() }} {{ s.person.firstName }}</h1>
+  @if (notice()) {
+    <p class="edu-success" role="status">{{ notice() }}</p>
+  }
+  @if (actionError()) {
+    <p class="edu-error" role="alert">{{ actionError() }}</p>
+  }
+  <section class="card">
+    <dl class="facts">
+      <dt>Matricule</dt>
+      <dd>{{ s.matricule }}</dd>
+      <dt>Statut</dt>
+      <dd>{{ statuses[s.status] }}</dd>
+      @if (s.person.email) {
+        <dt>E-mail</dt>
+        <dd>{{ s.person.email }}</dd>
+      }
+      @if (s.person.mobile) {
+        <dt>Mobile</dt>
+        <dd>{{ s.person.mobile }}</dd>
+      }
+    </dl>
+    @if (session.can('Student', 'WRITE')) {
+      @if (editing) {
+        <form class="form" (ngSubmit)="saveIdentity(s)">
+          <div class="field">
+            <label for="id-last">Nom</label
+            ><input id="id-last" name="lastName" [(ngModel)]="identity.lastName" required />
+          </div>
+          <div class="field">
+            <label for="id-first">Prénom</label
+            ><input id="id-first" name="firstName" [(ngModel)]="identity.firstName" required />
+          </div>
+          <div class="field">
+            <label for="id-email">E-mail</label
+            ><input id="id-email" name="email" type="email" [(ngModel)]="identity.email" />
+          </div>
+          <div class="field">
+            <label for="id-mobile">Mobile</label><input id="id-mobile" name="mobile" [(ngModel)]="identity.mobile" />
+          </div>
+          <div class="actions">
+            <button class="btn" type="submit" [disabled]="!identity.lastName.trim() || !identity.firstName.trim()">
+              Enregistrer
+            </button>
+            <button class="btn btn-secondary" type="button" (click)="editing = false">Annuler</button>
+          </div>
+        </form>
+      } @else {
+        <div class="actions">
+          <button type="button" class="btn btn-secondary" (click)="startEdit(s)">Modifier les informations</button>
+        </div>
+      }
+      <div class="actions">
+        <label for="status">Changer le statut</label>
+        <select id="status" name="status" [(ngModel)]="newStatus">
+          @for (st of statusKeys; track st) {
+            <option [value]="st">{{ statuses[st] }}</option>
+          }
+        </select>
+        <button type="button" class="btn btn-secondary" (click)="changeStatus()" [disabled]="newStatus === s.status">
+          Enregistrer
+        </button>
+      </div>
+    }
+  </section>
+
+  @if (absences(); as a) {
+    <h2>Assiduité</h2>
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col">Matière</th>
+          <th scope="col" class="num">Séances</th>
+          <th scope="col" class="num">Absences non justifiées</th>
+          <th scope="col" class="num">Taux</th>
+          <th scope="col">Niveau</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (st of a.statistics; track st.teachingAssignmentId) {
+          <tr>
+            <td>{{ st.subjectName }}</td>
+            <td class="num">{{ st.sessions }}</td>
+            <td class="num">{{ st.unjustifiedAbsences }}</td>
+            <td class="num">{{ st.absencePercent }} %</td>
+            <td>
+              <span class="badge" [class]="riskLevels[st.level]?.badge">{{
+                riskLevels[st.level]?.label ?? st.level
+              }}</span>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="edu-muted">Aucun appel confirmé pour le moment.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (a.absences.length > 0) {
+      <details class="card">
+        <summary>{{ a.absences.length }} absence(s) ou retard(s) en détail</summary>
+        <ul class="edu-list">
+          @for (line of a.absences; track line.recordId) {
+            <li>
+              {{ line.date | date: 'EEEE d MMM' }} · {{ line.subjectName }} ·
+              @if (line.status === 'LATE') {
+                Retard de {{ line.lateMinutes }} min
+              } @else {
+                Absent
+              }
+              @if (line.justified) {
+                <span class="badge badge-success">Justifiée</span>
+              }
+            </li>
+          }
+        </ul>
+      </details>
+    }
+  }
+
+  @if (session.can('Sanction', 'READ')) {
+    <h2>Sanctions</h2>
+    @for (sanction of sanctions(); track sanction.id) {
+      <div class="card">
+        <strong>{{ sanctionTypes[sanction.sanctionType] ?? sanction.sanctionType }}</strong>
+        @if (sanction.incidentDate) {
+          <span class="edu-muted">· faits du {{ sanction.incidentDate | date: 'd MMM y' }}</span>
+        }
+        <p>{{ sanction.reason }}</p>
+      </div>
+    } @empty {
+      <p class="edu-muted">Aucune sanction.</p>
+    }
+    @if (session.can('Sanction', 'CREATE')) {
+      <form class="card" (ngSubmit)="issueSanction()">
+        <h3>Nouvelle sanction</h3>
+        <div class="form">
+          <div class="field">
+            <label for="sanction-type">Type</label>
+            <select id="sanction-type" name="sanctionType" [(ngModel)]="newSanction.sanctionType">
+              <option value="WARNING">Avertissement</option>
+              <option value="BLAME">Blâme</option>
+              <option value="TEMPORARY_EXCLUSION">Exclusion temporaire</option>
+              <option value="DEFINITIVE_EXCLUSION">Exclusion définitive</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="sanction-date">Date des faits</label>
+            <input id="sanction-date" name="incidentDate" type="date" [(ngModel)]="newSanction.incidentDate" required />
+          </div>
+          <div class="field">
+            <label for="sanction-reason">Motif</label>
+            <input id="sanction-reason" name="reason" [(ngModel)]="newSanction.reason" required />
+          </div>
+          <label class="choice">
+            <input type="checkbox" name="notify" [(ngModel)]="newSanction.notifyGuardians" /> Prévenir les responsables
+          </label>
+          <button class="btn" type="submit" [disabled]="!newSanction.reason.trim() || !newSanction.incidentDate">
+            Enregistrer
+          </button>
+        </div>
+      </form>
+    }
+  }
+
+  <h2>Responsables</h2>
+  @if (guardians().length === 0) {
+    <p class="edu-muted">Aucun responsable enregistré.</p>
+  }
+  @for (g of guardians(); track g.guardianId) {
+    <div class="card">
+      <strong>{{ g.person.lastName }} {{ g.person.firstName }}</strong> — {{ g.kinship.fr }}
+      @if (g.primaryContact) {
+        <span class="badge badge-info">Contact principal</span>
+      }
+      @if (g.person.mobile) {
+        <div class="edu-muted">{{ g.person.mobile }}</div>
+      }
+    </div>
+  }
+  @if (session.can('Guardian', 'CREATE')) {
+    <form class="card" (ngSubmit)="addGuardian()">
+      <div class="form">
+        <div class="field">
+          <label for="gLast">Nom</label><input id="gLast" name="gLast" [(ngModel)]="guardian.lastName" required />
+        </div>
+        <div class="field">
+          <label for="gFirst">Prénom</label
+          ><input id="gFirst" name="gFirst" [(ngModel)]="guardian.firstName" required />
+        </div>
+        <div class="field">
+          <label for="gMobile">GSM</label><input id="gMobile" name="gMobile" [(ngModel)]="guardian.mobile" />
+        </div>
+        <div class="field">
+          <label for="gKinship">Lien de parenté</label>
+          <select id="gKinship" name="gKinship" [(ngModel)]="guardian.kinshipCode" required>
+            @for (k of kinships(); track k.code) {
+              <option [value]="k.code">{{ k.label.fr }}</option>
+            }
+          </select>
+        </div>
+        <label><input type="checkbox" name="gPrimary" [(ngModel)]="guardian.primaryContact" /> Contact principal</label>
+        <button
+          class="btn"
+          type="submit"
+          [disabled]="!guardian.lastName || !guardian.firstName || !guardian.kinshipCode"
+        >
+          Ajouter
+        </button>
+      </div>
+    </form>
+  }
+
+  <h2>Inscriptions</h2>
+  @for (e of enrollments(); track e.id) {
+    <div class="card">
+      Inscrit le {{ e.enrollmentDate | date: 'dd/MM/yyyy' }} · {{ enrollmentStatus[e.status] ?? e.status }}
+      @if (e.status === 'ENROLLED' && session.can('ClassAssignment', 'CREATE') && classes().length > 0) {
+        @if (classChange.enrollmentId === e.id) {
+          <form class="form" (ngSubmit)="changeClass()">
+            <div class="field">
+              <label for="new-class">Nouvelle classe</label>
+              <select id="new-class" name="newClass" [(ngModel)]="classChange.schoolClassId" required>
+                <option value="">Choisir…</option>
+                @for (c of classes(); track c.id) {
+                  <option [value]="c.id">{{ c.code }}</option>
+                }
+              </select>
+            </div>
+            <div class="field">
+              <label for="change-date">À partir du</label>
+              <input id="change-date" name="changeDate" type="date" [(ngModel)]="classChange.date" required />
+            </div>
+            <button class="btn" type="submit" [disabled]="!classChange.schoolClassId">Changer de classe</button>
+          </form>
+        } @else {
+          <div class="actions">
+            <button type="button" class="btn btn-secondary" (click)="startClassChange(e)">Changer de classe</button>
+          </div>
+        }
+      }
+      @for (a of e.assignments; track a.startDate) {
+        <div class="edu-muted">
+          Classe {{ classCode(a.schoolClassId) }} depuis le {{ a.startDate | date: 'dd/MM/yyyy' }}
+          @if (a.endDate) {
+            jusqu'au {{ a.endDate | date: 'dd/MM/yyyy' }}
+          }
+        </div>
+      }
+    </div>
+  }
+  @if (session.can('Enrollment', 'CREATE') && classes().length > 0) {
+    <form class="card" (ngSubmit)="enroll()">
+      <div class="form">
+        <div class="field">
+          <label for="class">Classe ({{ currentYear()?.code }})</label>
+          <select id="class" name="class" [(ngModel)]="enrollment.schoolClassId" required>
+            @for (c of classes(); track c.id) {
+              <option [value]="c.id">{{ c.code }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="type">Type</label>
+          <select id="type" name="type" [(ngModel)]="enrollment.enrollmentType">
+            <option value="NEW">Nouvelle inscription</option>
+            <option value="RE_ENROLLMENT">Réinscription</option>
+            <option value="TRANSFER">Transfert</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="date">Date</label
+          ><input id="date" name="date" type="date" [(ngModel)]="enrollment.enrollmentDate" required />
+        </div>
+        <button class="btn" type="submit" [disabled]="!enrollment.schoolClassId || !enrollment.enrollmentDate">
+          Inscrire
+        </button>
+      </div>
+    </form>
+  }
+  @if (session.can('DocumentRequest', 'READ')) {
+    <h2>Demandes de documents</h2>
+    @for (r of requests(); track r.id) {
+      <div class="card">
+        {{ r.documentType.label.fr }} ·
+        <span [class]="'badge ' + documentStatuses[r.status].badge">{{ documentStatuses[r.status].label }}</span>
+      </div>
+    } @empty {
+      <p class="edu-muted">Aucune demande.</p>
+    }
+  }
+}

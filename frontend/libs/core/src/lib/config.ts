@@ -11,6 +11,8 @@ export interface UnitekConfig {
   /** Base path of the backend API (proxied to the backend in development). */
   apiUrl: string;
   portal: Portal;
+  /** Address of each portal, used to send a person to the portal that fits them. */
+  portalUrls: Record<Portal, string>;
 }
 
 export const UNITEK_CONFIG = new InjectionToken<UnitekConfig>('UNITEK_CONFIG');

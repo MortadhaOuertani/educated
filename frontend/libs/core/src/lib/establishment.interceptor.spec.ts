@@ -14,7 +14,15 @@ describe('establishmentInterceptor', () => {
     localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
-        { provide: UNITEK_CONFIG, useValue: { issuer: 'x', clientId: 'x', apiUrl: '/api', portal: 'STUDENT' } },
+        {
+          provide: UNITEK_CONFIG,
+          useValue: {
+            issuer: 'x',
+            clientId: 'x',
+            apiUrl: '/api',
+            portal: 'STUDENT',
+          },
+        },
         provideHttpClient(withInterceptors([establishmentInterceptor])),
         provideHttpClientTesting(),
       ],
@@ -33,7 +41,9 @@ describe('establishmentInterceptor', () => {
     http.get('https://keycloak.example/realms/x').subscribe();
 
     expect(backend.expectOne('/api/me').request.headers.get(ESTABLISHMENT_HEADER)).toBe('est-1');
-    expect(backend.expectOne('https://keycloak.example/realms/x').request.headers.has(ESTABLISHMENT_HEADER)).toBe(false);
+    expect(backend.expectOne('https://keycloak.example/realms/x').request.headers.has(ESTABLISHMENT_HEADER)).toBe(
+      false,
+    );
   });
 
   it('sends no header when no establishment is chosen', () => {
