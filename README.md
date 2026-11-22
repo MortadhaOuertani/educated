@@ -1,6 +1,6 @@
-# Educated (Tekup)
+# Unitek (Tekup)
 
-Rebuild of the Educated school platform: student, teacher and back-office portals.
+Rebuild of the Unitek school platform: student, teacher and back-office portals.
 Design documents are in [`docs/`](docs/): roles and functionalities (EN/FR) and the class diagram.
 
 | Part | Technology |
@@ -58,7 +58,7 @@ docs/       design documents
    npx nx serve backoffice   # http://localhost:4202
    ```
 
-4. Sign in with the local test accounts defined in `infra/keycloak/educated-realm.json`
+4. Sign in with the local test accounts defined in `infra/keycloak/unitek-realm.json`
    (`superadmin`, `scolarite.agent`, `teacher.demo`, `student.demo`). Their passwords are in that file and are
    for local development only. `superadmin` becomes Super Admin automatically on first sign-in.
 
@@ -105,7 +105,7 @@ rules and the main workflows over real HTTP calls with simulated Keycloak tokens
 | `vieetablissement` | Surveys (anonymous answers keep no author), canteen menus and reservations, infirmary, entry tickets, access control |
 | `communication` | Notifications from the other modules' events, messages to an audience or a class, news, discussions |
 
-The demo data (`educated.bootstrap.demo-data`, on by default) creates one class, one student (`student.demo`), one
+The demo data (`unitek.bootstrap.demo-data`, on by default) creates one class, one student (`student.demo`), one
 teacher (`teacher.demo`) who teaches two subjects of that class, and a published first-semester timetable.
 
 ## Status

@@ -2,7 +2,7 @@ import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { OAuthService } from 'angular-oauth2-oidc';
-import { EDUCATED_CONFIG } from './config';
+import { UNITEK_CONFIG } from './config';
 import { EstablishmentStore } from './establishment-store';
 import { ESTABLISHMENT_HEADER, establishmentInterceptor } from './establishment.interceptor';
 import { Me } from './models';
@@ -41,7 +41,7 @@ describe('SessionService', () => {
     localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
-        { provide: EDUCATED_CONFIG, useValue: { issuer: 'x', clientId: 'x', apiUrl: '/api', portal: 'BACK_OFFICE' } },
+        { provide: UNITEK_CONFIG, useValue: { issuer: 'x', clientId: 'x', apiUrl: '/api', portal: 'BACK_OFFICE' } },
         { provide: OAuthService, useValue: oauth },
         provideHttpClient(withInterceptors([establishmentInterceptor])),
         provideHttpClientTesting(),

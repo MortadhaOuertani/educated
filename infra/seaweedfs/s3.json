@@ -1,10 +1,10 @@
 {
   "identities": [
     {
-      "name": "educated-backend",
+      "name": "unitek-backend",
       "credentials": [
         {
-          "accessKey": "educated",
+          "accessKey": "unitek",
           "secretKey": "Dev-8dToOVK8zftcD7!"
         }
       ],

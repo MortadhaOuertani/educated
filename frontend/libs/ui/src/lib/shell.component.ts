@@ -26,7 +26,7 @@ export interface NavItem {
       }
       @default {
         <header class="edu-header">
-          <span class="edu-brand">Educated</span>
+          <span class="edu-brand">Unitek</span>
           <span class="edu-portal">{{ title() }}</span>
           <span class="edu-spacer"></span>
           @if (session.establishments().length > 1) {

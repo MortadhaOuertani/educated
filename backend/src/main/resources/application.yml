@@ -1,10 +1,10 @@
 spring:
   application:
-    name: educated-backend
+    name: unitek-backend
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/educated}
-    username: ${DB_USER:educated}
-    password: ${DB_PASSWORD:educated_dev}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/unitek}
+    username: ${DB_USER:unitek}
+    password: ${DB_PASSWORD:unitek_dev}
   jpa:
     open-in-view: false
     hibernate:
@@ -14,7 +14,7 @@ spring:
         implicit-strategy: org.hibernate.boot.model.naming.ImplicitNamingStrategyComponentPathImpl
     properties:
       hibernate:
-        tenant_identifier_resolver: tn.tekup.educated.shared.tenant.TenantIdentifierResolver
+        tenant_identifier_resolver: tn.tekup.unitek.shared.tenant.TenantIdentifierResolver
         jdbc:
           time_zone: UTC
   flyway:
@@ -23,13 +23,13 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8081/realms/educated}
-          audiences: educated-api
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8081/realms/unitek}
+          audiences: unitek-api
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: 5672
-    username: educated
-    password: ${RABBITMQ_PASSWORD:educated_dev}
+    username: unitek
+    password: ${RABBITMQ_PASSWORD:unitek_dev}
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -54,6 +54,11 @@ spring:
 server:
   port: 8080
 
+springdoc:
+  swagger-ui:
+    tags-sorter: alpha
+    operations-sorter: alpha
+
 management:
   endpoints:
     web:
@@ -63,7 +68,7 @@ management:
     health:
       show-details: when-authorized
 
-educated:
+unitek:
   cors:
     allowed-origins:
       - http://localhost:4200
@@ -72,9 +77,9 @@ educated:
   storage:
     endpoint: ${S3_ENDPOINT:http://localhost:8333}
     region: us-east-1
-    access-key: ${S3_ACCESS_KEY:educated}
+    access-key: ${S3_ACCESS_KEY:unitek}
     secret-key: ${S3_SECRET_KEY:Dev-8dToOVK8zftcD7!}
-    bucket: educated
+    bucket: unitek
   bootstrap:
     establishment-code: TEKUP
     establishment-name: TEK-UP University

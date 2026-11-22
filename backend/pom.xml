@@ -9,10 +9,10 @@
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>tn.tekup</groupId>
-	<artifactId>educated-backend</artifactId>
+	<artifactId>unitek-backend</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>educated-backend</name>
-	<description>Educated platform backend</description>
+	<name>unitek-backend</name>
+	<description>Unitek platform backend</description>
 	<properties>
 		<java.version>25</java.version>
 		<spring-modulith.version>2.2.0</spring-modulith.version>

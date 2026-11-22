@@ -126,6 +126,16 @@ export interface AcademicPeriod {
   orderIndex: number;
   startDate: string;
   endDate: string;
+  /** P1 and P2: 7 weeks each, weeks counted from the semester's first Monday. */
+  parts?: PeriodPart[];
+}
+
+export interface PeriodPart {
+  code: string;
+  firstWeek: number;
+  lastWeek: number;
+  startDate: string;
+  endDate: string;
 }
 
 export interface SchoolClass {

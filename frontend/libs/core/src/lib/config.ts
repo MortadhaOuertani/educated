@@ -3,8 +3,8 @@ import { InjectionToken } from '@angular/core';
 export type Portal = 'STUDENT' | 'TEACHER' | 'BACK_OFFICE';
 
 /** Where the app finds Keycloak and the backend. */
-export interface EducatedConfig {
-  /** Keycloak realm URL, e.g. http://localhost:8081/realms/educated */
+export interface UnitekConfig {
+  /** Keycloak realm URL, e.g. http://localhost:8081/realms/unitek */
   issuer: string;
   /** Public Keycloak client used by the web portals. */
   clientId: string;
@@ -13,4 +13,4 @@ export interface EducatedConfig {
   portal: Portal;
 }
 
-export const EDUCATED_CONFIG = new InjectionToken<EducatedConfig>('EDUCATED_CONFIG');
+export const UNITEK_CONFIG = new InjectionToken<UnitekConfig>('UNITEK_CONFIG');

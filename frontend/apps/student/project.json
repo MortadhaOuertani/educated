@@ -24,7 +24,7 @@
           }
         ],
         "styles": [
-          "libs/ui/src/styles/educated.scss",
+          "libs/ui/src/styles/unitek.scss",
           "apps/student/src/styles.scss"
         ]
       },

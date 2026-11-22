@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-const STORAGE_KEY = 'educated.establishmentId';
+const STORAGE_KEY = 'unitek.establishmentId';
 
 /** The establishment chosen in the header. Kept apart from the session so the HTTP interceptor can read it. */
 @Injectable({ providedIn: 'root' })

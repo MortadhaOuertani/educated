@@ -1,6 +1,6 @@
-# Tekup · Educated — Roles & Functionalities
+# Tekup · Unitek — Roles & Functionalities
 
-**Platform:** Educated 7.0 (Tekup / TEK-UP University of Digital Sciences)
+**Platform:** Unitek 7.0 (Tekup / TEK-UP University of Digital Sciences)
 **Survey date:** 17 November 2026 · academic year 2026-2027 (student portal still shows 2025-2026)
 **Method:** read-only walkthrough of every menu, screen, tab, toolbar and form. I opened forms to read their fields and closed them without saving. Nothing was created, edited, sent or deleted.
 
@@ -12,11 +12,11 @@
 
 | Portal | URL | Who uses it | Status |
 |---|---|---|---|
-| **Espace étudiant**<br>(Student space) | `tekup-student`<br>`.educated.tn/etudiant/` | Students<br>(same login as mobile app) | ✅ Fully explored |
-| **Espace enseignant**<br>(Teacher space) | `tekup-teacher`<br>`.educated.tn/enseignant/` | Teachers<br>(same login everywhere) | ✅ Fully explored |
-| **Espace de gestion**<br>(Back-office) | `tekup.educated.tn` | Administrative staff,<br>access set by role | ✅ Explored with<br>role **"Scolarité"** |
-| Mobile app "Educated" | — | Students, teachers,<br>**parents/guardians** | ❌ Not available |
-| Admin / Super Admin | `tekup.educated.tn` | Platform administrators | ❌ No login yet.<br>See §5 |
+| **Espace étudiant**<br>(Student space) | `tekup-student`<br>`.unitek.tn/etudiant/` | Students<br>(same login as mobile app) | ✅ Fully explored |
+| **Espace enseignant**<br>(Teacher space) | `tekup-teacher`<br>`.unitek.tn/enseignant/` | Teachers<br>(same login everywhere) | ✅ Fully explored |
+| **Espace de gestion**<br>(Back-office) | `tekup.unitek.tn` | Administrative staff,<br>access set by role | ✅ Explored with<br>role **"Scolarité"** |
+| Mobile app "Unitek" | — | Students, teachers,<br>**parents/guardians** | ❌ Not available |
+| Admin / Super Admin | `tekup.unitek.tn` | Platform administrators | ❌ No login yet.<br>See §5 |
 
 ### Role map
 
@@ -37,7 +37,7 @@ Back-office staff .. Espace de gestion                (CONFIGURABLE roles)
 
 ## 2. STUDENT — Espace étudiant
 
-Login: student ID + password (same as the Educated mobile app). Forgotten password → handled by the scolarité (registrar's office). There is no self-service reset.
+Login: student ID + password (same as the Unitek mobile app). Forgotten password → handled by the scolarité (registrar's office). There is no self-service reset.
 
 ### 2.1 Global features (header and account)
 | Feature | What it does |
@@ -129,7 +129,7 @@ Login: same ID as the management portal and the mobile app. Forgotten password �
 
 ## 4. BACK-OFFICE STAFF — Espace de gestion (role "Scolarité")
 
-The account tested on `tekup.educated.tn` holds the role **"Scolarité"**. This is one configured role, not a fixed one: what follows is what **this role's configuration** allows. Its actual settings, read from the role editor:
+The account tested on `tekup.unitek.tn` holds the role **"Scolarité"**. This is one configured role, not a fixed one: what follows is what **this role's configuration** allows. Its actual settings, read from the role editor:
 
 | Setting | Value for "Scolarité" |
 |---|---|
@@ -149,7 +149,7 @@ Login: user name + password + **2FA verification code** (the login page has a 2F
 | Feature | What it does |
 |---|---|
 | **Module switcher**<br>(top-left) | Recent records, switch module (each with an alert<br>count), search screens or learners |
-| **Global search (Ctrl K)** | "Rechercher partout dans Educated…"<br>(search all of Educated) |
+| **Global search (Ctrl K)** | "Rechercher partout dans Unitek…"<br>(search all of Unitek) |
 | **Academic year selector** | Switch the working year (e.g. 2026-2027) |
 | **Establishment selector** | "TEK-UP": switch the establishment |
 | **Notifications bell** | Toutes / Non lues, **Tout marquer comme lu**,<br>*Voir toutes les notifications*, **Réglages** |
@@ -413,7 +413,7 @@ The "Back-office" column describes what the back-office side of each process inv
 | **Dashboards join every domain**<br>(home, absence pilot, push analytics) | Easy in one database. Across services it needs<br>data duplication and sync |
 | **Team size**: microservices pay off<br>with several independent teams | For one small or medium team, the overhead<br>dominates (discovery, tracing, versioned APIs,<br>per-service CI/CD) |
 
-**When microservices would become the right call:** Educated is sold as SaaS to many institutions (the establishment selector suggests multi-tenancy) with hundreds of thousands of users, several teams own separate domains, or some domains need independent releases or very different scaling. The modular monolith lets you split along module boundaries then, one module at a time (the "strangler" pattern).
+**When microservices would become the right call:** Unitek is sold as SaaS to many institutions (the establishment selector suggests multi-tenancy) with hundreds of thousands of users, several teams own separate domains, or some domains need independent releases or very different scaling. The modular monolith lets you split along module boundaries then, one module at a time (the "strangler" pattern).
 
 ### 9.3 Comparison
 | Criterion | Classic<br>monolith | **Modular<br>monolith ✅** | Micro-<br>services |
@@ -518,8 +518,8 @@ flowchart TB
 **Suggested backend layout**
 
 ```
-educated-backend/
-  src/main/java/tn/tekup/educated/
+unitek-backend/
+  src/main/java/tn/tekup/unitek/
     administration/   api/  internal/
     parametrage/      api/  internal/
     scolarite/        api/  internal/

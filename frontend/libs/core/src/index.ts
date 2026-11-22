@@ -4,7 +4,7 @@ export * from './lib/establishment-store';
 export * from './lib/establishment.interceptor';
 export * from './lib/models';
 export * from './lib/problem';
-export * from './lib/provide-educated';
+export * from './lib/provide-unitek';
 export * from './lib/session.service';
 export * from './lib/labels';
 export * from './lib/dates';

@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { EDUCATED_CONFIG } from './config';
+import { UNITEK_CONFIG } from './config';
 
 type QueryParams = Record<string, string | number | boolean | null | undefined>;
 
@@ -9,7 +9,7 @@ type QueryParams = Record<string, string | number | boolean | null | undefined>;
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = inject(EDUCATED_CONFIG).apiUrl;
+  private readonly baseUrl = inject(UNITEK_CONFIG).apiUrl;
 
   get<T>(path: string, query?: QueryParams): Observable<T> {
     return this.http.get<T>(this.baseUrl + path, { params: toParams(query) });

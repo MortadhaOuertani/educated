@@ -1,6 +1,6 @@
-# Tekup · Educated — Class Diagram (domain model)
+# Tekup · Unitek — Class Diagram (domain model)
 
-**Basis:** every screen, field, status and action found in the role survey (`Tekup_Educated_Roles_and_Functionalities.md`).
+**Basis:** every screen, field, status and action found in the role survey (`Tekup_Unitek_Roles_and_Functionalities.md`).
 **Target architecture:** §9 of that file: a **Spring Boot + Spring Modulith modular monolith**, **Angular** front-ends, **Keycloak** for login and 2FA, **PostgreSQL with one schema per module**.
 
 The model is split **by module**, exactly as in the architecture: `shared`, `parametrage`, `administration`, `scolarite`, `pedagogie`, `emploidutemps`, `assiduite`, `examens`, `stages`, `finances`, `communication`, `vieetablissement`.

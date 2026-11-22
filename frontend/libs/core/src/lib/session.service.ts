@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { OAuthService } from 'angular-oauth2-oidc';
 import { firstValueFrom } from 'rxjs';
-import { EDUCATED_CONFIG } from './config';
+import { UNITEK_CONFIG } from './config';
 import { EstablishmentStore } from './establishment-store';
 import { AppModule, Establishment, Me, Operation } from './models';
 import { errorMessage } from './problem';
@@ -14,7 +14,7 @@ export type SessionStatus = 'loading' | 'ready' | 'error';
 export class SessionService {
   private readonly oauth = inject(OAuthService);
   private readonly http = inject(HttpClient);
-  private readonly config = inject(EDUCATED_CONFIG);
+  private readonly config = inject(UNITEK_CONFIG);
   private readonly establishmentStore = inject(EstablishmentStore);
 
   readonly status = signal<SessionStatus>('loading');

@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { EDUCATED_CONFIG, SessionService } from '@edu/core';
+import { UNITEK_CONFIG, SessionService } from '@edu/core';
 import { App } from './app';
 import { AttendancePage, countByStatus } from './pages/attendance.page';
 import { gradeProblem } from './pages/grades.page';
@@ -61,7 +61,7 @@ describe('teacher portal', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: EDUCATED_CONFIG, useValue: { issuer: 'x', clientId: 'x', apiUrl: '/api', portal: 'TEACHER' } },
+        { provide: UNITEK_CONFIG, useValue: { issuer: 'x', clientId: 'x', apiUrl: '/api', portal: 'TEACHER' } },
       ],
     });
     const fixture = TestBed.createComponent(AttendancePage);

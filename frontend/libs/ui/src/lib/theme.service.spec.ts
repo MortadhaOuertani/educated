@@ -12,6 +12,6 @@ describe('ThemeService', () => {
 
     expect(theme.isDark()).toBe(true);
     expect(document.documentElement.dataset['theme']).toBe('dark');
-    expect(localStorage.getItem('educated.theme')).toBe('dark');
+    expect(localStorage.getItem('unitek.theme')).toBe('dark');
   });
 });

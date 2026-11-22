@@ -1,6 +1,6 @@
-# Tekup · Educated — Rôles et fonctionnalités
+# Tekup · Unitek — Rôles et fonctionnalités
 
-**Plateforme :** Educated 7.0 (Tekup / TEK-UP University of Digital Sciences)
+**Plateforme :** Unitek 7.0 (Tekup / TEK-UP University of Digital Sciences)
 **Date de l'audit :** 17 novembre 2026 · année universitaire 2026-2027 (le portail étudiant affiche encore 2025-2026)
 **Méthode :** parcours en lecture seule de chaque menu, écran, onglet, barre d'outils et formulaire. J'ai ouvert les formulaires pour lire leurs champs et je les ai fermés sans enregistrer. Rien n'a été créé, modifié, envoyé ni supprimé.
 
@@ -12,11 +12,11 @@
 
 | Portail | URL | Utilisateurs | Statut |
 |---|---|---|---|
-| **Espace étudiant** | `tekup-student`<br>`.educated.tn/etudiant/` | Étudiants<br>(même identifiant que l'app mobile) | ✅ Entièrement exploré |
-| **Espace enseignant** | `tekup-teacher`<br>`.educated.tn/enseignant/` | Enseignants<br>(même identifiant partout) | ✅ Entièrement exploré |
-| **Espace de gestion**<br>(back-office) | `tekup.educated.tn` | Personnel administratif,<br>accès défini par rôle | ✅ Exploré avec<br>le rôle **« Scolarité »** |
-| Application mobile « Educated » | — | Étudiants, enseignants,<br>**parents / responsables** | ❌ Non disponible |
-| Admin / Super Admin | `tekup.educated.tn` | Administrateurs de la plateforme | ❌ Pas encore d'identifiant.<br>Voir §5 |
+| **Espace étudiant** | `tekup-student`<br>`.unitek.tn/etudiant/` | Étudiants<br>(même identifiant que l'app mobile) | ✅ Entièrement exploré |
+| **Espace enseignant** | `tekup-teacher`<br>`.unitek.tn/enseignant/` | Enseignants<br>(même identifiant partout) | ✅ Entièrement exploré |
+| **Espace de gestion**<br>(back-office) | `tekup.unitek.tn` | Personnel administratif,<br>accès défini par rôle | ✅ Exploré avec<br>le rôle **« Scolarité »** |
+| Application mobile « Unitek » | — | Étudiants, enseignants,<br>**parents / responsables** | ❌ Non disponible |
+| Admin / Super Admin | `tekup.unitek.tn` | Administrateurs de la plateforme | ❌ Pas encore d'identifiant.<br>Voir §5 |
 
 ### Carte des rôles
 
@@ -37,7 +37,7 @@ Personnel admin. ... Espace de gestion                  (rôles CONFIGURABLES)
 
 ## 2. ÉTUDIANT — Espace étudiant
 
-Connexion : identifiant étudiant + mot de passe (les mêmes que l'application mobile Educated). Mot de passe oublié → géré par la scolarité. Il n'y a pas de réinitialisation en libre-service.
+Connexion : identifiant étudiant + mot de passe (les mêmes que l'application mobile Unitek). Mot de passe oublié → géré par la scolarité. Il n'y a pas de réinitialisation en libre-service.
 
 ### 2.1 Fonctions globales (en-tête et compte)
 | Fonction | Ce qu'elle fait |
@@ -129,7 +129,7 @@ Connexion : même identifiant que le portail de gestion et l'application mobile.
 
 ## 4. PERSONNEL ADMINISTRATIF — Espace de gestion (rôle « Scolarité »)
 
-Le compte testé sur `tekup.educated.tn` a le rôle **« Scolarité »**. C'est un rôle configuré, pas un rôle fixe : ce qui suit décrit ce que **la configuration de ce rôle** permet. Ses réglages réels, lus dans l'éditeur de rôles :
+Le compte testé sur `tekup.unitek.tn` a le rôle **« Scolarité »**. C'est un rôle configuré, pas un rôle fixe : ce qui suit décrit ce que **la configuration de ce rôle** permet. Ses réglages réels, lus dans l'éditeur de rôles :
 
 | Réglage | Valeur pour « Scolarité » |
 |---|---|
@@ -149,7 +149,7 @@ Connexion : nom d'utilisateur + mot de passe + **code de vérification 2FA** (la
 | Fonction | Ce qu'elle fait |
 |---|---|
 | **Sélecteur de module**<br>(en haut à gauche) | Fiches récentes, changer de module (chacun avec<br>son nombre d'alertes), rechercher un écran<br>ou un apprenant |
-| **Recherche globale (Ctrl K)** | « Rechercher partout dans Educated… » |
+| **Recherche globale (Ctrl K)** | « Rechercher partout dans Unitek… » |
 | **Sélecteur d'année** | Changer l'année de travail (par ex. 2026-2027) |
 | **Sélecteur d'établissement** | « TEK-UP » : changer d'établissement |
 | **Cloche de notifications** | Toutes / Non lues, **Tout marquer comme lu**,<br>*Voir toutes les notifications*, **Réglages** |
@@ -413,7 +413,7 @@ La colonne « Back-office » décrit ce que chaque processus implique côté adm
 | **Les tableaux de bord croisent tous<br>les domaines** (accueil, pilotage des<br>absences, statistiques d'envoi) | Simple dans une seule base. Entre services, il faut<br>dupliquer et synchroniser les données |
 | **Taille de l'équipe** : les microservices<br>sont rentables avec plusieurs<br>équipes indépendantes | Pour une petite ou moyenne équipe, le surcoût<br>domine (découverte de services, traçage,<br>API versionnées, CI/CD par service) |
 
-**Quand les microservices deviendraient le bon choix :** Educated est vendu en SaaS à de nombreux établissements (le sélecteur d'établissement suggère du multi-tenant) avec des centaines de milliers d'utilisateurs, plusieurs équipes possèdent chacune leurs domaines, ou certains domaines ont besoin de livraisons indépendantes ou d'une montée en charge très différente. Le monolithe modulaire permet alors de découper module par module, le long des frontières existantes (pattern « strangler »).
+**Quand les microservices deviendraient le bon choix :** Unitek est vendu en SaaS à de nombreux établissements (le sélecteur d'établissement suggère du multi-tenant) avec des centaines de milliers d'utilisateurs, plusieurs équipes possèdent chacune leurs domaines, ou certains domaines ont besoin de livraisons indépendantes ou d'une montée en charge très différente. Le monolithe modulaire permet alors de découper module par module, le long des frontières existantes (pattern « strangler »).
 
 ### 9.3 Comparaison
 | Critère | Monolithe<br>classique | **Monolithe<br>modulaire ✅** | Micro-<br>services |
@@ -518,8 +518,8 @@ flowchart TB
 **Organisation suggérée du back-end**
 
 ```
-educated-backend/
-  src/main/java/tn/tekup/educated/
+unitek-backend/
+  src/main/java/tn/tekup/unitek/
     administration/   api/  internal/
     parametrage/      api/  internal/
     scolarite/        api/  internal/

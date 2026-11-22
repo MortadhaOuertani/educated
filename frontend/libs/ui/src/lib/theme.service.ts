@@ -2,7 +2,7 @@ import { Injectable, computed, signal } from '@angular/core';
 
 export type Theme = 'light' | 'dark';
 
-const STORAGE_KEY = 'educated.theme';
+const STORAGE_KEY = 'unitek.theme';
 
 /** Light / dark mode. Follows the system setting until the user picks one. */
 @Injectable({ providedIn: 'root' })

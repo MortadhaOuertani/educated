@@ -1,0 +1,301 @@
+# Unitek — Architecture and Features
+
+This document explains how the Unitek platform (Tekup) is built, which features are developed, what each module
+does and when it is used during a school year.
+
+Related documents: [roles and functionalities](roles-and-functionalities.md) (what each user sees) and
+[class diagram](class-diagram.md) (the data model).
+
+---
+
+## 1. Overview
+
+Unitek is a school management platform with three web portals that share one backend:
+
+| Portal | App | Local URL | Who uses it |
+|---|---|---|---|
+| Student space | `frontend/apps/student` | http://localhost:4200 | Students |
+| Teacher space | `frontend/apps/teacher` | http://localhost:4201 | Teachers |
+| Back-office | `frontend/apps/backoffice` | http://localhost:4202 | Administrative staff (access set by role) and Super Admin |
+
+The API is documented with Swagger at http://localhost:8080/swagger-ui.html (use the **Authorize** button with a
+Keycloak access token).
+
+---
+
+## 2. Architecture
+
+```
+  Student app      Teacher app      Back-office app          (Angular 22, Nx monorepo)
+       \               |               /
+        \              |              /      HTTPS + Keycloak access token (JWT)
+         v             v             v
+   +-------------------------------------------+        +-------------+
+   |   Spring Boot backend (modular monolith)  | <----> |  Keycloak   |  sign-in, 2FA
+   |                                           |        +-------------+
+   |  parametrage  administration  scolarite   |
+   |  pedagogie    emploidutemps   assiduite   |        +-------------+
+   |  stages       examens         finances    | -----> | PostgreSQL  |  one schema per module
+   |  vieetablissement   communication         |        +-------------+
+   |  shared (security, tenant, files, audit)  |        +-------------+
+   +-------------------------------------------+ -----> |  SeaweedFS  |  files (S3 API)
+                                                         +-------------+
+```
+
+### 2.1 Technologies
+
+| Part | Technology |
+|---|---|
+| Backend | Spring Boot 4.2, Java 25, Spring Modulith 2.2 |
+| Database | PostgreSQL 18, one schema per module, Flyway migrations |
+| Sign-in | Keycloak 26.8 (OpenID Connect, 2FA) |
+| Files | SeaweedFS through its S3-compatible API (course materials, internship documents) |
+| Messaging / cache | RabbitMQ and Redis are configured in the stack; the code does not rely on them yet |
+| Frontend | Angular 22 in an Nx 24 monorepo: 3 apps + 2 shared libraries |
+| API documentation | springdoc-openapi (Swagger UI) |
+| Local infrastructure | Docker Compose (`infra/docker-compose.yml`), Mailpit to catch e-mails |
+
+### 2.2 Modular monolith
+
+The backend is **one application** split into **11 business modules** plus a `shared` module. Each module is a Java
+package `tn.tekup.unitek.<module>` with the same inner layout:
+
+| Package | Role |
+|---|---|
+| `api` | The only part other modules may use: read-only "directories" (e.g. `StudentDirectory`) and the events the module publishes |
+| `domain` | JPA entities and repositories (private to the module) |
+| `service` | Business rules and event listeners |
+| `web` | REST controllers (back-office endpoints and portal endpoints) |
+| `setup` | Reference data created at start-up |
+
+Rules, checked automatically by `ModularityTest`:
+
+- A module never reaches into another module's `domain`, `service` or `web`, only into its `api`.
+- Module dependencies must not form a cycle.
+- Each module owns its tables in its **own database schema**. Links to another module's data are stored as `UUID`
+  ids, never as foreign keys across schemas.
+
+Why this choice: the team gets the clear boundaries of microservices (each module could later be extracted) while
+keeping one deployment, one database and simple transactions.
+
+### 2.3 Events between modules
+
+Modules react to each other through **domain events** instead of calling each other directly. Listeners run **after**
+the publishing transaction commits, in their own transaction. Events are stored in a table (Spring Modulith event
+registry) and replayed on restart if a listener did not finish, so none are lost.
+
+| Event (published by) | Who reacts | What happens |
+|---|---|---|
+| `StudentEnrolled` (scolarite) | finances | Creates the student's fee plan for the year |
+| `MakeUpConfirmed` (pedagogie) | emploidutemps, communication | Schedules the make-up session; notifies the teacher |
+| `SessionScheduled` (emploidutemps) | communication | Notifies the class of the make-up session |
+| `SessionCancelled` (emploidutemps) | communication | Notifies the class that the session is cancelled |
+| `AbsencesRecorded` (assiduite) | communication | Notifies absent and late students |
+| `DocumentRequestStatusChanged` (scolarite) | communication | Notifies the student of the new status |
+| `SanctionIssued` (scolarite) | communication | Notifies the student |
+| `ExamCalendarPublished` (examens) | communication | Notifies students and invigilating teachers |
+| `GradesPublished` (examens) | communication | Notifies the class |
+| `ReportCardsPublished` (examens) | communication | Notifies each student |
+| `InternshipStatusChanged` (stages) | communication | Notifies the student; notifies the supervisor of a defense request |
+| `PaymentReceived` (finances) | communication | Notifies the student with the receipt number |
+| `PaymentReminderSent` (finances) | communication | Sends the reminder to the student |
+
+### 2.4 Multi-establishment (tenancy)
+
+Every business table has an `establishment_id`. Hibernate fills it in and filters on it automatically, so one
+establishment never sees another's data. A back-office user who works for several establishments picks one in the
+UI; the app sends it in the `X-Establishment-Id` header and the backend checks the user is allowed to use it.
+
+### 2.5 Security
+
+- **Keycloak** only signs users in (password, 2FA) and issues the access token.
+- **The backend decides what a user may do**, using its own role model in the `administration` module: visible
+  modules, default policy (allow or deny all), rights per entity, menus, and denied actions. Every endpoint checks it
+  with `@PreAuthorize`.
+- Portal endpoints (`/api/student/...`, `/api/teacher/...`, `/api/me/...`) only return the signed-in person's own data.
+- Nobody can change their own roles, and giving admin rights needs the approval of a second Super Admin.
+
+### 2.6 Frontend
+
+| Project | Content |
+|---|---|
+| `apps/student` | Home, timetable, courses, grades, absences, internship, payments, document requests, profile |
+| `apps/teacher` | Home, sessions, classes (materials, journal, homework), attendance, grades, internships |
+| `apps/backoffice` | Dashboard, students, teaching, timetables, attendance, exams, internships, finances, campus life, communication, document requests, users, roles |
+| `libs/core` | API client, session (Keycloak) service, establishment interceptor, error handling, shared models |
+| `libs/ui` | App shell (header, menu), theme, notifications page |
+
+### 2.7 API conventions
+
+| Prefix | Used by | Example |
+|---|---|---|
+| `/api/<module>/...` | Back-office (permission-checked) | `/api/scolarite/students` |
+| `/api/student/...` | Student app (own data only) | `/api/student/timetable` |
+| `/api/teacher/...` | Teacher app (own data only) | `/api/teacher/sessions` |
+| `/api/me/...` | Any signed-in person | `/api/me/notifications` |
+
+In total the API has **197 operations on 152 paths**.
+
+---
+
+## 3. Modules: functionalities and when they are used
+
+The modules are listed in the order a school year uses them.
+
+### 3.1 `parametrage` — Settings
+
+**When:** once when the platform is set up, then at the start of each school year.
+
+- Establishments and feature switches.
+- Academic years and their semesters (periods); opening a year makes it the current one (`AcademicYearOpened`).
+- Cycles, programs, study levels, classes and rooms.
+
+Endpoints: `/api/parametrage/*`.
+
+### 3.2 `administration` — Accounts and roles
+
+**When:** at set-up, and whenever a staff member joins, leaves or changes job.
+
+- User accounts linked to Keycloak; activate or deactivate an account.
+- Role builder with layers (module visibility, default policy, per-entity rights, menus, denied actions).
+- Assign and remove roles; role changes that grant admin rights wait for a second Super Admin's approval.
+- Personal preferences (`/api/me/preferences`).
+- `superadmin` becomes Super Admin automatically on first sign-in.
+
+Endpoints: `/api/administration/users`, `/api/administration/roles`, `/api/administration/role-change-requests`, `/api/me`.
+
+### 3.3 `scolarite` — Student records
+
+**When:** during enrollment (before and at the start of the year), then all year for student follow-up.
+
+- Learner records (create, update, change status).
+- Guardians (parents) and their relationship to the student.
+- Enrollments in a class for a year, and class changes during the year. Enrolling triggers the fee plan.
+- Disciplinary sanctions.
+- Document requests (certificates, transcripts...): the student asks from the portal, staff process them, the student is notified.
+
+Endpoints: `/api/scolarite/*`; student side: `/api/student/profile`, `/api/student/document-requests`.
+
+### 3.4 `pedagogie` — Teaching
+
+**When:** before the year starts (study plans, assignments) and all year (teachers' course work).
+
+- Subjects and study plans per level (draft → active → archived).
+- Teachers, their grades (ranks) and workload.
+- Teaching assignments: which teacher teaches which subject to which class.
+- Teacher portal: course materials (files), course journal, homework.
+- Make-up requests: a teacher asks to make up a session, staff approve it, and the session is scheduled.
+
+Endpoints: `/api/pedagogie/*`; teacher side: `/api/teacher/assignments/*`, `/api/teacher/make-up-requests`; student side: `/api/student/subjects`, `/materials`, `/homework`.
+
+### 3.5 `emploidutemps` — Timetables
+
+**When:** before each semester (building timetables), then every week (sessions, cancellations).
+
+- Weekly timetables per class, built slot by slot with clash checks (same teacher, class or room at the same time).
+- Publishing a timetable creates the dated sessions of the semester.
+- Session cancellation (the class is notified) and make-up sessions.
+
+Endpoints: `/api/emploidutemps/*`; student side: `/api/student/timetable`; teacher side: `/api/teacher/sessions`.
+
+### 3.6 `assiduite` — Attendance
+
+**When:** every session (teachers take the call), and all year for follow-up.
+
+- Teachers take the call per session; it can be edited for 48 hours after it is confirmed.
+- Absence rates per subject and the absence policy.
+- Students send justification requests for absences; staff accept or refuse them.
+- Teacher hours taught, validated by staff (used for teacher payments).
+- Absent or late students are notified.
+
+Endpoints: `/api/assiduite/*`; teacher side: `/api/teacher/sessions/{id}/attendance`; student side: `/api/student/absences`, `/api/student/absence-requests`.
+
+### 3.7 `examens` — Exams and grades
+
+**When:** around each exam session and at the end of each semester.
+
+- Exam sessions and exam calendar, with room and invigilator checks; publishing notifies students and teachers.
+- Grade grids: teachers enter and confirm grades; staff publish them.
+- Report cards with averages and ranks, generated then published.
+
+Endpoints: `/api/examens/*`; teacher side: `/api/teacher/grade-grids`, `/api/teacher/invigilations`; student side: `/api/student/exams`, `/grades`, `/report-cards`.
+
+### 3.8 `stages` — Internships
+
+**When:** mostly in the final year or the internship period, from declaration to defense.
+
+- Students declare an internship (company, nature, supervisors) and upload documents.
+- Staff approve or refuse it; companies and internship natures are managed by staff.
+- The student requests a defense; the academic supervisor authorizes it.
+- Juries, defense sessions, defenses, grades and mentions; results are published.
+
+Endpoints: `/api/stages/*`; student side: `/api/student/internships`; teacher side: `/api/teacher/internships`, `/api/teacher/juries`.
+
+### 3.9 `finances` — Fees and payments
+
+**When:** at enrollment (fee plan) and on each due date during the year; monthly for teacher payments.
+
+- Fee schedules per level.
+- Fee plan per student, split into installments (created automatically on enrollment).
+- Payments with receipt numbers; overdue installments and payment reminders.
+- Teacher payments (create, pay, cancel): validated hours not yet paid, times the teacher's hourly rate.
+
+Endpoints: `/api/finances/*`; student side: `/api/student/payments`.
+
+### 3.10 `vieetablissement` — Campus life
+
+**When:** day to day.
+
+- Surveys; answers to anonymous surveys keep no author.
+- Canteen menus and meal reservations.
+- Infirmary visits.
+- Entry tickets and access control (access points and access events).
+
+Endpoints: `/api/vie-etablissement/*`; portal side: `/api/me/surveys`, `/api/me/meal-reservations`, `/api/student/entry-tickets`.
+
+### 3.11 `communication` — Notifications and messages
+
+**When:** all the time; most of it happens automatically.
+
+- Notifications created from the other modules' events (see §2.3), with unread count and read status.
+- Notification preferences per person.
+- Messages from staff to an audience or a class; news (draft, then published).
+- Discussions (conversations) between users.
+
+Endpoints: `/api/communication/*`; everyone: `/api/me/notifications`, `/api/me/messages`, `/api/me/news`, `/api/me/conversations`.
+
+### 3.12 `shared` — Technical foundation
+
+Not a business module. Contains security (Keycloak token handling, permissions), tenancy (establishment filter),
+file storage (S3), auditing, error handling and the Swagger configuration.
+
+---
+
+## 4. A school year, step by step
+
+| Moment | Modules used |
+|---|---|
+| Platform set-up | parametrage, administration |
+| Preparing the year | parametrage (open the year, classes), pedagogie (study plans, assignments), finances (fee schedules) |
+| Enrollment | scolarite (students, enrollments) → finances (fee plan created automatically) |
+| Before each semester | emploidutemps (build and publish timetables) |
+| Every week | emploidutemps (sessions), assiduite (calls), pedagogie (materials, journal, homework), communication |
+| During the year | scolarite (document requests, sanctions), finances (payments, reminders), vieetablissement (canteen, surveys, infirmary) |
+| Exam periods | examens (calendar, grade grids, report cards) |
+| Internship period | stages (declaration → approval → defense → grade) |
+| End of the month | assiduite (validate teacher hours) → finances (teacher payments) |
+
+---
+
+## 5. Status
+
+**Done:** all 11 modules, with back-office screens and the matching student and teacher portal screens.
+Tests: 37 backend tests (embedded PostgreSQL) and 38 frontend tests.
+
+**Not done yet:**
+
+- Push, SMS and e-mail sending: notifications are stored and shown in the apps, but nothing leaves the server.
+- Report card PDFs, the dashboard's attention points, and skipping public holidays when sessions are generated.
+- One answer per person for anonymous surveys (nothing links an answer to its author).
+- RabbitMQ and Redis are in the stack but not used by the code yet.
+- Parents/guardians have no portal (the mobile app is out of scope for now).

@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { EDUCATED_CONFIG, SessionService } from '@edu/core';
+import { UNITEK_CONFIG, SessionService } from '@edu/core';
 import { App } from './app';
 import { AbsencesPage } from './pages/absences.page';
 import { DocumentRequestsPage, proofProblem } from './pages/document-requests.page';
@@ -30,7 +30,7 @@ describe('student portal', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: SessionService, useValue: fakeSession(personType) },
-        { provide: EDUCATED_CONFIG, useValue: { issuer: 'x', clientId: 'x', apiUrl: '/api', portal: 'STUDENT' } },
+        { provide: UNITEK_CONFIG, useValue: { issuer: 'x', clientId: 'x', apiUrl: '/api', portal: 'STUDENT' } },
       ],
     });
   }
