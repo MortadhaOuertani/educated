@@ -19,6 +19,8 @@ import tn.tekup.unitek.scolarite.domain.DocumentTypeRepository;
 import tn.tekup.unitek.shared.security.CurrentUserProvider;
 import tn.tekup.unitek.shared.web.BusinessRuleException;
 import tn.tekup.unitek.shared.web.NotFoundException;
+import tn.tekup.unitek.shared.events.WorkSubmitted;
+import tn.tekup.unitek.shared.tenant.TenantContext;
 
 /** Demandes de documents: Déposée (SUBMITTED) → En traitement (IN_PROGRESS) → Traitée (DONE), or REJECTED. */
 @Service
@@ -61,7 +63,9 @@ public class DocumentRequestService {
         request.setReason(reason);
         request.setProofFileId(proofFileId);
         request.setStatus(DocumentRequestStatus.SUBMITTED);
-        return requests.save(request);
+        request = requests.save(request);
+        events.publishEvent(new WorkSubmitted(TenantContext.requireEstablishment(), "DocumentRequest", request.getId()));
+        return request;
     }
 
     @Transactional(readOnly = true)

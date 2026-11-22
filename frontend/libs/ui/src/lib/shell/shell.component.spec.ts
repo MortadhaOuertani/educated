@@ -1,8 +1,8 @@
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { Component, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { SessionService, ApiService } from '@edu/core';
+import { SessionService, ApiService, LiveNotification, LiveService } from '@edu/core';
 import { ShellComponent } from './shell.component';
 import { NavItem } from './shell.model';
 
@@ -39,17 +39,24 @@ function fakeSession(status: 'loading' | 'ready' | 'error') {
 describe('ShellComponent', () => {
   function render(status: 'loading' | 'ready' | 'error') {
     const session = fakeSession(status);
+    const live = {
+      start: vi.fn(),
+      notifications: new Subject<LiveNotification>(),
+      chatMessages: new Subject(),
+      work: new Subject(),
+    };
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
         provideRouter([]),
         { provide: SessionService, useValue: session },
         { provide: ApiService, useValue: { get: () => of({ count: 0 }) } },
+        { provide: LiveService, useValue: live },
       ],
     });
     const fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
-    return { element: fixture.nativeElement as HTMLElement, session };
+    return { element: fixture.nativeElement as HTMLElement, session, live, fixture };
   }
 
   it('waits for the sign-in before showing the page', () => {
@@ -77,5 +84,24 @@ describe('ShellComponent', () => {
       ) as HTMLButtonElement
     ).click();
     expect(session.logout).toHaveBeenCalled();
+  });
+
+  it('opens the live connection and shows a new notification as it arrives', () => {
+    const { element, live, fixture } = render('ready');
+    expect(live.start).toHaveBeenCalled();
+
+    live.notifications.next({
+      id: 'n1',
+      type: 'GRADE',
+      title: 'Notes publiées',
+      body: 'Bases de données : votre note est disponible.',
+      targetType: 'GradeGrid',
+      targetId: 'g1',
+      createdAt: '2026-11-22T17:00:00Z',
+    });
+    fixture.detectChanges();
+
+    expect(element.querySelector('.edu-toast')?.textContent).toContain('Notes publiées');
+    expect(element.querySelector('.edu-bell-count')?.textContent?.trim()).toBe('1');
   });
 });

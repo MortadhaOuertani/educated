@@ -1,5 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import {
   ASSESSMENT_TYPE,
@@ -11,6 +12,7 @@ import {
   errorMessage,
   isoDate,
   shortTime,
+  LiveService,
 } from '@edu/core';
 import { EmptyStateComponent, IconComponent, WelcomeArtComponent } from '@edu/ui';
 import {
@@ -75,6 +77,15 @@ export class HomePage {
   protected readonly latestGrades = computed(() => this.grades().slice(-5).reverse());
 
   constructor() {
+    // A notification (grade published, absence recorded, request processed...) refreshes the figures.
+    inject(LiveService)
+      .notifications.pipe(takeUntilDestroyed())
+      .subscribe(() => this.refresh());
+    this.refresh();
+  }
+
+  /** Loads everything the home page shows; called again when a notification arrives live. */
+  private refresh(): void {
     this.load<StudentProfile>('/student/profile', (p) => this.profile.set(p));
     const to = isoDate(addDays(new Date(), 7));
     this.api.get<HomeSession[]>('/student/timetable', { from: this.today, to }).subscribe({

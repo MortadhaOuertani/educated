@@ -106,6 +106,7 @@ libs/ui/src/styles/
     _empty.scss           .empty-state (drawn by <edu-empty-state>)
     _tiles.scss           .tiles, .tile-ok/-warn/-bad/-info, .tiles-legend (drawn by <edu-tiles>)
     _chat.scss            .split, .chat, .bubble, .bubble-mine, .chat-form
+    _toast.scss           .edu-toasts / .edu-toast (live notification pop-ups, drawn by the shell)
 
   patterns/               Arrangements made for one kind of screen, built from components
     _calendar.scss        <edu-calendar> (FullCalendar 7, Breezy theme mapped to our tokens, full page height),

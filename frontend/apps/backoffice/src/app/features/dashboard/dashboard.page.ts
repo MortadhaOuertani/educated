@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { ApiService, DocumentRequest, PageResponse, SessionService, Student, isoDate } from '@edu/core';
+import { ApiService, DocumentRequest, PageResponse, SessionService, Student, isoDate, LiveService } from '@edu/core';
 import { EmptyStateComponent, IconComponent, WelcomeArtComponent } from '@edu/ui';
 import { buildNav } from '../../core/access';
 
@@ -42,6 +43,14 @@ export class DashboardPage {
   protected readonly tones = ['tone-blue', 'tone-green', 'tone-violet', 'tone-amber', 'tone-cyan', 'tone-red'];
 
   constructor() {
+    inject(LiveService)
+      .work.pipe(takeUntilDestroyed())
+      .subscribe(() => this.load());
+    this.load();
+  }
+
+  /** Loads the figures the role may see; called again when new work arrives live. */
+  private load(): void {
     if (this.session.can('Student', 'READ')) {
       this.api.get<PageResponse<Student>>('/scolarite/students', { size: 1 }).subscribe({
         next: (page) => this.students.set(page.totalElements),

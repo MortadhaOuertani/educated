@@ -16,6 +16,8 @@ import tn.tekup.unitek.pedagogie.domain.TeachingAssignment;
 import tn.tekup.unitek.shared.security.CurrentUserProvider;
 import tn.tekup.unitek.shared.web.BusinessRuleException;
 import tn.tekup.unitek.shared.web.NotFoundException;
+import tn.tekup.unitek.shared.events.WorkSubmitted;
+import tn.tekup.unitek.shared.tenant.TenantContext;
 
 /** Séances de rattrapage: the teacher asks, the administration confirms or rejects. */
 @Service
@@ -51,7 +53,9 @@ public class MakeUpService {
         request.setRoomId(data.roomId());
         request.setReason(data.reason());
         request.setStatus(MakeUpStatus.REQUESTED);
-        return requests.save(request);
+        request = requests.save(request);
+        events.publishEvent(new WorkSubmitted(TenantContext.requireEstablishment(), "MakeUpRequest", request.getId()));
+        return request;
     }
 
     @Transactional(readOnly = true)

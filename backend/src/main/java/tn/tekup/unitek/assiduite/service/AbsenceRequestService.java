@@ -18,6 +18,9 @@ import tn.tekup.unitek.scolarite.api.StudentDirectory;
 import tn.tekup.unitek.shared.security.CurrentUserProvider;
 import tn.tekup.unitek.shared.web.BusinessRuleException;
 import tn.tekup.unitek.shared.web.NotFoundException;
+import tn.tekup.unitek.shared.events.WorkSubmitted;
+import tn.tekup.unitek.shared.tenant.TenantContext;
+import org.springframework.context.ApplicationEventPublisher;
 
 /** Demandes d'absence: a student justifies a period; approving it justifies the absences of that period. */
 @Service
@@ -29,14 +32,17 @@ public class AbsenceRequestService {
     private final ScheduleDirectory schedule;
     private final StudentDirectory students;
     private final CurrentUserProvider currentUserProvider;
+    private final ApplicationEventPublisher events;
 
     public AbsenceRequestService(StudentAbsenceRequestRepository requests, AttendanceRecordRepository records,
-            ScheduleDirectory schedule, StudentDirectory students, CurrentUserProvider currentUserProvider) {
+            ScheduleDirectory schedule, StudentDirectory students, CurrentUserProvider currentUserProvider,
+            ApplicationEventPublisher events) {
         this.requests = requests;
         this.records = records;
         this.schedule = schedule;
         this.students = students;
         this.currentUserProvider = currentUserProvider;
+        this.events = events;
     }
 
     public StudentAbsenceRequest submit(UUID studentId, LocalDateTime from, LocalDateTime to, String reason,
@@ -51,7 +57,10 @@ public class AbsenceRequestService {
         request.setReason(reason);
         request.setProofFileId(proofFileId);
         request.setStatus(RequestStatus.PENDING);
-        return requests.save(request);
+        request = requests.save(request);
+        events.publishEvent(new WorkSubmitted(TenantContext.requireEstablishment(), "StudentAbsenceRequest",
+                request.getId()));
+        return request;
     }
 
     @Transactional(readOnly = true)

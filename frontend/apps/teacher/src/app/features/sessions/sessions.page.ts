@@ -1,8 +1,9 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ApiService, errorMessage, shortTime } from '@edu/core';
+import { ApiService, LiveService, errorMessage, shortTime } from '@edu/core';
 import { CalendarComponent, CalendarRange, IconComponent } from '@edu/ui';
 import {
   CALL_STATE,
@@ -43,11 +44,22 @@ export class SessionsPage {
   protected makeUpReason = '';
 
   constructor() {
+    inject(LiveService)
+      .notifications.pipe(takeUntilDestroyed())
+      .subscribe((notification) => {
+        if (this.range && (notification.targetType === 'Session' || notification.targetType === 'MakeUpRequest')) {
+          this.load(this.range);
+        }
+      });
     this.loadMakeUps();
   }
 
+  /** The days on screen, reloaded when a session is cancelled or added while the page is open. */
+  private range: CalendarRange | null = null;
+
   /** The calendar moved to other days: load their sessions and call states. */
   protected load(range: CalendarRange): void {
+    this.range = range;
     this.api.get<TeacherSession[]>('/teacher/sessions', { from: range.from, to: range.to }).subscribe({
       next: (sessions) => this.sessions.set(sessions),
       error: (e) => this.error.set(errorMessage(e)),

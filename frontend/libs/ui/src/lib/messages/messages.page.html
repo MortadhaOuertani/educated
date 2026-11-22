@@ -56,7 +56,12 @@
           @for (c of sortedConversations(); track c.id) {
             <li>
               <button type="button" [class.active]="selected()?.id === c.id" (click)="open(c)">
-                <strong>{{ c.otherName }}</strong>
+                <strong>
+                  {{ c.otherName }}
+                  @if (unreadConversations().includes(c.id)) {
+                    <span class="badge badge-info">Nouveau</span>
+                  }
+                </strong>
                 @if (c.lastMessageAt) {
                   <span class="edu-muted">{{ c.lastMessageAt | date: 'd MMM, HH:mm' }}</span>
                 }

@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ApiService, EMPLOYMENT_TYPE, SessionService, errorMessage, shortTime } from '@edu/core';
+import { ApiService, EMPLOYMENT_TYPE, SessionService, errorMessage, shortTime, LiveService } from '@edu/core';
 import { CurrentYearService } from '../../core/current-year.service';
 import { MakeUpRequest, Teacher, TeacherGrade, Workload, workloadText } from './teaching.model';
 
@@ -42,6 +43,14 @@ export class TeachingPage {
   };
 
   constructor() {
+    // A new MakeUpRequest sent while the page is open appears without reloading.
+    inject(LiveService)
+      .work.pipe(takeUntilDestroyed())
+      .subscribe((work) => {
+        if (work.kind === 'MakeUpRequest') {
+          this.loadMakeUps();
+        }
+      });
     this.year.load();
     this.loadTeachers();
     this.loadMakeUps();

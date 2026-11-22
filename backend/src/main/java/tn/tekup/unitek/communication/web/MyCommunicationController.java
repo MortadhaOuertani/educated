@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tn.tekup.unitek.communication.domain.NotificationType;
 import tn.tekup.unitek.communication.service.ChatService;
 import tn.tekup.unitek.communication.service.MessageService;
@@ -24,6 +26,7 @@ import tn.tekup.unitek.communication.web.CommunicationDtos.ChatMessageDto;
 import tn.tekup.unitek.communication.web.CommunicationDtos.ContactDto;
 import tn.tekup.unitek.communication.web.CommunicationDtos.ConversationDto;
 import tn.tekup.unitek.communication.service.ContactService;
+import tn.tekup.unitek.communication.service.LiveUpdates;
 import tn.tekup.unitek.shared.web.BusinessRuleException;
 import tn.tekup.unitek.communication.web.CommunicationDtos.InboxDto;
 import tn.tekup.unitek.communication.web.CommunicationDtos.NewsDto;
@@ -52,10 +55,12 @@ class MyCommunicationController {
     private final MessageService messages;
     private final ChatService chat;
     private final ContactService contacts;
+    private final LiveUpdates liveUpdates;
 
     MyCommunicationController(CurrentUserProvider currentUserProvider, NotificationService notifications,
-            MessageService messages, ChatService chat, ContactService contacts) {
+            MessageService messages, ChatService chat, ContactService contacts, LiveUpdates liveUpdates) {
         this.contacts = contacts;
+        this.liveUpdates = liveUpdates;
         this.currentUserProvider = currentUserProvider;
         this.notifications = notifications;
         this.messages = messages;
@@ -143,6 +148,15 @@ class MyCommunicationController {
     @Transactional
     ChatMessageDto sendChat(@PathVariable UUID id, @Valid @RequestBody ChatRequest r) {
         return ChatMessageDto.from(chat.send(id, me(), r.content()));
+    }
+
+    /**
+     * The live connection of the signed-in user (Server-Sent Events): new notifications ("notification") and
+     * discussion messages ("chat") arrive here as they happen, so the portals update without reloading.
+     */
+    @GetMapping(path = "/live", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    SseEmitter live() {
+        return liveUpdates.connect(me());
     }
 
     private UUID me() {

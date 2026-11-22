@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ApiService, errorMessage, INTERNSHIP_STATUS, SessionService } from '@edu/core';
+import { ApiService, errorMessage, INTERNSHIP_STATUS, SessionService, LiveService } from '@edu/core';
 import { Internship, Teacher } from './internships.model';
 
 /** Stages: approve or refuse declared internships, name the supervisor, give the final defense authorization. */
@@ -23,6 +24,14 @@ export class InternshipsPage {
   protected refusalReason = '';
 
   constructor() {
+    // A new Internship sent while the page is open appears without reloading.
+    inject(LiveService)
+      .work.pipe(takeUntilDestroyed())
+      .subscribe((work) => {
+        if (work.kind === 'Internship') {
+          this.load();
+        }
+      });
     this.load();
     if (this.canWrite) {
       this.api.get<Teacher[]>('/pedagogie/teachers').subscribe({

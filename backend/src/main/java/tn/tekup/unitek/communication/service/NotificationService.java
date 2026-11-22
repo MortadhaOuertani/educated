@@ -26,12 +26,19 @@ public class NotificationService {
     private final NotificationRepository notifications;
     private final NotificationPreferenceRepository preferences;
     private final AccountDirectory accounts;
+    private final LiveUpdates live;
 
     public NotificationService(NotificationRepository notifications, NotificationPreferenceRepository preferences,
-            AccountDirectory accounts) {
+            AccountDirectory accounts, LiveUpdates live) {
         this.notifications = notifications;
         this.preferences = preferences;
         this.accounts = accounts;
+        this.live = live;
+    }
+
+    /** What the browser receives live for a new notification (same fields as the notifications list). */
+    public record LiveNotification(UUID id, String type, String title, String body, String targetType, UUID targetId,
+            Instant createdAt) {
     }
 
     public int notifyUsers(Collection<UUID> userIds, NotificationType type, String title, String body,
@@ -50,7 +57,9 @@ public class NotificationService {
             notification.setBody(body);
             notification.setTargetType(targetType);
             notification.setTargetId(targetId);
-            notifications.save(notification);
+            Notification saved = notifications.save(notification);
+            live.sendAfterCommit(List.of(userId), "notification", new LiveNotification(saved.getId(), type.name(),
+                    title, body, targetType, targetId, Instant.now()));
             sent++;
         }
         return sent;

@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ApiService, SessionService, errorMessage } from '@edu/core';
+import { ApiService, LiveChatMessage, LiveService, SessionService, errorMessage } from '@edu/core';
 import {
   CONTACT_KIND,
   ChatMessage,
@@ -10,9 +11,14 @@ import {
   InboxItem,
   MESSAGE_CATEGORY,
   sortConversations,
+  withLastMessage,
+  withMessage,
 } from './messages.model';
 
-/** Messages: what the establishment sent, and one-to-one discussions. The same in the three portals. */
+/**
+ * Messages: what the establishment sent, and one-to-one discussions. The same in the three portals.
+ * New discussion messages arrive live (LiveService): no reload needed.
+ */
 @Component({
   selector: 'edu-messages-page',
   imports: [DatePipe, FormsModule],
@@ -21,6 +27,7 @@ import {
 export class MessagesPage {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
+  private readonly live = inject(LiveService);
 
   protected readonly kindLabel = CONTACT_KIND;
   protected readonly categoryLabel = MESSAGE_CATEGORY;
@@ -33,6 +40,8 @@ export class MessagesPage {
   protected readonly loading = signal(true);
   protected readonly sending = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Discussions with a message that arrived while another discussion was open. */
+  protected readonly unreadConversations = signal<string[]>([]);
 
   protected readonly sortedConversations = computed(() => sortConversations(this.conversations()));
   protected readonly unreadInbox = computed(() => this.inbox().filter((m) => !m.readAt).length);
@@ -42,6 +51,7 @@ export class MessagesPage {
   protected newContactId = '';
 
   constructor() {
+    this.live.chatMessages.pipe(takeUntilDestroyed()).subscribe((message) => this.receive(message));
     this.loadConversations();
     this.api.get<InboxItem[]>('/me/messages').subscribe({
       next: (items) => this.inbox.set(items),
@@ -55,6 +65,7 @@ export class MessagesPage {
 
   protected open(conversation: Conversation): void {
     this.selected.set(conversation);
+    this.unreadConversations.update((ids) => ids.filter((id) => id !== conversation.id));
     this.draft = '';
     this.loadChat(conversation.id);
   }
@@ -84,7 +95,7 @@ export class MessagesPage {
     this.sending.set(true);
     this.api.post<ChatMessage>(`/me/conversations/${conversation.id}/messages`, { content }).subscribe({
       next: (message) => {
-        this.chat.update((list) => [...list, message]);
+        this.chat.update((list) => withMessage(list, message));
         this.draft = '';
         this.sending.set(false);
         this.loadConversations();
@@ -101,6 +112,22 @@ export class MessagesPage {
       next: (updated) => this.inbox.update((list) => list.map((m) => (m.id === updated.id ? updated : m))),
       error: (e) => this.error.set(errorMessage(e)),
     });
+  }
+
+  /** A message arrived live: show it in the open discussion, or mark its discussion as unread. */
+  private receive(message: LiveChatMessage): void {
+    const { conversationId, ...chatMessage } = message;
+    if (this.selected()?.id === conversationId) {
+      this.chat.update((list) => withMessage(list, chatMessage));
+    } else if (message.senderUserId !== this.myUserId()) {
+      this.unreadConversations.update((ids) => (ids.includes(conversationId) ? ids : [...ids, conversationId]));
+    }
+    const updated = withLastMessage(this.conversations(), conversationId, message.sentAt);
+    if (updated) {
+      this.conversations.set(updated);
+    } else {
+      this.loadConversations();
+    }
   }
 
   private loadConversations(): void {

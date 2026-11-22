@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ActivatedRouteSnapshot,
@@ -8,7 +8,7 @@ import {
   RouterLink,
   RouterLinkActive,
 } from '@angular/router';
-import { ApiService, SessionService } from '@edu/core';
+import { ApiService, LiveNotification, LiveService, SessionService } from '@edu/core';
 import { filter } from 'rxjs';
 import { IconComponent } from '../icon/icon.component';
 import { ThemeService } from '../theme/theme.service';
@@ -20,6 +20,8 @@ const HOME_ACTIVE: IsActiveMatchOptions = {
   fragment: 'ignored',
   matrixParams: 'ignored',
 };
+/** How long a notification pop-up stays on screen. */
+const TOAST_MS = 6000;
 const SECTION_ACTIVE: IsActiveMatchOptions = { ...HOME_ACTIVE, paths: 'subset' };
 
 /**
@@ -39,14 +41,42 @@ export class ShellComponent {
   protected readonly theme = inject(ThemeService);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly live = inject(LiveService);
 
   protected readonly menuOpen = signal(false);
   protected readonly pageTitle = signal('');
   protected readonly unread = signal(0);
+  /** Pop-ups of the notifications that just arrived (at most three, each shown for a few seconds). */
+  protected readonly toasts = signal<LiveNotification[]>([]);
   protected readonly bottomItems = computed(() => bottomBarItems(this.navItems()));
   protected readonly initials = computed(() => initialsOf(this.session.displayName()));
 
   constructor() {
+    // The live connection opens once the person is signed in, and stays open while the portal is open.
+    effect(() => {
+      if (this.session.status() === 'ready') {
+        this.live.start();
+      }
+    });
+    this.live.notifications.pipe(takeUntilDestroyed()).subscribe((notification) => {
+      this.unread.update((count) => count + 1);
+      this.toasts.update((list) => [notification, ...list].slice(0, 3));
+      setTimeout(() => this.closeToast(notification.id), TOAST_MS);
+    });
+    // Staff: new work to handle (a request, a declaration...) shows as a pop-up too, without a stored notification.
+    this.live.work.pipe(takeUntilDestroyed()).subscribe((work) => {
+      const toast: LiveNotification = {
+        id: work.id,
+        type: 'REQUEST',
+        title: work.label,
+        body: null,
+        targetType: work.kind,
+        targetId: work.id,
+        createdAt: new Date().toISOString(),
+      };
+      this.toasts.update((list) => [toast, ...list].slice(0, 3));
+      setTimeout(() => this.closeToast(work.id), TOAST_MS);
+    });
     this.router.events
       .pipe(
         filter((event) => event instanceof NavigationEnd),
@@ -68,6 +98,10 @@ export class ShellComponent {
 
   protected switchEstablishment(event: Event): void {
     void this.session.switchEstablishment((event.target as HTMLSelectElement).value);
+  }
+
+  protected closeToast(id: string): void {
+    this.toasts.update((list) => list.filter((t) => t.id !== id));
   }
 
   protected reload(): void {

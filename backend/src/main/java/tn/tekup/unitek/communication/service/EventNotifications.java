@@ -2,6 +2,7 @@ package tn.tekup.unitek.communication.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -20,6 +21,8 @@ import tn.tekup.unitek.pedagogie.api.TeachingDirectory;
 import tn.tekup.unitek.scolarite.api.DocumentRequestStatusChanged;
 import tn.tekup.unitek.scolarite.api.SanctionIssued;
 import tn.tekup.unitek.scolarite.api.StudentDirectory;
+import tn.tekup.unitek.administration.api.AccountDirectory;
+import tn.tekup.unitek.shared.events.WorkSubmitted;
 import tn.tekup.unitek.shared.domain.PersonType;
 import tn.tekup.unitek.shared.tenant.TenantContext;
 import tn.tekup.unitek.stages.api.InternshipStatusChanged;
@@ -34,11 +37,34 @@ class EventNotifications {
     private final NotificationService notifications;
     private final StudentDirectory students;
     private final TeachingDirectory teaching;
+    private final AccountDirectory accounts;
+    private final LiveUpdates live;
 
-    EventNotifications(NotificationService notifications, StudentDirectory students, TeachingDirectory teaching) {
+    EventNotifications(NotificationService notifications, StudentDirectory students, TeachingDirectory teaching,
+            AccountDirectory accounts, LiveUpdates live) {
         this.notifications = notifications;
         this.students = students;
         this.teaching = teaching;
+        this.accounts = accounts;
+        this.live = live;
+    }
+
+    /** What the staff's back office receives live when there is new work to handle (event "work"). */
+    record LiveWork(String kind, UUID id, String label) {
+    }
+
+    private static final Map<String, String> WORK_LABEL = Map.of(
+            "DocumentRequest", "Nouvelle demande de document",
+            "Internship", "Nouveau stage déclaré",
+            "StudentAbsenceRequest", "Nouveau justificatif d'absence",
+            "MakeUpRequest", "Nouvelle demande de rattrapage");
+
+    /** Tells the staff live that a student or a teacher sent something to handle; nothing is stored. */
+    @TransactionalEventListener
+    void on(WorkSubmitted e) {
+        TenantContext.runAs(e.establishmentId(), () -> live.sendAfterCommit(
+                accounts.usersOfEstablishment(PersonType.STAFF), "work",
+                new LiveWork(e.kind(), e.id(), WORK_LABEL.getOrDefault(e.kind(), "Nouvelle demande"))));
     }
 
     @TransactionalEventListener

@@ -1,8 +1,9 @@
+import { Subject } from 'rxjs';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { UNITEK_CONFIG, SessionService } from '@edu/core';
+import { UNITEK_CONFIG, SessionService, LiveService } from '@edu/core';
 import { sortConversations } from './messages.model';
 import { MessagesPage } from './messages.page';
 
@@ -23,6 +24,15 @@ describe('messages page', () => {
         provideHttpClientTesting(),
         { provide: UNITEK_CONFIG, useValue: { issuer: 'x', clientId: 'x', apiUrl: '/api', portal: 'STUDENT' } },
         { provide: SessionService, useValue: { me: signal({ userId: 'me' }) } },
+        {
+          provide: LiveService,
+          useValue: {
+            start: () => undefined,
+            notifications: new Subject(),
+            chatMessages: new Subject(),
+            work: new Subject(),
+          },
+        },
       ],
     });
     const fixture = TestBed.createComponent(MessagesPage);

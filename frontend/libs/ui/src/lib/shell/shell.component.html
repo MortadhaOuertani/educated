@@ -107,6 +107,22 @@
         </main>
       </div>
 
+      <div class="edu-toasts" aria-live="polite">
+        @for (toast of toasts(); track toast.id) {
+          <div class="edu-toast" role="status">
+            <a class="edu-toast-text" routerLink="/notifications" (click)="closeToast(toast.id)">
+              <span class="edu-toast-title">{{ toast.title }}</span>
+              @if (toast.body) {
+                <span class="edu-toast-body">{{ toast.body }}</span>
+              }
+            </a>
+            <button type="button" class="edu-toast-close" (click)="closeToast(toast.id)" aria-label="Fermer">
+              <edu-icon name="close" />
+            </button>
+          </div>
+        }
+      </div>
+
       <nav class="edu-bottom-bar" aria-label="Sections principales">
         @for (item of bottomItems(); track item.link) {
           <a

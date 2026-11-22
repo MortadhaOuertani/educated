@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ApiService, SessionService, errorMessage, isoDate, shortTime } from '@edu/core';
+import { ApiService, SessionService, errorMessage, isoDate, shortTime, LiveService } from '@edu/core';
 import { CurrentYearService } from '../../core/current-year.service';
 import {
   AbsenceRequest,
@@ -51,6 +52,14 @@ export class AttendancePage {
   protected hoursQuery = { teacherId: '', from: '', to: isoDate(new Date()) };
 
   constructor() {
+    // A new StudentAbsenceRequest sent while the page is open appears without reloading.
+    inject(LiveService)
+      .work.pipe(takeUntilDestroyed())
+      .subscribe((work) => {
+        if (work.kind === 'StudentAbsenceRequest') {
+          this.loadRequests();
+        }
+      });
     this.year.load();
     this.loadRequests();
     if (this.session.can('AttendancePolicy', 'READ')) {

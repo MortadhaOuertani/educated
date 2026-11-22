@@ -1,0 +1,84 @@
+// Notification pop-ups (drawn by the shell): a new notification appears at the bottom right for a few seconds.
+// <div class="edu-toasts"><div class="edu-toast"><a class="edu-toast-text">title, body</a><button class="edu-toast-close"/>
+@use '../settings/breakpoints' as *;
+
+.edu-toasts {
+  position: fixed;
+  inset-inline-end: var(--edu-space-5);
+  bottom: var(--edu-space-5);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--edu-space-2);
+  width: min(22rem, calc(100vw - 2 * var(--edu-space-4)));
+}
+
+.edu-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--edu-space-2);
+  padding: var(--edu-space-3) var(--edu-space-3) var(--edu-space-3) var(--edu-space-4);
+  border: 1px solid var(--edu-border);
+  border-inline-start: 4px solid var(--edu-primary);
+  border-radius: var(--edu-radius);
+  background: var(--edu-surface);
+  box-shadow: var(--edu-shadow-2);
+  animation: edu-toast-in var(--edu-duration) var(--edu-ease);
+}
+
+.edu-toast-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--edu-text);
+  text-decoration: none;
+}
+
+.edu-toast-title {
+  font-weight: 600;
+}
+
+.edu-toast-body {
+  overflow: hidden;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edu-toast-close {
+  display: inline-flex;
+  padding: var(--edu-space-1);
+  border: none;
+  border-radius: var(--edu-radius);
+  background: transparent;
+  color: var(--edu-muted);
+  cursor: pointer;
+}
+
+.edu-toast-close:hover {
+  background: var(--edu-surface-2);
+  color: var(--edu-text);
+}
+
+.edu-toast-close .edu-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+@keyframes edu-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+// On phones the pop-ups sit above the bottom menu.
+@media (max-width: $edu-phone) {
+  .edu-toasts {
+    inset-inline: var(--edu-space-4);
+    bottom: calc(var(--edu-bottom-bar) + var(--edu-space-3));
+    width: auto;
+  }
+}

@@ -1,10 +1,10 @@
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { UNITEK_CONFIG, SessionService, ApiService } from '@edu/core';
+import { UNITEK_CONFIG, SessionService, ApiService, LiveService } from '@edu/core';
 import { App } from './app';
 import { countByStatus } from './features/attendance/attendance.model';
 import { AttendancePage } from './features/attendance/attendance.page';
@@ -34,6 +34,15 @@ describe('teacher portal', () => {
         provideRouter([]),
         { provide: SessionService, useValue: fakeSession(personType) },
         { provide: ApiService, useValue: { get: () => of({ count: 0 }) } },
+        {
+          provide: LiveService,
+          useValue: {
+            start: () => undefined,
+            notifications: new Subject(),
+            chatMessages: new Subject(),
+            work: new Subject(),
+          },
+        },
       ],
     });
     const fixture = TestBed.createComponent(App);
@@ -182,6 +191,15 @@ describe('teacher portal', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: SessionService, useValue: fakeSession('TEACHER') },
+        {
+          provide: LiveService,
+          useValue: {
+            start: () => undefined,
+            notifications: new Subject(),
+            chatMessages: new Subject(),
+            work: new Subject(),
+          },
+        },
         { provide: UNITEK_CONFIG, useValue: { issuer: 'x', clientId: 'x', apiUrl: '/api', portal: 'TEACHER' } },
       ],
     });

@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { ApiService, SessionService, addDays, errorMessage, isoDate, shortTime } from '@edu/core';
+import { ApiService, SessionService, addDays, errorMessage, isoDate, shortTime, LiveService } from '@edu/core';
 import { EmptyStateComponent, IconComponent, WelcomeArtComponent } from '@edu/ui';
 import {
   HomeSession,
@@ -42,6 +43,15 @@ export class HomePage {
   );
 
   constructor() {
+    // A notification (grade published, absence recorded, request processed...) refreshes the figures.
+    inject(LiveService)
+      .notifications.pipe(takeUntilDestroyed())
+      .subscribe(() => this.refresh());
+    this.refresh();
+  }
+
+  /** Loads everything the home page shows; called again when a notification arrives live. */
+  private refresh(): void {
     this.loadSessions();
     this.api.get<Invigilation[]>('/teacher/invigilations').subscribe({
       next: (items) => this.invigilations.set(items),

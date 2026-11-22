@@ -1,8 +1,8 @@
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree, provideRouter } from '@angular/router';
-import { Operation, SessionService, ApiService } from '@edu/core';
+import { Operation, SessionService, ApiService, LiveService } from '@edu/core';
 import { buildNav, requirePermission } from './core/access';
 import { App } from './app';
 import { nextStatuses } from './features/document-requests/document-requests.model';
@@ -70,6 +70,15 @@ describe('back-office', () => {
         provideRouter([]),
         { provide: SessionService, useValue: fakeSession(false, {}) },
         { provide: ApiService, useValue: { get: () => of({ count: 0 }) } },
+        {
+          provide: LiveService,
+          useValue: {
+            start: () => undefined,
+            notifications: new Subject(),
+            chatMessages: new Subject(),
+            work: new Subject(),
+          },
+        },
       ],
     });
     const fixture = TestBed.createComponent(App);

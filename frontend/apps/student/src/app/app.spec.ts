@@ -1,9 +1,10 @@
+import { Subject } from 'rxjs';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { UNITEK_CONFIG, SessionService } from '@edu/core';
+import { UNITEK_CONFIG, SessionService, LiveService } from '@edu/core';
 import { App } from './app';
 import { AbsencesPage } from './features/absences/absences.page';
 import { DocumentRequestsPage } from './features/document-requests/document-requests.page';
@@ -32,6 +33,15 @@ describe('student portal', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: SessionService, useValue: fakeSession(personType) },
+        {
+          provide: LiveService,
+          useValue: {
+            start: () => undefined,
+            notifications: new Subject(),
+            chatMessages: new Subject(),
+            work: new Subject(),
+          },
+        },
         {
           provide: UNITEK_CONFIG,
           useValue: {

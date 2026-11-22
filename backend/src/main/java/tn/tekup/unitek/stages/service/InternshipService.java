@@ -31,6 +31,8 @@ import tn.tekup.unitek.stages.domain.InternshipNatureRepository;
 import tn.tekup.unitek.stages.domain.InternshipRepository;
 import tn.tekup.unitek.stages.domain.InternshipStatus;
 import tn.tekup.unitek.stages.domain.InternshipStatusChange;
+import tn.tekup.unitek.shared.events.WorkSubmitted;
+import tn.tekup.unitek.shared.tenant.TenantContext;
 
 /**
  * The internship timeline: declared by the student (PENDING_APPROVAL), approved or refused by the internship office,
@@ -175,7 +177,9 @@ public class InternshipService {
         }
         internship.setStatus(InternshipStatus.PENDING_APPROVAL);
         internship.getStatusChanges().add(change(internship, null, InternshipStatus.PENDING_APPROVAL, null));
-        return internships.save(internship);
+        internship = internships.save(internship);
+        events.publishEvent(new WorkSubmitted(TenantContext.requireEstablishment(), "Internship", internship.getId()));
+        return internship;
     }
 
     /** The internship office approves the internship and names the academic supervisor (a teacher). */

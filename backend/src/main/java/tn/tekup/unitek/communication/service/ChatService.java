@@ -28,13 +28,19 @@ public class ChatService {
     private final ChatMessageRepository chatMessages;
     private final AccountDirectory accounts;
     private final NotificationService notifications;
+    private final LiveUpdates live;
 
     public ChatService(ConversationRepository conversations, ChatMessageRepository chatMessages,
-            AccountDirectory accounts, NotificationService notifications) {
+            AccountDirectory accounts, NotificationService notifications, LiveUpdates live) {
         this.conversations = conversations;
         this.chatMessages = chatMessages;
         this.accounts = accounts;
         this.notifications = notifications;
+        this.live = live;
+    }
+
+    /** What the participants' browsers receive live for a new message in a discussion. */
+    public record LiveChatMessage(UUID conversationId, UUID id, UUID senderUserId, String content, Instant sentAt) {
     }
 
     @Transactional(readOnly = true)
@@ -86,6 +92,10 @@ public class ChatService {
         conversation.getParticipants().stream().filter(p -> p.getUserId().equals(userId))
                 .forEach(p -> p.setLastReadAt(now));
         message = chatMessages.save(message);
+        List<UUID> participants = conversation.getParticipants().stream().map(ConversationParticipant::getUserId)
+                .toList();
+        live.sendAfterCommit(participants, "chat",
+                new LiveChatMessage(conversationId, message.getId(), userId, message.getContent(), now));
         notifications.notifyUsers(others, NotificationType.DISCUSSION, "Nouveau message", content.length() > 80
                 ? content.substring(0, 80) + "…" : content, "Conversation", conversationId);
         return message;
