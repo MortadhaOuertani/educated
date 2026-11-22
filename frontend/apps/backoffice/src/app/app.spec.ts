@@ -23,6 +23,7 @@ function fakeSession(administrative: boolean, permissions: Record<string, Operat
     establishments: signal([]),
     selectedEstablishmentId: signal(null),
     displayName: computed(() => 'Agent'),
+    otherPortals: computed(() => []),
     logout: vi.fn(),
     can: (type: string, op: Operation) => administrative || (permissions[type] ?? []).includes(op),
   };

@@ -113,6 +113,16 @@ describe('SessionService', () => {
     expect(session.goTo).not.toHaveBeenCalled();
   });
 
+  it('offers the other portals the person may use', async () => {
+    const started = session.start();
+    await flushProfile({ ...agent, personType: 'TEACHER' });
+    await started;
+
+    expect(session.otherPortals()).toEqual([
+      { portal: 'TEACHER', label: 'Espace enseignant', url: 'http://teacher/?portal-switch=1' },
+    ]);
+  });
+
   it('follows the permissions returned by the backend', async () => {
     const started = session.start();
     await flushProfile(agent);

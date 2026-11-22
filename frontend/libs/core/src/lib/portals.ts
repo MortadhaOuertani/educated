@@ -19,3 +19,10 @@ export function portalsOf(me: Me): Portal[] {
   }
   return portals;
 }
+
+/** The name of each portal, as shown in the menu. */
+export const PORTAL_LABEL: Record<Portal, string> = {
+  STUDENT: 'Espace étudiant',
+  TEACHER: 'Espace enseignant',
+  BACK_OFFICE: 'Espace de gestion',
+};

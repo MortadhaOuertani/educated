@@ -41,6 +41,12 @@
           }
         </nav>
         <div class="edu-side-foot">
+          @for (other of session.otherPortals(); track other.portal) {
+            <a class="edu-portal-link" [href]="other.url">
+              <edu-icon name="grid" />
+              <span>{{ other.label }}</span>
+            </a>
+          }
           @if (session.establishments().length > 1) {
             <select
               aria-label="Établissement"
@@ -137,6 +143,12 @@
             >
               <edu-icon [name]="item.icon ?? 'grid'" />
               <span>{{ item.label }}</span>
+            </a>
+          }
+          @for (other of session.otherPortals(); track other.portal) {
+            <a class="edu-portal-link" [href]="other.url">
+              <edu-icon name="grid" />
+              <span>{{ other.label }}</span>
             </a>
           }
           <button type="button" class="edu-logout" (click)="session.logout()">

@@ -100,6 +100,30 @@
   border-block-start: 1px solid var(--edu-border);
 }
 
+// Link to another portal the person may use (a teacher with a back-office role sees "Espace de gestion").
+.edu-portal-link {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  min-height: 2.5rem;
+  padding: var(--edu-space-2) var(--edu-space-3);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius);
+  color: var(--edu-primary);
+  font-size: var(--edu-text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.edu-portal-link:hover {
+  background: var(--edu-primary-soft);
+}
+
+.edu-portal-link .edu-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
 .edu-logout {
   display: flex;
   align-items: center;

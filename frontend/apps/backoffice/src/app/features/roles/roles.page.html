@@ -141,10 +141,14 @@
             @for (rule of f.typePermissions; track rule.targetType) {
               <tr>
                 <td>
-                  <code>{{ rule.targetType }}</code>
+                  {{ entityLabel(rule.targetType) }} <code class="edu-muted">{{ rule.targetType }}</code>
                 </td>
                 <td>
-                  <select [attr.aria-label]="'Lire ' + rule.targetType" [(ngModel)]="rule.read" [disabled]="!canEdit">
+                  <select
+                    [attr.aria-label]="'Lire : ' + entityLabel(rule.targetType)"
+                    [(ngModel)]="rule.read"
+                    [disabled]="!canEdit"
+                  >
                     @for (s of stateKeys; track s) {
                       <option [value]="s">{{ states[s] }}</option>
                     }
@@ -152,7 +156,7 @@
                 </td>
                 <td>
                   <select
-                    [attr.aria-label]="'Modifier ' + rule.targetType"
+                    [attr.aria-label]="'Modifier : ' + entityLabel(rule.targetType)"
                     [(ngModel)]="rule.write"
                     [disabled]="!canEdit"
                   >
@@ -163,7 +167,7 @@
                 </td>
                 <td>
                   <select
-                    [attr.aria-label]="'Créer ' + rule.targetType"
+                    [attr.aria-label]="'Créer : ' + entityLabel(rule.targetType)"
                     [(ngModel)]="rule.create"
                     [disabled]="!canEdit"
                   >
@@ -174,7 +178,7 @@
                 </td>
                 <td>
                   <select
-                    [attr.aria-label]="'Supprimer ' + rule.targetType"
+                    [attr.aria-label]="'Supprimer : ' + entityLabel(rule.targetType)"
                     [(ngModel)]="rule.delete"
                     [disabled]="!canEdit"
                   >
@@ -202,12 +206,16 @@
       @if (canEdit) {
         <div class="actions">
           <label class="visually-hidden" for="new-entity">Objet à ajouter</label>
-          <input id="new-entity" list="entities" [(ngModel)]="newEntity" placeholder="Objet (ex. Student)" />
-          <datalist id="entities">
-            @for (e of entities; track e) {
-              <option [value]="e"></option>
+          <select id="new-entity" name="newEntity" [(ngModel)]="newEntity">
+            <option value="">Choisir un objet…</option>
+            @for (g of entityGroups; track g.module) {
+              <optgroup [label]="g.module">
+                @for (e of g.entities; track e.code) {
+                  <option [value]="e.code">{{ e.label }}</option>
+                }
+              </optgroup>
             }
-          </datalist>
+          </select>
           <button type="button" class="btn btn-secondary" (click)="addRule()" [disabled]="!newEntity.trim()">
             Ajouter un droit
           </button>

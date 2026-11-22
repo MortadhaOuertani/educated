@@ -30,6 +30,7 @@ function fakeSession(status: 'loading' | 'ready' | 'error') {
     ]),
     selectedEstablishmentId: signal('e1'),
     displayName: computed(() => 'Demo Student'),
+    otherPortals: computed(() => []),
     logout: vi.fn(),
     switchEstablishment: vi.fn(),
   };

@@ -22,6 +22,7 @@ function fakeSession(personType: string) {
     establishments: signal([]),
     selectedEstablishmentId: signal(null),
     displayName: computed(() => 'Demo Teacher'),
+    otherPortals: computed(() => []),
     logout: vi.fn(),
   };
 }

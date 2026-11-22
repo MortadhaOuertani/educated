@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { UNITEK_CONFIG } from './config';
 import { EstablishmentStore } from './establishment-store';
 import { AppModule, Establishment, Me, Operation } from './models';
-import { portalsOf } from './portals';
+import { PORTAL_LABEL, portalsOf } from './portals';
 import { errorMessage } from './problem';
 
 /** Added to the address when one portal sends a person to another (see start()). */
@@ -26,6 +26,24 @@ export class SessionService {
   readonly me = signal<Me | null>(null);
   readonly establishments = signal<Establishment[]>([]);
   readonly selectedEstablishmentId = this.establishmentStore.selected;
+
+  /**
+   * The other portals this person may open, for example the back office for a teacher who was given a back-office
+   * role by the Super Admin. Each link drops the other portal's old token on arrival (see start()).
+   */
+  readonly otherPortals = computed(() => {
+    const me = this.me();
+    if (!me) {
+      return [];
+    }
+    return portalsOf(me)
+      .filter((portal) => portal !== this.config.portal)
+      .map((portal) => ({
+        portal,
+        label: PORTAL_LABEL[portal],
+        url: `${this.config.portalUrls[portal]}/?${PORTAL_SWITCH_PARAM}=1`,
+      }));
+  });
 
   readonly displayName = computed(() => {
     const me = this.me();

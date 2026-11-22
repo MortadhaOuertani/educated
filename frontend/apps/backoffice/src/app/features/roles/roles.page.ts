@@ -17,46 +17,12 @@ import {
   MODULE_LABELS,
   POLICY_LABELS,
   STATE_LABELS,
+  ENTITY_GROUPS,
   emptyRule,
+  entityLabel,
   layersFormOf,
   splitActions,
 } from './roles.model';
-
-/** Entities a type rule usually targets (any entity name of the backend can be typed). */
-const COMMON_ENTITIES = [
-  'Student',
-  'DocumentRequest',
-  'Sanction',
-  'StudentAbsenceRequest',
-  'AttendanceSheet',
-  'Teacher',
-  'StudyPlan',
-  'Subject',
-  'TeachingAssignment',
-  'Timetable',
-  'SessionOccurrence',
-  'ExamSession',
-  'GradeGrid',
-  'ReportCard',
-  'Internship',
-  'DefenseSession',
-  'Jury',
-  'Defense',
-  'Installment',
-  'Payment',
-  'FeeSchedule',
-  'TeacherPayment',
-  'Message',
-  'News',
-  'CanteenMenu',
-  'Survey',
-  'InfirmaryVisit',
-  'EntryTicket',
-  'AcademicYear',
-  'SchoolClass',
-  'Role',
-  'UserAccount',
-];
 
 /**
  * Rôles: create a role and edit its layers (visible modules, rights per entity, denied actions). Sensitive changes
@@ -78,7 +44,8 @@ export class RolesPage {
   protected readonly states = STATE_LABELS;
   protected readonly stateKeys = Object.keys(STATE_LABELS);
   protected readonly changeTypes = CHANGE_TYPE;
-  protected readonly entities = COMMON_ENTITIES;
+  protected readonly entityGroups = ENTITY_GROUPS;
+  protected readonly entityLabel = entityLabel;
   protected readonly canEdit = this.session.can('Role', 'WRITE');
 
   protected readonly roles = signal<RoleSummary[]>([]);
