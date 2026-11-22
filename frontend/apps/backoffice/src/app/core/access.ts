@@ -5,8 +5,18 @@ import { IconName, NavItem } from '@edu/ui';
 
 type Can = (entityType: string, operation: Operation) => boolean;
 
-/** Each screen of the menu and the entity the role must be allowed to read to see it. */
-const SCREENS: { label: string; link: string; entityType: string; icon: IconName; main?: boolean }[] = [
+/**
+ * Each screen of the menu and the entity the role must be allowed to read to see it. `orEntityTypes` lists other
+ * entities that also open the screen (it then shows only the parts the role may read).
+ */
+const SCREENS: {
+  label: string;
+  link: string;
+  entityType: string;
+  orEntityTypes?: string[];
+  icon: IconName;
+  main?: boolean;
+}[] = [
   { label: 'Apprenants', link: '/apprenants', entityType: 'Student', icon: 'users', main: true },
   {
     label: 'Demandes de documents',
@@ -22,13 +32,20 @@ const SCREENS: { label: string; link: string; entityType: string; icon: IconName
     icon: 'check',
   },
   { label: 'Pédagogie', link: '/pedagogie', entityType: 'Teacher', icon: 'book' },
-  { label: "Plans d'étude", link: '/plans-etude', entityType: 'StudyPlan', icon: 'grid' },
+  {
+    label: "Plans d'étude et affectations",
+    link: '/plans-etude',
+    entityType: 'StudyPlan',
+    orEntityTypes: ['Subject', 'TeachingAssignment'],
+    icon: 'grid',
+  },
   {
     label: 'Emplois du temps',
     link: '/emplois-du-temps',
     entityType: 'Timetable',
     icon: 'calendar',
   },
+  { label: 'Créneaux horaires', link: '/creneaux', entityType: 'TimeSlotTemplate', icon: 'calendar' },
   { label: 'Examens et notes', link: '/examens', entityType: 'GradeGrid', icon: 'chart' },
   { label: 'Calendrier des examens', link: '/calendrier-examens', entityType: 'ExamSession', icon: 'calendar' },
   { label: 'Stages', link: '/stages', entityType: 'Internship', icon: 'briefcase' },
@@ -51,7 +68,7 @@ const SCREENS: { label: string; link: string; entityType: string; icon: IconName
 export function buildNav(can: Can): NavItem[] {
   const items: NavItem[] = [{ label: 'Tableau de bord', link: '/', icon: 'home', main: true }];
   for (const screen of SCREENS) {
-    if (can(screen.entityType, 'READ')) {
+    if ([screen.entityType, ...(screen.orEntityTypes ?? [])].some((type) => can(type, 'READ'))) {
       items.push({ label: screen.label, link: screen.link, icon: screen.icon, main: screen.main });
     }
   }
@@ -63,4 +80,12 @@ export function buildNav(can: Can): NavItem[] {
 /** Route guard: sends the user back to the dashboard when their roles do not allow the screen. */
 export function requirePermission(entityType: string, operation: Operation): CanActivateFn {
   return () => inject(SessionService).can(entityType, operation) || inject(Router).parseUrl('/');
+}
+
+/** Route guard: opens the screen when the role may read at least one of the entities. */
+export function requireAnyPermission(entityTypes: string[], operation: Operation): CanActivateFn {
+  return () => {
+    const session = inject(SessionService);
+    return entityTypes.some((type) => session.can(type, operation)) || inject(Router).parseUrl('/');
+  };
 }

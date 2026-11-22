@@ -3,9 +3,12 @@ import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ApiService, errorMessage, INTERNSHIP_STATUS, SessionService, LiveService } from '@edu/core';
-import { Internship, Teacher } from './internships.model';
+import { Internship, InternshipNature, Teacher } from './internships.model';
 
-/** Stages: approve or refuse declared internships, name the supervisor, give the final defense authorization. */
+/**
+ * Stages: approve or refuse declared internships, name the supervisor, give the final defense authorization.
+ * The kinds of internship (natures) are listed for reference.
+ */
 @Component({
   selector: 'edu-internships-page',
   imports: [DatePipe, FormsModule],
@@ -14,8 +17,10 @@ import { Internship, Teacher } from './internships.model';
 export class InternshipsPage {
   protected readonly statuses = INTERNSHIP_STATUS;
   private readonly api = inject(ApiService);
+  private readonly session = inject(SessionService);
 
-  protected readonly canWrite = inject(SessionService).can('Internship', 'WRITE');
+  protected readonly canWrite = this.session.can('Internship', 'WRITE');
+  protected readonly natures = signal<InternshipNature[]>([]);
   protected readonly internships = signal<Internship[]>([]);
   protected readonly teachers = signal<Teacher[]>([]);
   protected readonly error = signal<string | null>(null);
@@ -33,6 +38,12 @@ export class InternshipsPage {
         }
       });
     this.load();
+    if (this.session.can('InternshipNature', 'READ')) {
+      this.api.get<InternshipNature[]>('/stages/natures').subscribe({
+        next: (list) => this.natures.set(list),
+        error: (e) => this.error.set(errorMessage(e)),
+      });
+    }
     if (this.canWrite) {
       this.api.get<Teacher[]>('/pedagogie/teachers').subscribe({
         next: (list) => this.teachers.set(list),

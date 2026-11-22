@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ActivatedRouteSnapshot,
@@ -51,7 +51,33 @@ export class ShellComponent {
   protected readonly bottomItems = computed(() => bottomBarItems(this.navItems()));
   protected readonly initials = computed(() => initialsOf(this.session.displayName()));
 
+  /** The theme last saved on the account (LIGHT, DARK or SYSTEM); null until the person is signed in. */
+  private savedTheme: string | null = null;
+
   constructor() {
+    // Light or dark mode follows the account: the saved choice is applied on sign-in, a new choice is saved.
+    effect(() => {
+      const wanted = this.theme.theme() === 'dark' ? 'DARK' : 'LIGHT';
+      if (this.session.status() !== 'ready') {
+        return;
+      }
+      const me = untracked(() => this.session.me());
+      if (!me?.theme) {
+        return;
+      }
+      if (this.savedTheme === null) {
+        this.savedTheme = me.theme;
+        if (me.theme !== 'SYSTEM' && me.theme !== wanted) {
+          untracked(() => this.theme.set(me.theme === 'DARK' ? 'dark' : 'light'));
+        }
+        return;
+      }
+      if (wanted !== this.savedTheme) {
+        this.savedTheme = wanted;
+        const preferences = { theme: wanted, displayDensity: me.displayDensity, preferredLocale: me.preferredLocale };
+        this.api.put('/me/preferences', preferences).subscribe({ error: () => undefined });
+      }
+    });
     // The live connection opens once the person is signed in, and stays open while the portal is open.
     effect(() => {
       if (this.session.status() === 'ready') {

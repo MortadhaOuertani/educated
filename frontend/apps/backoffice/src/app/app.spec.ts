@@ -1,3 +1,4 @@
+import { slotProblem } from './features/time-slots/time-slots.model';
 import { of, Subject } from 'rxjs';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -97,5 +98,20 @@ describe('back-office', () => {
   it('computes what is left to pay on an installment in millimes', () => {
     expect(remainingAmount({ amount: 630, paidAmount: 370.5 })).toBe(259.5);
     expect(remainingAmount({ amount: 0.3, paidAmount: 0.1 })).toBe(0.2);
+  });
+
+  it('checks a time slot before sending it', () => {
+    const slot = { code: 'S7', startTime: '18:00', endTime: '19:30', type: 'EVENING' as const, orderIndex: null };
+    expect(slotProblem(slot)).toBeNull();
+    expect(slotProblem({ ...slot, code: ' ' })).toContain('code');
+    expect(slotProblem({ ...slot, endTime: '17:00' })).toBe('La fin doit être après le début.');
+  });
+
+  it('opens the assignments screen to a teacher given only the assignments right', () => {
+    const can = (type: string, op: Operation) => type === 'TeachingAssignment' && op === 'READ';
+    const labels = buildNav(can).map((item) => item.label);
+    expect(labels).toContain("Plans d'étude et affectations");
+    expect(labels).not.toContain('Pédagogie');
+    expect(labels).not.toContain('Apprenants');
   });
 });

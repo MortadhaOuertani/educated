@@ -1,6 +1,6 @@
 import { Route } from '@angular/router';
 import { MessagesPage, NotificationsPage } from '@edu/ui';
-import { requirePermission } from './core/access';
+import { requireAnyPermission, requirePermission } from './core/access';
 
 export const appRoutes: Route[] = [
   {
@@ -53,15 +53,21 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'plans-etude',
-    canActivate: [requirePermission('StudyPlan', 'READ')],
+    canActivate: [requireAnyPermission(['StudyPlan', 'Subject', 'TeachingAssignment'], 'READ')],
     loadComponent: () => import('./features/catalog/catalog.page').then((m) => m.CatalogPage),
-    title: "Matières et plans d'étude",
+    title: "Plans d'étude et affectations",
   },
   {
     path: 'emplois-du-temps',
     canActivate: [requirePermission('Timetable', 'READ')],
     loadComponent: () => import('./features/timetables/timetables.page').then((m) => m.TimetablesPage),
     title: 'Emplois du temps',
+  },
+  {
+    path: 'creneaux',
+    canActivate: [requirePermission('TimeSlotTemplate', 'READ')],
+    loadComponent: () => import('./features/time-slots/time-slots.page').then((m) => m.TimeSlotsPage),
+    title: 'Créneaux horaires',
   },
   {
     path: 'examens',

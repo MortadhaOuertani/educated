@@ -1,4 +1,4 @@
-<h1>Matières et plans d'étude</h1>
+<h1>Plans d'étude et affectations</h1>
 @if (error()) {
   <p class="edu-error" role="alert">{{ error() }}</p>
 }
@@ -7,36 +7,42 @@
 }
 
 <div class="tabs" role="tablist">
-  <button
-    type="button"
-    role="tab"
-    class="tab"
-    [class.active]="tab() === 'plans'"
-    [attr.aria-selected]="tab() === 'plans'"
-    (click)="tab.set('plans')"
-  >
-    Plans d'étude
-  </button>
-  <button
-    type="button"
-    role="tab"
-    class="tab"
-    [class.active]="tab() === 'subjects'"
-    [attr.aria-selected]="tab() === 'subjects'"
-    (click)="tab.set('subjects')"
-  >
-    Matières
-  </button>
-  <button
-    type="button"
-    role="tab"
-    class="tab"
-    [class.active]="tab() === 'assignments'"
-    [attr.aria-selected]="tab() === 'assignments'"
-    (click)="tab.set('assignments')"
-  >
-    Affectations
-  </button>
+  @if (canPlans) {
+    <button
+      type="button"
+      role="tab"
+      class="tab"
+      [class.active]="tab() === 'plans'"
+      [attr.aria-selected]="tab() === 'plans'"
+      (click)="tab.set('plans')"
+    >
+      Plans d'étude
+    </button>
+  }
+  @if (canSubjects) {
+    <button
+      type="button"
+      role="tab"
+      class="tab"
+      [class.active]="tab() === 'subjects'"
+      [attr.aria-selected]="tab() === 'subjects'"
+      (click)="tab.set('subjects')"
+    >
+      Matières
+    </button>
+  }
+  @if (canAssignments) {
+    <button
+      type="button"
+      role="tab"
+      class="tab"
+      [class.active]="tab() === 'assignments'"
+      [attr.aria-selected]="tab() === 'assignments'"
+      (click)="tab.set('assignments')"
+    >
+      Affectations
+    </button>
+  }
 </div>
 
 @switch (tab()) {

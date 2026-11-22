@@ -100,13 +100,28 @@ registry) and replayed on restart if a listener did not finish, so none are lost
 | `PaymentReceived` (finances) | communication | Notifies the student with the receipt number |
 | `PaymentReminderSent` (finances) | communication | Sends the reminder to the student |
 
-### 2.4 Multi-establishment (tenancy)
+### 2.4 Real time
+
+Each signed-in person keeps one live connection per open portal (`GET /api/me/live`, Server-Sent Events). The
+server pushes, after the database commit:
+
+| Event | Sent to | What the portals do |
+|---|---|---|
+| `notification` | the person notified | Bell counter +1, a pop-up, the notifications page and home figures refresh, calendars reload on cancelled or added sessions |
+| `chat` | the participants of a discussion | The new message appears in the open discussion; others are marked "Nouveau" |
+| `work` | the staff | A pop-up ("Nouvelle demande de document"...), the dashboard figures and the matching list refresh |
+
+`work` comes from the `WorkSubmitted` event (shared), published when a student sends a document request, an absence
+proof or declares an internship, and when a teacher asks for a make-up session. Connections are kept in memory:
+with several backend instances the events would go through RabbitMQ.
+
+### 2.5 Multi-establishment (tenancy)
 
 Every business table has an `establishment_id`. Hibernate fills it in and filters on it automatically, so one
 establishment never sees another's data. A back-office user who works for several establishments picks one in the
 UI; the app sends it in the `X-Establishment-Id` header and the backend checks the user is allowed to use it.
 
-### 2.5 Security
+### 2.6 Security
 
 - **Keycloak** only signs users in (password, 2FA) and issues the access token.
 - **The backend decides what a user may do**, using its own role model in the `administration` module: visible
@@ -114,8 +129,12 @@ UI; the app sends it in the `X-Establishment-Id` header and the backend checks t
   with `@PreAuthorize`.
 - Portal endpoints (`/api/student/...`, `/api/teacher/...`, `/api/me/...`) only return the signed-in person's own data.
 - Nobody can change their own roles, and giving admin rights needs the approval of a second Super Admin.
+- Roles add up. A teacher (or a student) given a back-office role by the Super Admin keeps their own portal and gets a
+  link to the "Espace de gestion", where they see only the screens their role allows. Example, tested in
+  `TeacherDelegationIntegrationTest`: a "Coordinateur pédagogique" role (deny all, read and write teaching
+  assignments) lets a teacher give a class's subject to another teacher, and nothing else.
 
-### 2.6 Frontend
+### 2.7 Frontend
 
 | Project | Content |
 |---|---|
@@ -125,14 +144,14 @@ UI; the app sends it in the `X-Establishment-Id` header and the backend checks t
 | `libs/core` | API client, session (Keycloak) service, establishment interceptor, error handling, shared models |
 | `libs/ui` | App shell (header, menu), theme, notifications page |
 
-### 2.7 API conventions
+### 2.8 API conventions
 
 | Prefix | Used by | Example |
 |---|---|---|
 | `/api/<module>/...` | Back-office (permission-checked) | `/api/scolarite/students` |
 | `/api/student/...` | Student app (own data only) | `/api/student/timetable` |
 | `/api/teacher/...` | Teacher app (own data only) | `/api/teacher/sessions` |
-| `/api/me/...` | Any signed-in person | `/api/me/notifications` |
+| `/api/me/...` | Any signed-in person | `/api/me/notifications`, `/api/me/live` (real time) |
 
 In total the API has **197 operations on 152 paths**.
 
@@ -294,12 +313,14 @@ file storage (S3), auditing, error handling and the Swagger configuration.
 ## 5. Status
 
 **Done:** all 11 modules, with back-office screens and the matching student and teacher portal screens.
-Tests: 37 backend tests (embedded PostgreSQL) and 38 frontend tests.
+Tests: 44 backend tests (embedded PostgreSQL) and 70 frontend tests. Real-time updates (messages, notifications,
+new work for the staff) and role delegation to teachers are in place.
 
 **Not done yet:**
 
 - Push, SMS and e-mail sending: notifications are stored and shown in the apps, but nothing leaves the server.
 - Report card PDFs, the dashboard's attention points, and skipping public holidays when sessions are generated.
 - One answer per person for anonymous surveys (nothing links an answer to its author).
-- RabbitMQ and Redis are in the stack but not used by the code yet.
+- RabbitMQ and Redis are in the stack but not used by the code yet (the live connections are kept in memory, so one
+  backend instance).
 - Parents/guardians have no portal (the mobile app is out of scope for now).

@@ -16,7 +16,11 @@ import {
 
 type Tab = 'plans' | 'subjects' | 'assignments';
 
-/** Matières et plans d'étude: the subject catalogue, study plans with their weights, and who teaches what. */
+/**
+ * Plans d'étude et affectations: the subject catalogue, study plans with their weights, and who teaches what in each
+ * class. Each tab shows only when the role may read it, so a teacher given the assignments right can hand a class's
+ * subject to another teacher without seeing the rest.
+ */
 @Component({
   selector: 'edu-catalog-page',
   imports: [FormsModule],
@@ -32,7 +36,11 @@ export class CatalogPage {
   protected readonly assessmentLabels = ASSESSMENT_TYPE;
   protected readonly weights = (assessments: { assessmentType: string; weightPercent: number }[]) =>
     weightsText(assessments, ASSESSMENT_TYPE);
-  protected readonly tab = signal<Tab>('plans');
+  protected readonly canPlans = this.session.can('StudyPlan', 'READ');
+  protected readonly canSubjects = this.session.can('Subject', 'READ');
+  protected readonly canAssignments = this.session.can('TeachingAssignment', 'READ');
+  /** Opens on the first tab the role may read (a teacher given only assignments lands on them). */
+  protected readonly tab = signal<Tab>(this.canPlans ? 'plans' : this.canSubjects ? 'subjects' : 'assignments');
   protected readonly subjects = signal<Subject[]>([]);
   protected readonly plans = signal<StudyPlan[]>([]);
   protected readonly levels = signal<LevelOption[]>([]);
@@ -68,16 +76,24 @@ export class CatalogPage {
 
   constructor() {
     this.year.load();
-    this.loadSubjects();
-    this.loadPlans();
-    this.api.get<LevelOption[]>('/parametrage/study-levels').subscribe({
-      next: (list) => this.levels.set(list),
-      error: (e) => this.error.set(errorMessage(e)),
-    });
-    this.api.get<TeacherOption[]>('/pedagogie/teachers').subscribe({
-      next: (list) => this.teachers.set(list),
-      error: (e) => this.error.set(errorMessage(e)),
-    });
+    if (this.canSubjects) {
+      this.loadSubjects();
+    }
+    if (this.canPlans) {
+      this.loadPlans();
+    }
+    if (this.session.can('StudyLevel', 'READ')) {
+      this.api.get<LevelOption[]>('/parametrage/study-levels').subscribe({
+        next: (list) => this.levels.set(list),
+        error: (e) => this.error.set(errorMessage(e)),
+      });
+    }
+    if (this.session.can('Teacher', 'READ')) {
+      this.api.get<TeacherOption[]>('/pedagogie/teachers').subscribe({
+        next: (list) => this.teachers.set(list),
+        error: (e) => this.error.set(errorMessage(e)),
+      });
+    }
   }
 
   protected teacherLabel(t: TeacherOption): string {

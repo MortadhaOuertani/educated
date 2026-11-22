@@ -152,6 +152,18 @@ Rules:
 - The app's own `src/styles.scss` is only for something truly specific to that app.
 - Remove a class when the last screen using it goes away, so the folder only holds styles that are used.
 
+## Real time
+
+`LiveService` (`@edu/core`) keeps the live connection the shell opens after sign-in. A screen that shows data which
+can change while it is open subscribes to it and reloads only what changed:
+
+```ts
+inject(LiveService).notifications.pipe(takeUntilDestroyed()).subscribe(() => this.load());
+```
+
+`notifications` (the person was notified), `chatMessages` (a discussion message) and `work` (staff: new request to
+handle, with its `kind`). Do not poll the server with timers.
+
 ## Text and languages
 
 - The interface is in French today; English is planned next and Arabic later.

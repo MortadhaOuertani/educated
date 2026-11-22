@@ -17,3 +17,12 @@ export interface Teacher {
   id: string;
   person: PersonInfo;
 }
+
+/** A kind of internship (GET /api/stages/natures): label, whether it ends with a defense, minimum length. */
+export interface InternshipNature {
+  id: string;
+  code: string;
+  label: { fr: string | null };
+  requiresDefense: boolean;
+  minWeeks: number | null;
+}

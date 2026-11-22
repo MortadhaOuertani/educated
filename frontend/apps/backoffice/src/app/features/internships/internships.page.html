@@ -65,3 +65,31 @@
     <input id="refusal" name="refusal" [(ngModel)]="refusalReason" placeholder="Utilisé par le bouton Refuser" />
   </div>
 }
+
+@if (natures().length > 0) {
+  <section class="panel" aria-labelledby="natures-title">
+    <div class="panel-head">
+      <h2 id="natures-title">Natures de stage</h2>
+    </div>
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col">Nature</th>
+          <th scope="col">Soutenance</th>
+          <th scope="col" class="num">Durée minimale</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (n of natures(); track n.id) {
+          <tr>
+            <td>
+              {{ n.label.fr ?? n.code }} <code class="edu-muted">{{ n.code }}</code>
+            </td>
+            <td>{{ n.requiresDefense ? 'Oui' : 'Non' }}</td>
+            <td class="num">{{ n.minWeeks ? n.minWeeks + ' semaines' : '—' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+}
