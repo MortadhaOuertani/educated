@@ -1,0 +1,231 @@
+<section class="welcome">
+  <div>
+    <p>Bonjour,</p>
+    <h1 class="welcome-name">
+      {{ profile()?.student.person.firstName ?? session.displayName() }}
+      {{ profile()?.student.person.lastName ?? '' }}
+    </h1>
+    <p class="welcome-detail">
+      {{ today | date: 'EEEE d MMMM' }}
+      @if (profile()?.currentClass; as c) {
+        · {{ c.code }}
+      }
+      ·
+      @if (todayCount() === 0) {
+        pas de cours aujourd'hui.
+      } @else {
+        {{ todayCount() }} séance(s) aujourd'hui.
+      }
+    </p>
+  </div>
+  <edu-welcome-art />
+</section>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+
+<div class="stat-row">
+  <a class="stat-card" routerLink="/notes">
+    <span class="icon-box tone-blue"><edu-icon name="trend" /></span>
+    <span class="stat-text">
+      <span class="stat-label">Moyenne</span>
+      @if (average() !== null) {
+        <span class="stat-value">{{ average() | number: '1.2-2' }}</span>
+        <span class="stat-hint" [class.edu-muted]="!reportCard()?.rankInClass">
+          {{ reportCard()?.rankInClass ? 'Rang ' + reportCard()?.rankInClass : 'Dernier bulletin' }}
+        </span>
+      } @else {
+        <span class="stat-value">–</span>
+        <span class="stat-hint edu-muted">Pas encore de bulletin</span>
+      }
+    </span>
+  </a>
+
+  <a class="stat-card" routerLink="/absences">
+    <span class="icon-box tone-red"><edu-icon name="check" /></span>
+    <span class="stat-text">
+      <span class="stat-label">Absences</span>
+      <span class="stat-value">{{ attendance().absences }}</span>
+      @if (attendance().worst === 'CRITICAL') {
+        <span class="stat-hint edu-error">Seuil dépassé</span>
+      } @else if (attendance().worst === 'AT_RISK') {
+        <span class="stat-hint">Plus de 10 % dans une matière</span>
+      } @else {
+        <span class="stat-hint edu-muted">Sur {{ attendance().sessions }} séances</span>
+      }
+    </span>
+  </a>
+
+  @if (installments(); as list) {
+    <a class="stat-card" routerLink="/paiements">
+      <span class="icon-box tone-amber"><edu-icon name="wallet" /></span>
+      <span class="stat-text">
+        <span class="stat-label">Impayés</span>
+        <span class="stat-value">{{ late() }}</span>
+        <span class="stat-hint edu-muted">Échéances sur {{ list.length }}</span>
+      </span>
+    </a>
+  }
+
+  <a class="stat-card" routerLink="/demandes">
+    <span class="icon-box tone-violet"><edu-icon name="file" /></span>
+    <span class="stat-text">
+      <span class="stat-label">Demandes</span>
+      <span class="stat-value">{{ openRequests() }}</span>
+      <span class="stat-hint edu-muted">En cours</span>
+    </span>
+  </a>
+</div>
+
+<div class="panel-grid">
+  <section class="panel" aria-labelledby="grades-title">
+    <div class="panel-head">
+      <h2 id="grades-title">Dernières notes</h2>
+      <a routerLink="/notes">Voir toutes les notes</a>
+    </div>
+    @if (latestGrades().length === 0) {
+      <div class="panel-body">
+        <edu-empty-state title="Aucune note publiée pour le moment." />
+      </div>
+    } @else {
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Matière</th>
+            <th scope="col" class="hide-phone">Épreuve</th>
+            <th scope="col">Mention</th>
+            <th scope="col" class="num">Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (g of latestGrades(); track $index) {
+            <tr>
+              <td>{{ g.subjectName }}</td>
+              <td class="hide-phone">{{ assessmentLabels[g.assessmentType] ?? g.assessmentType }}</td>
+              <td>
+                @if (g.score !== null) {
+                  <span [class]="'badge ' + mention(g.score, g.maxScore).tone">{{
+                    mention(g.score, g.maxScore).label
+                  }}</span>
+                } @else {
+                  <span class="edu-muted">Pas de note</span>
+                }
+              </td>
+              <td class="num">
+                @if (g.score !== null) {
+                  {{ g.score | number: '1.2-2' }}/{{ g.maxScore }}
+                } @else {
+                  –
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+
+  <section class="panel" aria-labelledby="news-title">
+    <div class="panel-head">
+      <h2 id="news-title">Annonces</h2>
+      <a routerLink="/notifications">Toutes les annonces</a>
+    </div>
+    @for (n of news(); track n.id) {
+      <div class="panel-item">
+        <span class="icon-box is-small tone-blue"><edu-icon name="megaphone" /></span>
+        <div>
+          <p class="panel-item-title">{{ n.title }}</p>
+          <p class="panel-item-date">{{ n.publishedAt | date: 'dd/MM/yyyy' }}</p>
+        </div>
+      </div>
+    } @empty {
+      <div class="panel-body">
+        <edu-empty-state title="Aucune annonce pour le moment." />
+      </div>
+    }
+  </section>
+</div>
+
+<div class="panel-grid is-thirds">
+  <section class="panel" aria-labelledby="coming-title">
+    <div class="panel-head">
+      <h2 id="coming-title">Prochains cours</h2>
+      <a routerLink="/emploi-du-temps">Emploi du temps</a>
+    </div>
+    @if (loading()) {
+      <p class="panel-body edu-muted">Chargement…</p>
+    } @else {
+      @for (s of coming(); track s.id) {
+        <div class="panel-item">
+          <span class="icon-box is-small" [class]="s.status === 'CANCELLED' ? 'tone-red' : 'tone-violet'">
+            <edu-icon name="calendar" />
+          </span>
+          <div>
+            <p class="panel-item-title">{{ s.subjectName }}</p>
+            <p class="panel-item-detail">
+              {{ s.date | date: 'EEE d MMM' }} · {{ time(s.startTime) }} – {{ time(s.endTime) }} ·
+              {{ s.roomCode ?? 'salle à définir' }}
+            </p>
+            @if (s.status === 'CANCELLED') {
+              <p class="edu-error">Annulée{{ s.cancellationReason ? ' : ' + s.cancellationReason : '' }}</p>
+            }
+          </div>
+        </div>
+      } @empty {
+        <div class="panel-body">
+          <edu-empty-state title="Pas de cours dans les 7 prochains jours." />
+        </div>
+      }
+    }
+  </section>
+
+  <section class="panel" aria-labelledby="exam-title">
+    <div class="panel-head">
+      <h2 id="exam-title">Prochain examen</h2>
+      <a routerLink="/notes">Calendrier</a>
+    </div>
+    @if (exam(); as e) {
+      <div class="panel-item">
+        <span class="icon-box tone-red"><edu-icon name="clipboard" /></span>
+        <div>
+          <p class="panel-item-title">{{ e.subjectName }}</p>
+          <p class="panel-item-detail">{{ e.examDate | date: 'EEEE d MMMM' }} à {{ time(e.startTime) }}</p>
+          @if (e.roomCodes.length > 0) {
+            <p class="panel-item-detail">Salle {{ e.roomCodes.join(', ') }}</p>
+          }
+        </div>
+      </div>
+    } @else {
+      <div class="panel-body">
+        <edu-empty-state title="Aucun examen publié pour le moment." />
+      </div>
+    }
+  </section>
+
+  <section class="panel" aria-labelledby="quick-title">
+    <div class="panel-head">
+      <h2 id="quick-title">Accès rapide</h2>
+    </div>
+    <nav class="quick-grid" aria-labelledby="quick-title">
+      <a routerLink="/notes"
+        ><span class="icon-box tone-blue"><edu-icon name="chart" /></span>Mes notes</a
+      >
+      <a routerLink="/cours"
+        ><span class="icon-box tone-green"><edu-icon name="book" /></span>Mes cours</a
+      >
+      <a routerLink="/emploi-du-temps"
+        ><span class="icon-box tone-violet"><edu-icon name="calendar" /></span>Emploi du temps</a
+      >
+      <a routerLink="/demandes"
+        ><span class="icon-box tone-amber"><edu-icon name="file" /></span>Attestation</a
+      >
+      <a routerLink="/absences"
+        ><span class="icon-box tone-cyan"><edu-icon name="upload" /></span>Justifier une absence</a
+      >
+      <a routerLink="/messages"
+        ><span class="icon-box tone-red"><edu-icon name="message" /></span>Messages</a
+      >
+    </nav>
+  </section>
+</div>

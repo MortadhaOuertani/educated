@@ -1,0 +1,170 @@
+<section class="welcome">
+  <div>
+    <p>Bonjour,</p>
+    <h1 class="welcome-name">{{ session.displayName() }}</h1>
+    <p class="welcome-detail">
+      {{ today | date: 'EEEE d MMMM y' }} ·
+      @if (todaySessions().length === 0) {
+        pas de séance aujourd'hui.
+      } @else {
+        {{ todaySessions().length }} séance(s) aujourd'hui, la première à {{ time(todaySessions()[0].startTime) }}.
+      }
+    </p>
+  </div>
+  <edu-welcome-art />
+</section>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+
+<div class="stat-row">
+  <a class="stat-card" routerLink="/seances">
+    <span class="icon-box tone-blue"><edu-icon name="calendar" /></span>
+    <span class="stat-text">
+      <span class="stat-label">Aujourd'hui</span>
+      <span class="stat-value">{{ todaySessions().length }}</span>
+      <span class="stat-hint edu-muted">Séance(s)</span>
+    </span>
+  </a>
+  <a class="stat-card" routerLink="/seances">
+    <span class="icon-box tone-violet"><edu-icon name="clipboard" /></span>
+    <span class="stat-text">
+      <span class="stat-label">7 prochains jours</span>
+      <span class="stat-value">{{ weekCount() }}</span>
+      <span class="stat-hint edu-muted">Séances prévues</span>
+    </span>
+  </a>
+  <a class="stat-card" routerLink="/notes">
+    <span class="icon-box tone-amber"><edu-icon name="check" /></span>
+    <span class="stat-text">
+      <span class="stat-label">Surveillances</span>
+      <span class="stat-value">{{ nextInvigilations().length }}</span>
+      <span class="stat-hint edu-muted">À venir</span>
+    </span>
+  </a>
+  <a class="stat-card" routerLink="/stages">
+    <span class="icon-box tone-green"><edu-icon name="briefcase" /></span>
+    <span class="stat-text">
+      <span class="stat-label">Soutenances à autoriser</span>
+      <span class="stat-value">{{ defensesToAuthorize() }}</span>
+      <span class="stat-hint edu-muted">Stagiaires encadrés</span>
+    </span>
+  </a>
+</div>
+
+<div class="panel-grid">
+  <section class="panel" aria-labelledby="today-title">
+    <div class="panel-head">
+      <h2 id="today-title">Séances d'aujourd'hui</h2>
+      <a routerLink="/seances">Emploi du temps</a>
+    </div>
+    @if (loading()) {
+      <p class="panel-body edu-muted">Chargement…</p>
+    } @else if (todaySessions().length === 0) {
+      <div class="panel-body">
+        <edu-empty-state title="Pas de séance aujourd'hui." hint="Vos prochaines séances sont listées à côté." />
+      </div>
+    } @else {
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Heure</th>
+            <th scope="col">Matière</th>
+            <th scope="col" class="hide-phone">Classe</th>
+            <th scope="col" class="hide-phone">Salle</th>
+            <th scope="col"><span class="visually-hidden">Appel</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of todaySessions(); track s.id) {
+            <tr>
+              <td class="time">{{ time(s.startTime) }} – {{ time(s.endTime) }}</td>
+              <td>{{ s.subjectName }}</td>
+              <td class="hide-phone">{{ s.classCode }}</td>
+              <td class="hide-phone">{{ s.roomCode ?? '—' }}</td>
+              <td class="actions"><a class="btn" [routerLink]="['/seances', s.id, 'appel']">Faire l'appel</a></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+
+  <section class="panel" aria-labelledby="invigilations-title">
+    <div class="panel-head">
+      <h2 id="invigilations-title">Prochaines surveillances</h2>
+      <a routerLink="/notes">Toutes</a>
+    </div>
+    @for (i of nextInvigilations(); track i.examId) {
+      <div class="panel-item">
+        <span class="icon-box is-small tone-amber"><edu-icon name="clipboard" /></span>
+        <div>
+          <p class="panel-item-title">{{ i.subjectName }}</p>
+          <p class="panel-item-detail">
+            {{ i.examDate | date: 'EEE d MMM' }} · {{ time(i.startTime) }} – {{ time(i.endTime) }} · salle
+            {{ i.roomCode ?? '—' }}
+          </p>
+          <p class="panel-item-date">{{ roleLabel[i.role] ?? i.role }}</p>
+        </div>
+      </div>
+    } @empty {
+      <div class="panel-body">
+        <edu-empty-state title="Aucune surveillance publiée pour le moment." />
+      </div>
+    }
+  </section>
+</div>
+
+<div class="panel-grid">
+  <section class="panel" aria-labelledby="next-title">
+    <div class="panel-head">
+      <h2 id="next-title">Prochaines séances</h2>
+      <a routerLink="/seances">Emploi du temps</a>
+    </div>
+    @for (s of nextSessions(); track s.id) {
+      <div class="panel-item">
+        <span class="icon-box is-small tone-violet"><edu-icon name="calendar" /></span>
+        <div>
+          <p class="panel-item-title">{{ s.subjectName }} · {{ s.classCode }}</p>
+          <p class="panel-item-detail">
+            {{ s.date | date: 'EEEE d MMMM' }} · {{ time(s.startTime) }} – {{ time(s.endTime) }} ·
+            {{ s.roomCode ?? 'salle à définir' }}
+          </p>
+        </div>
+      </div>
+    } @empty {
+      @if (!loading()) {
+        <div class="panel-body">
+          <edu-empty-state title="Aucune séance dans les 7 prochains jours." />
+        </div>
+      }
+    }
+  </section>
+
+  <section class="panel" aria-labelledby="quick-title">
+    <div class="panel-head">
+      <h2 id="quick-title">Accès rapide</h2>
+    </div>
+    <nav class="quick-grid" aria-labelledby="quick-title">
+      <a routerLink="/seances"
+        ><span class="icon-box tone-blue"><edu-icon name="check" /></span>Faire l'appel</a
+      >
+      <a routerLink="/notes"
+        ><span class="icon-box tone-green"><edu-icon name="chart" /></span>Saisir les notes</a
+      >
+      <a routerLink="/classes"
+        ><span class="icon-box tone-violet"><edu-icon name="book" /></span>Mes classes</a
+      >
+      <a routerLink="/classes"
+        ><span class="icon-box tone-cyan"><edu-icon name="upload" /></span>Déposer un support</a
+      >
+      <a routerLink="/stages"
+        ><span class="icon-box tone-amber"><edu-icon name="briefcase" /></span>Stages encadrés</a
+      >
+      <a routerLink="/messages"
+        ><span class="icon-box tone-red"><edu-icon name="message" /></span>Messages</a
+      >
+    </nav>
+  </section>
+</div>

@@ -2,23 +2,12 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { SessionService } from '@edu/core';
 import { ShellComponent } from '@edu/ui';
-import { buildNav } from './access';
+import { buildNav } from './core/access';
 
 @Component({
   selector: 'edu-root',
   imports: [ShellComponent, RouterOutlet],
-  template: `
-    <edu-shell title="Espace de gestion" [navItems]="navItems()">
-      @if (hasAccess()) {
-        <router-outlet />
-      } @else {
-        <div class="card">
-          <h1>Aucun accès à l'espace de gestion</h1>
-          <p class="edu-muted">Aucun rôle ne vous donne accès à cet espace. Contactez un administrateur.</p>
-        </div>
-      }
-    </edu-shell>
-  `,
+  templateUrl: './app.html',
 })
 export class App {
   private readonly session = inject(SessionService);

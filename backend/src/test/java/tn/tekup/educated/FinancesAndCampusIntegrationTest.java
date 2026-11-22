@@ -170,6 +170,9 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
         String todayMenu = read(body(mvc.perform(post("/api/vie-etablissement/canteen-menus").with(as("superadmin"))
                 .contentType(MediaType.APPLICATION_JSON).content(menu.formatted(LocalDate.now())))), "$.id");
 
+        mvc.perform(get("/api/me/canteen-menus").with(as("student.demo")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", hasItem(menuId)));
         String reservation = read(body(mvc.perform(post("/api/me/meal-reservations").with(as("student.demo"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"menuId\": \"" + menuId + "\"}"))
                 .andExpect(status().isCreated())

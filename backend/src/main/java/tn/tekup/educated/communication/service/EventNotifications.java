@@ -57,16 +57,16 @@ class EventNotifications {
     void on(AbsencesRecorded e) {
         String subject = subjectName(e.establishmentId(), e.teachingAssignmentId());
         toStudents(e.establishmentId(), e.absentStudentIds(), NotificationType.ABSENCE, "Absence",
-                "Vous avez été marqué(e) absent(e) en " + subject + " le " + e.date() + ".", "Session", e.sessionId());
+                "Vous avez été marqué(e) absent(e) en " + subject + " le " + day(e.date()) + ".", "Session", e.sessionId());
         toStudents(e.establishmentId(), e.lateStudentIds(), NotificationType.ABSENCE, "Retard",
-                "Vous avez été marqué(e) en retard en " + subject + " le " + e.date() + ".", "Session", e.sessionId());
+                "Vous avez été marqué(e) en retard en " + subject + " le " + day(e.date()) + ".", "Session", e.sessionId());
     }
 
     @TransactionalEventListener
     void on(SessionScheduled e) {
         String subject = subjectName(e.establishmentId(), e.teachingAssignmentId());
         toClass(e.establishmentId(), e.schoolClassId(), NotificationType.OTHER, "Séance de rattrapage",
-                subject + " : séance le " + e.date() + " à " + e.startTime() + ".", "Session", e.sessionId());
+                subject + " : séance le " + day(e.date()) + " à " + hour(e.startTime()) + ".", "Session", e.sessionId());
     }
 
     @TransactionalEventListener
@@ -74,7 +74,7 @@ class EventNotifications {
         String subject = subjectName(e.establishmentId(), e.teachingAssignmentId());
         String reason = e.reason() == null || e.reason().isBlank() ? "" : " (" + e.reason() + ")";
         toClass(e.establishmentId(), e.schoolClassId(), NotificationType.OTHER, "Séance annulée",
-                subject + " : la séance du " + e.date() + " est annulée" + reason + ".", "Session", e.sessionId());
+                subject + " : la séance du " + day(e.date()) + " est annulée" + reason + ".", "Session", e.sessionId());
     }
 
     @TransactionalEventListener
@@ -83,7 +83,7 @@ class EventNotifications {
                 .map(TeachingAssignmentInfo::teacherId)
                 .ifPresent(teacherId -> notifyInNewTransaction(PersonType.TEACHER, List.of(teacherId),
                         NotificationType.REQUEST, "Rattrapage confirmé",
-                        "Votre séance de rattrapage du " + e.date() + " est confirmée.", "MakeUpRequest",
+                        "Votre séance de rattrapage du " + day(e.date()) + " est confirmée.", "MakeUpRequest",
                         e.makeUpRequestId())));
     }
 
@@ -169,5 +169,18 @@ class EventNotifications {
             case "REJECTED" -> "rejetée";
             default -> "déposée";
         };
+    }
+
+    private static final java.time.format.DateTimeFormatter DAY =
+            java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", java.util.Locale.FRENCH);
+
+    /** "lundi 16 novembre 2026": notifications are read by people, not machines. */
+    static String day(java.time.LocalDate date) {
+        return date == null ? "" : DAY.format(date);
+    }
+
+    /** "08:30" from a time. */
+    static String hour(java.time.LocalTime time) {
+        return time == null ? "" : time.toString().substring(0, 5);
     }
 }

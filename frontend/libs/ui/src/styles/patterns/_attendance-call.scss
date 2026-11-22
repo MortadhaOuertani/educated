@@ -1,0 +1,136 @@
+@use '../settings/breakpoints' as *;
+
+// Segmented choice (Présent / Absent / Retard): <div class="segmented" role="radiogroup"><button role="radio"
+// class="on">…</button></div>. Large touch targets for taking the call on a phone.
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius);
+  overflow: hidden;
+}
+
+.segmented button {
+  min-width: 5.5rem;
+  min-height: 2.5rem;
+  padding: var(--edu-space-2) var(--edu-space-3);
+  border: none;
+  border-inline-end: 1px solid var(--edu-border);
+  background: var(--edu-surface);
+  color: var(--edu-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.segmented button:last-child {
+  border-inline-end: none;
+}
+
+.segmented button.on {
+  background: var(--edu-primary);
+  color: var(--edu-primary-text);
+  font-weight: 600;
+}
+
+// The selected choice takes its state colour, so absent and late students stand out when scrolling the list.
+.segmented button.on.is-absent {
+  background: var(--edu-danger);
+  color: var(--edu-surface);
+}
+
+.segmented button.on.is-late {
+  background: var(--edu-warning);
+  color: var(--edu-surface);
+}
+
+.segmented button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+// The call list: one row per student, name on one side, the presence choice on the other; stacks on phones.
+.call-list {
+  display: grid;
+  margin: 0 0 var(--edu-space-4);
+  padding: 0;
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius-lg);
+  background: var(--edu-surface);
+  list-style: none;
+}
+
+.call-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--edu-space-2) var(--edu-space-4);
+  padding: var(--edu-space-3) var(--edu-space-4);
+  border-block-end: 1px solid var(--edu-border);
+}
+
+.call-list li:last-child {
+  border-block-end: none;
+}
+
+.call-name {
+  display: flex;
+  flex-direction: column;
+}
+
+.call-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--edu-space-2);
+}
+
+.call-late {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--edu-space-1);
+  color: var(--edu-muted);
+}
+
+.call-late input {
+  width: 4.5rem;
+}
+
+.call-summary p {
+  margin: var(--edu-space-2) 0 0;
+  font-weight: 600;
+}
+
+// Save and confirm stay in reach of the thumb: a flat bar docked at the bottom of the screen.
+.call-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--edu-space-2);
+  padding: var(--edu-space-3) 0;
+  border-block-start: 1px solid var(--edu-border);
+  background: var(--edu-bg);
+}
+
+@media (max-width: $edu-phone) {
+  .call-actions {
+    bottom: var(--edu-bottom-bar);
+    margin-inline: calc(-1 * var(--edu-space-4));
+    padding: var(--edu-space-2) var(--edu-space-4);
+  }
+
+  .call-actions .btn {
+    flex: 1;
+  }
+
+  .call-choice,
+  .call-choice .segmented {
+    width: 100%;
+  }
+
+  .call-choice .segmented button {
+    flex: 1;
+    min-width: 0;
+  }
+}

@@ -40,6 +40,15 @@ public class AccountDirectory {
         return type == PersonType.STAFF ? userRoles.findStaffUserIds() : userRoles.findUserIdsByPersonType(type);
     }
 
+    /** Accounts of the given students or teachers (people without an account are skipped). */
+    public List<AccountInfo> accountsOf(PersonType type, Collection<UUID> personIds) {
+        if (personIds.isEmpty()) {
+            return List.of();
+        }
+        return accounts.findAllByPersonTypeAndPersonIdIn(type, personIds).stream()
+                .map(a -> new AccountInfo(a.getId(), a.getUsername(), a.getPersonType(), a.getPersonId())).toList();
+    }
+
     public Optional<AccountInfo> findAccount(UUID userId) {
         return accounts.findById(userId)
                 .map(a -> new AccountInfo(a.getId(), a.getUsername(), a.getPersonType(), a.getPersonId()));

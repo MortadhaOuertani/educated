@@ -1,0 +1,44 @@
+<h1>Mon profil</h1>
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (profile(); as p) {
+  <section class="card">
+    <h2>Mes informations</h2>
+    <dl class="facts">
+      <dt>Nom</dt>
+      <dd>{{ p.person.lastName?.toUpperCase() }} {{ p.person.firstName }}</dd>
+      <dt>Matricule</dt>
+      <dd>{{ p.employeeNumber }}</dd>
+      <dt>Grade</dt>
+      <dd>{{ p.grade?.fr ?? '—' }}</dd>
+      <dt>Contrat</dt>
+      <dd>{{ employment[p.employmentType] ?? p.employmentType }}</dd>
+      @if (p.hireDate) {
+        <dt>Date d'arrivée</dt>
+        <dd>{{ p.hireDate | date: 'd MMMM y' }}</dd>
+      }
+      <dt>Heures statutaires</dt>
+      <dd>{{ p.statutoryHours ?? '—' }} h par an, au plus {{ p.maxWeeklyHours ?? '—' }} h par semaine</dd>
+      <dt>E-mail</dt>
+      <dd>{{ p.person.email ?? '—' }}</dd>
+    </dl>
+    <p class="edu-muted">Ces informations sont tenues par la scolarité. Signalez-lui toute erreur.</p>
+  </section>
+} @else if (!error()) {
+  <p class="edu-muted">Chargement…</p>
+}
+<section class="card">
+  <h2>Apparence</h2>
+  <div class="actions">
+    <button type="button" class="btn" [class.btn-secondary]="theme.isDark()" (click)="theme.set('light')">Clair</button>
+    <button type="button" class="btn" [class.btn-secondary]="!theme.isDark()" (click)="theme.set('dark')">
+      Sombre
+    </button>
+  </div>
+</section>
+<section class="card">
+  <h2>Mot de passe</h2>
+  <p>Le mot de passe et la double authentification se gèrent dans votre compte de connexion.</p>
+  <a class="btn btn-secondary" [href]="accountUrl" target="_blank" rel="noopener">Ouvrir mon compte de connexion</a>
+</section>

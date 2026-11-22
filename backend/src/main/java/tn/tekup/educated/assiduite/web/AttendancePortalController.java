@@ -1,5 +1,7 @@
 package tn.tekup.educated.assiduite.web;
 
+import java.time.LocalDate;
+
 import jakarta.validation.Valid;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -44,6 +46,14 @@ class AttendancePortalController {
         this.absenceRequests = absenceRequests;
         this.views = views;
         this.fileStorage = fileStorage;
+    }
+
+    /** Whether the call of each of the teacher's past sessions is done, still to do, or past its deadline. */
+    @GetMapping("/api/teacher/call-states")
+    List<AttendanceService.CallState> callStates(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return attendance.callStatesOfTeacher(teacherId(), from, to);
     }
 
     @GetMapping("/api/teacher/sessions/{id}/attendance")

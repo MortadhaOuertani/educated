@@ -1,0 +1,21 @@
+// Empty state: <edu-empty-state> — a quiet block that says what is missing and, when there is one, the next step.
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--edu-space-2);
+  margin-block-end: var(--edu-space-4);
+  padding: var(--edu-space-5);
+  border: 1px dashed var(--edu-border-strong);
+  border-radius: var(--edu-radius-lg);
+  color: var(--edu-muted);
+}
+
+.empty-state strong {
+  color: var(--edu-text);
+}
+
+.empty-state p {
+  margin: 0;
+}

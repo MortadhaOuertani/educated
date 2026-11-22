@@ -6,33 +6,24 @@ import { NavItem, ShellComponent } from '@edu/ui';
 @Component({
   selector: 'edu-root',
   imports: [ShellComponent, RouterOutlet],
-  template: `
-    <edu-shell title="Espace étudiant" [navItems]="navItems">
-      @if (isStudent()) {
-        <router-outlet />
-      } @else {
-        <div class="card">
-          <h1>Espace réservé aux étudiants</h1>
-          <p class="edu-muted">Votre compte n'est pas lié à un dossier étudiant. Adressez-vous à la scolarité.</p>
-        </div>
-      }
-    </edu-shell>
-  `,
+  templateUrl: './app.html',
 })
 export class App {
   private readonly session = inject(SessionService);
 
   protected readonly navItems: NavItem[] = [
-    { label: 'Accueil', link: '/' },
-    { label: 'Emploi du temps', link: '/emploi-du-temps' },
-    { label: 'Mes cours', link: '/cours' },
-    { label: 'Mes absences', link: '/absences' },
-    { label: 'Examens et notes', link: '/notes' },
-    { label: 'Mon stage', link: '/stage' },
-    { label: 'Demandes de documents', link: '/demandes' },
-    { label: 'Paiements', link: '/paiements' },
-    { label: 'Notifications', link: '/notifications' },
-    { label: 'Mon profil', link: '/profil' },
+    { label: 'Accueil', link: '/', icon: 'home', main: true },
+    { label: 'Emploi du temps', link: '/emploi-du-temps', icon: 'calendar', main: true },
+    { label: 'Mes cours', link: '/cours', icon: 'book' },
+    { label: 'Mes absences', link: '/absences', icon: 'check' },
+    { label: 'Examens et notes', link: '/notes', icon: 'chart', main: true },
+    { label: 'Mon stage', link: '/stage', icon: 'briefcase' },
+    { label: 'Demandes de documents', link: '/demandes', icon: 'file' },
+    { label: 'Paiements', link: '/paiements', icon: 'wallet' },
+    { label: 'Vie du campus', link: '/vie-campus', icon: 'coffee' },
+    { label: 'Messages', link: '/messages', icon: 'message', main: true },
+    { label: 'Notifications', link: '/notifications', icon: 'bell' },
+    { label: 'Mon profil', link: '/profil', icon: 'user' },
   ];
 
   protected readonly isStudent = computed(() => this.session.me()?.personType === 'STUDENT');

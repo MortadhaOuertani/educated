@@ -42,6 +42,9 @@ import tn.tekup.educated.shared.tenant.TenantContext;
 @Order(35)
 class PedagogieBootstrap implements ApplicationRunner {
 
+    /** The demo class created by the parametrage bootstrap. */
+    static final String DEMO_CLASS_CODE = "ING-5-S-GLSI-B";
+
     static final String DEMO_EMPLOYEE_NUMBER = "DEMO-T-001";
 
     private static final List<String[]> GRADES = List.of(
@@ -83,7 +86,8 @@ class PedagogieBootstrap implements ApplicationRunner {
                 }
                 if (demoData && teachers.findByEmployeeNumber(DEMO_EMPLOYEE_NUMBER).isEmpty()) {
                     parametrage.currentAcademicYear()
-                            .flatMap(year -> parametrage.schoolClassesOf(year.id()).stream().findFirst())
+                            .flatMap(year -> parametrage.schoolClassesOf(year.id()).stream()
+                        .filter(schoolClass -> DEMO_CLASS_CODE.equals(schoolClass.code())).findFirst())
                             .ifPresent(this::createDemoTeaching);
                 }
             }));

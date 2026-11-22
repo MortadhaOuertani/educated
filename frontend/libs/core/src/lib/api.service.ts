@@ -21,7 +21,9 @@ export class ApiService {
 
   /** Same as post, but gives the full response (used when the status code matters, e.g. 200 vs 202). */
   postWithResponse<T>(path: string, body: unknown): Observable<HttpResponse<T>> {
-    return this.http.post<T>(this.baseUrl + path, body, { observe: 'response' });
+    return this.http.post<T>(this.baseUrl + path, body, {
+      observe: 'response',
+    });
   }
 
   put<T>(path: string, body: unknown): Observable<T> {
@@ -30,6 +32,10 @@ export class ApiService {
 
   patch<T>(path: string, body: unknown): Observable<T> {
     return this.http.patch<T>(this.baseUrl + path, body);
+  }
+
+  delete<T>(path: string): Observable<T> {
+    return this.http.delete<T>(this.baseUrl + path);
   }
 
   /** multipart/form-data upload (files). */

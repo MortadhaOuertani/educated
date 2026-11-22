@@ -1,0 +1,159 @@
+// Design tokens: every colour, size and space the portals use.
+// Components never write a raw colour or pixel value; they use these variables,
+// so light and dark mode (and a future restyle) only change this file.
+//
+// The look is a classic student portal: a white side menu under a blue brand block, a light blue-grey page,
+// white cards, and soft tinted squares behind the icons of the figures (blue, green, violet, amber, red, cyan).
+
+:root {
+  // Grounds and text
+  --edu-bg: #f5f7fb;
+  --edu-surface: #ffffff;
+  --edu-surface-2: #f8fafd; // table heads, quiet panels
+  --edu-text: #1f2a44;
+  --edu-muted: #6b7690;
+  --edu-border: #e6eaf2;
+  --edu-border-strong: #cfd6e4;
+
+  // Main colour (buttons, links, selection, the brand block)
+  --edu-primary: #1d5fd6;
+  --edu-primary-hover: #1449ad;
+  --edu-primary-text: #ffffff;
+  --edu-primary-soft: #eaf1fd;
+  --edu-link: #1d5fd6;
+  --edu-focus: #3b82f6;
+
+  // Welcome banner at the top of a home page
+  --edu-banner: #eef4fe;
+  --edu-banner-border: #dbe6fb;
+
+  // Side menu
+  --edu-side: #ffffff;
+  --edu-side-text: #44506b;
+  --edu-side-brand: #1d5fd6;
+  --edu-side-brand-text: #ffffff;
+  --edu-side-brand-muted: #d6e3fb;
+
+  // States and the tints behind icons: text colour + soft ground
+  --edu-success: #1a8a4a;
+  --edu-success-soft: #e4f6ec;
+  --edu-warning: #a86400;
+  --edu-warning-soft: #fdf3dd;
+  --edu-danger: #d1303d;
+  --edu-danger-soft: #fde8ea;
+  --edu-on-danger: #ffffff; // text on a solid danger ground (the bell counter)
+  --edu-info: #0b7d9c;
+  --edu-info-soft: #e1f5f9;
+  --edu-violet: #6d3fd0;
+  --edu-violet-soft: #efe9fc;
+
+  // Small coloured squares (attendance and grade tiles)
+  --edu-tile-1: #1449ad;
+  --edu-tile-2: #1d5fd6;
+  --edu-tile-3: #4f86e8;
+  --edu-tile-4: #8fb4f2;
+  --edu-tile-5: #c9dbfa;
+  --edu-tile-ok: #2fa564;
+  --edu-tile-warn: #e5a12f;
+  --edu-tile-bad: #e0505b;
+  --edu-tile-info: #4f86e8;
+  --edu-tile-empty: #dfe4ee;
+
+  // Spacing scale (use these for margin, padding and gap)
+  --edu-space-1: 0.25rem;
+  --edu-space-2: 0.5rem;
+  --edu-space-3: 0.75rem;
+  --edu-space-4: 1rem;
+  --edu-space-5: 1.25rem;
+  --edu-space-6: 1.5rem;
+  --edu-space-8: 2rem;
+
+  // Text
+  --edu-font: 'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --edu-font-size: 0.875rem;
+  --edu-text-xl: 1.375rem;
+  --edu-text-lg: 1.0625rem;
+  --edu-text-md: 0.9375rem;
+  --edu-text-sm: 0.8125rem;
+  --edu-text-xs: 0.75rem;
+  --edu-text-2xs: 0.6875rem; // counters and bottom bar labels only
+  --edu-stat: 1.5rem;
+
+  // Shapes and depth
+  --edu-radius: 8px;
+  --edu-radius-lg: 12px;
+  --edu-radius-pill: 999px;
+  --edu-tile-size: 0.875rem;
+  --edu-icon-box: 2.875rem;
+  --edu-shadow-1: 0 1px 2px rgb(31 42 68 / 4%);
+  --edu-shadow-2: 0 6px 18px rgb(31 42 68 / 10%), 0 1px 3px rgb(31 42 68 / 6%);
+  --edu-shadow-up: 0 -2px 10px rgb(31 42 68 / 6%);
+  --edu-logo-plate: #ffffff; // the logo PNG has a light ground: it always sits on white
+
+  // Motion: short, state only
+  --edu-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --edu-duration: 160ms;
+
+  // Layout
+  --edu-nav-width: 240px;
+  --edu-topbar-height: 4rem;
+  --edu-content-width: 1240px;
+  --edu-bottom-bar: 4rem;
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --edu-bg: #0f1420;
+  --edu-surface: #171d2b;
+  --edu-surface-2: #1d2435;
+  --edu-text: #e7ecf5;
+  --edu-muted: #9aa5bb;
+  --edu-border: #283148;
+  --edu-border-strong: #3a4561;
+
+  --edu-primary: #5b93f5;
+  --edu-primary-hover: #7ba8f7;
+  --edu-primary-text: #0b1220;
+  --edu-primary-soft: #1b2b4d;
+  --edu-link: #7ba8f7;
+  --edu-focus: #7ba8f7;
+
+  --edu-banner: #16213a;
+  --edu-banner-border: #233257;
+
+  --edu-side: #141a27;
+  --edu-side-text: #c3cbdb;
+  --edu-side-brand: #1b3f86;
+  --edu-side-brand-text: #ffffff;
+  --edu-side-brand-muted: #b6c8ee;
+
+  --edu-success: #5fd394;
+  --edu-success-soft: #15301f;
+  --edu-warning: #f0b44c;
+  --edu-warning-soft: #3a2a10;
+  --edu-danger: #f27c86;
+  --edu-danger-soft: #3d1820;
+  --edu-on-danger: #1a0b0e;
+  --edu-info: #5cc6e0;
+  --edu-info-soft: #10313a;
+  --edu-violet: #ae92f3;
+  --edu-violet-soft: #2a2147;
+
+  --edu-tile-1: #9cbdf7;
+  --edu-tile-2: #5b93f5;
+  --edu-tile-3: #3f73d6;
+  --edu-tile-4: #2c56a6;
+  --edu-tile-5: #1f3a70;
+  --edu-tile-ok: #46b277;
+  --edu-tile-warn: #e5a948;
+  --edu-tile-bad: #e2606f;
+  --edu-tile-info: #5b93f5;
+  --edu-tile-empty: #2a3349;
+
+  --edu-shadow-1: 0 1px 2px rgb(0 0 0 / 30%);
+  --edu-shadow-2: 0 6px 16px rgb(0 0 0 / 40%), 0 1px 3px rgb(0 0 0 / 30%);
+  --edu-shadow-up: 0 -2px 10px rgb(0 0 0 / 35%);
+
+  color-scheme: dark;
+}

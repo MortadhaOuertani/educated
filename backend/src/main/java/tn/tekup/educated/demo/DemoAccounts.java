@@ -17,7 +17,7 @@ import tn.tekup.educated.shared.tenant.TenantContext;
  * tried right away. The super admin is set up automatically on first sign-in.
  */
 @Component
-@Order(90)
+@Order(40)
 @ConditionalOnBooleanProperty("educated.bootstrap.demo-data")
 class DemoAccounts implements ApplicationRunner {
 

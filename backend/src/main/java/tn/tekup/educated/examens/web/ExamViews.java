@@ -89,7 +89,7 @@ class ExamViews {
                 subject.map(StudyPlanSubjectInfo::subjectName).orElse(null), e.getAssessmentType().name(),
                 e.getExamDate(), e.getStartTime(), e.getEndTime(), e.getDurationMinutes(),
                 e.getClasses().stream().map(c -> classCode(c.getSchoolClassId())).toList(),
-                e.getRooms().stream().map(r -> roomCode(r.getRoomId())).toList(),
+                e.getRooms().stream().map(r -> roomCode(r.getRoomId())).distinct().toList(),
                 e.getInvigilations().stream().map(i -> teaching.findTeacher(i.getTeacherId())
                         .map(TeacherInfo::fullName).orElse(null)).toList(),
                 e.isPublished());

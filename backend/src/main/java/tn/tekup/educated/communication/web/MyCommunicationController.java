@@ -20,7 +20,10 @@ import tn.tekup.educated.communication.service.ChatService;
 import tn.tekup.educated.communication.service.MessageService;
 import tn.tekup.educated.communication.service.NotificationService;
 import tn.tekup.educated.communication.web.CommunicationDtos.ChatMessageDto;
+import tn.tekup.educated.communication.web.CommunicationDtos.ContactDto;
 import tn.tekup.educated.communication.web.CommunicationDtos.ConversationDto;
+import tn.tekup.educated.communication.service.ContactService;
+import tn.tekup.educated.shared.web.BusinessRuleException;
 import tn.tekup.educated.communication.web.CommunicationDtos.InboxDto;
 import tn.tekup.educated.communication.web.CommunicationDtos.NewsDto;
 import tn.tekup.educated.communication.web.CommunicationDtos.NotificationDto;
@@ -46,9 +49,11 @@ class MyCommunicationController {
     private final NotificationService notifications;
     private final MessageService messages;
     private final ChatService chat;
+    private final ContactService contacts;
 
     MyCommunicationController(CurrentUserProvider currentUserProvider, NotificationService notifications,
-            MessageService messages, ChatService chat) {
+            MessageService messages, ChatService chat, ContactService contacts) {
+        this.contacts = contacts;
         this.currentUserProvider = currentUserProvider;
         this.notifications = notifications;
         this.messages = messages;
@@ -104,14 +109,26 @@ class MyCommunicationController {
     }
 
     @GetMapping("/conversations")
+    @Transactional(readOnly = true)
     List<ConversationDto> conversations() {
-        return chat.conversationsOf(me()).stream().map(ConversationDto::from).toList();
+        UUID me = me();
+        return chat.conversationsOf(me).stream().map(c -> ConversationDto.from(c, me, contacts::nameOf)).toList();
+    }
+
+    /** The people the signed-in user may start a discussion with. */
+    @GetMapping("/contacts")
+    List<ContactDto> contacts() {
+        return contacts.contactsOf(currentUserProvider.require()).stream()
+                .map(c -> new ContactDto(c.userId(), c.name(), c.kind())).toList();
     }
 
     @PostMapping("/conversations")
     @Transactional
     ConversationDto startConversation(@Valid @RequestBody NewConversationRequest r) {
-        return ConversationDto.from(chat.directConversation(me(), r.userId()));
+        if (!contacts.mayWriteTo(currentUserProvider.require(), r.userId())) {
+            throw new BusinessRuleException("chat.notAContact", "You cannot start a discussion with this person.");
+        }
+        return ConversationDto.from(chat.directConversation(me(), r.userId()), me(), contacts::nameOf);
     }
 
     @GetMapping("/conversations/{id}/messages")

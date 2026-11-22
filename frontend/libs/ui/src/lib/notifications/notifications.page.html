@@ -1,0 +1,72 @@
+<h1>Notifications</h1>
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+<div class="actions">
+  <button type="button" class="btn btn-secondary" (click)="markAllRead()" [disabled]="unread() === 0">
+    Tout marquer comme lu
+  </button>
+  <button
+    type="button"
+    class="btn btn-secondary"
+    (click)="showSettings.set(!showSettings())"
+    [attr.aria-expanded]="showSettings()"
+  >
+    Réglages
+  </button>
+</div>
+
+@if (showSettings()) {
+  <section class="card" aria-labelledby="settings-title">
+    <h2 id="settings-title">Notifications affichées</h2>
+    <p class="edu-muted">
+      Décochez ce que vous ne voulez plus voir. L'envoi par e-mail ou SMS n'est pas encore disponible.
+    </p>
+    <div class="check-grid">
+      @for (t of typeLabel | keyvalue: keepOrder; track t.key) {
+        <label class="choice">
+          <input type="checkbox" [checked]="shown(t.key)" (change)="setShown(t.key, $any($event.target).checked)" />
+          {{ t.value }}
+        </label>
+      }
+    </div>
+  </section>
+}
+
+@if (loading()) {
+  <p class="edu-muted">Chargement…</p>
+} @else if (notifications().length === 0) {
+  <p class="edu-muted">Aucune notification.</p>
+} @else {
+  <ul class="feed">
+    @for (n of notifications(); track n.id) {
+      <li class="feed-item" [class.unread]="!n.readAt">
+        <div>
+          <span class="edu-muted feed-type">{{ typeLabel[n.type] ?? 'Autres' }}</span>
+          <strong>{{ n.title }}</strong>
+          @if (n.body) {
+            <p>{{ n.body }}</p>
+          }
+          <span class="edu-muted">{{ n.createdAt | date: 'd MMM y, HH:mm' }}</span>
+        </div>
+        @if (!n.readAt) {
+          <button type="button" class="btn btn-secondary" (click)="markRead(n)">Marquer comme lu</button>
+        }
+      </li>
+    }
+  </ul>
+}
+
+<h2>Actualités</h2>
+@if (news().length === 0) {
+  <p class="edu-muted">Aucune actualité.</p>
+}
+@for (item of news(); track item.id) {
+  <article class="card">
+    <header class="card-header">
+      <strong>{{ item.title }}</strong>
+      <span class="edu-muted">{{ item.publishedAt | date: 'd MMMM y' }}</span>
+    </header>
+    <p>{{ item.body }}</p>
+  </article>
+}

@@ -52,6 +52,10 @@ public class AttendanceService {
     }
 
     /** Taux d'absence of a student in one subject: OK, AT_RISK (10 % by default) or CRITICAL (25 %). */
+    /** State of the call of one session: TO_DO, OVERDUE (not confirmed after the edit window) or DONE. */
+    public record CallState(UUID sessionId, String state) {
+    }
+
     public record SubjectStatistic(UUID teachingAssignmentId, int sessions, int unjustifiedAbsences,
             BigDecimal absencePercent, String level) {
     }
@@ -168,6 +172,26 @@ public class AttendanceService {
             case CONFIRMED -> sheet.getEditableUntil() != null && Instant.now().isBefore(sheet.getEditableUntil());
             case LOCKED -> false;
         };
+    }
+
+    /** The state of the call of each past (or today's) session of the teacher between the two dates. */
+    @Transactional(readOnly = true)
+    public List<CallState> callStatesOfTeacher(UUID teacherId, LocalDate from, LocalDate to) {
+        LocalDate today = LocalDate.now();
+        Instant now = Instant.now();
+        int windowHours = policy().getEditWindowHours();
+        List<CallState> states = new ArrayList<>();
+        for (SessionInfo session : schedule.sessionsOfTeacher(teacherId, from, to.isAfter(today) ? today : to)) {
+            if ("CANCELLED".equals(session.status())) {
+                continue;
+            }
+            boolean confirmed = sheets.findBySessionOccurrenceId(session.id())
+                    .map(sheet -> sheet.getStatus() != AttendanceSheetStatus.DRAFT).orElse(false);
+            Instant end = session.date().atTime(session.endTime()).atZone(java.time.ZoneId.systemDefault()).toInstant();
+            String state = confirmed ? "DONE" : end.plus(Duration.ofHours(windowHours)).isBefore(now) ? "OVERDUE" : "TO_DO";
+            states.add(new CallState(session.id(), state));
+        }
+        return states;
     }
 
     /** Absences and late arrivals of the student in confirmed calls, newest first. */

@@ -1,0 +1,6 @@
+// Screen sizes. Use them in any stylesheet with:
+//   @use 'settings/breakpoints' as *;   (from a page stylesheet)
+//   @use '../settings/breakpoints' as *;   (from a partial in this folder)
+//   @media (max-width: $edu-phone) { ... }
+
+$edu-phone: 720px;

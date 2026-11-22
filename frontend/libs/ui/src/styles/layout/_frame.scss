@@ -1,0 +1,145 @@
+// The page frame on desktop: the side menu beside the page (a top bar over the content).
+// Side menu: the blue brand block with the Tekup logo, the sections with their icon, then "Se déconnecter".
+
+.edu-app {
+  display: grid;
+  grid-template-columns: var(--edu-nav-width) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.edu-side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow-y: auto;
+  border-inline-end: 1px solid var(--edu-border);
+  background: var(--edu-side);
+}
+
+.edu-side-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--edu-space-1);
+  padding: var(--edu-space-5) var(--edu-space-4);
+  background: var(--edu-side-brand);
+  color: var(--edu-side-brand-text);
+  text-align: center;
+}
+
+// The logo is a PNG on a light ground: it sits on its own white plate.
+.edu-logo {
+  flex-shrink: 0;
+  padding: 3px;
+  border-radius: var(--edu-radius);
+  background: var(--edu-logo-plate);
+  object-fit: contain;
+}
+
+.edu-side-brand .edu-logo {
+  margin-block-end: var(--edu-space-1);
+}
+
+.edu-brand {
+  font-size: var(--edu-text-lg);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.edu-portal {
+  color: var(--edu-side-brand-muted);
+  font-size: var(--edu-text-xs);
+}
+
+.edu-nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--edu-space-3);
+}
+
+.edu-nav a {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  min-height: 2.5rem;
+  padding: var(--edu-space-2) var(--edu-space-3);
+  border-radius: var(--edu-radius);
+  color: var(--edu-side-text);
+  font-size: var(--edu-text-sm);
+  text-decoration: none;
+  transition:
+    background-color var(--edu-duration) var(--edu-ease),
+    color var(--edu-duration) var(--edu-ease);
+}
+
+.edu-nav a:hover {
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+}
+
+.edu-nav a.active {
+  background: var(--edu-primary);
+  color: var(--edu-primary-text);
+  font-weight: 500;
+}
+
+.edu-nav .edu-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.edu-side-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edu-space-2);
+  padding: var(--edu-space-3);
+  border-block-start: 1px solid var(--edu-border);
+}
+
+.edu-logout {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  min-height: 2.5rem;
+  padding: var(--edu-space-2) var(--edu-space-3);
+  border: none;
+  border-radius: var(--edu-radius);
+  background: transparent;
+  color: var(--edu-danger);
+  font: inherit;
+  font-size: var(--edu-text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.edu-logout:hover {
+  background: var(--edu-danger-soft);
+}
+
+.edu-logout .edu-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+// ---- Page column ----
+
+.edu-page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.edu-main {
+  width: 100%;
+  max-width: var(--edu-content-width);
+  padding: var(--edu-space-6);
+}
+
+.edu-bottom-bar,
+.edu-more {
+  display: none;
+}

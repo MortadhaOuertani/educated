@@ -1,11 +1,12 @@
+import { of } from 'rxjs';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree, provideRouter } from '@angular/router';
-import { Operation, SessionService } from '@edu/core';
-import { buildNav, requirePermission } from './access';
+import { Operation, SessionService, ApiService } from '@edu/core';
+import { buildNav, requirePermission } from './core/access';
 import { App } from './app';
-import { nextStatuses } from './pages/document-requests.page';
-import { remainingAmount } from './pages/finances.page';
+import { nextStatuses } from './features/document-requests/document-requests.model';
+import { remainingAmount } from './features/finances/finances.model';
 
 /** What the "Scolarité" system role gets from the backend. */
 const scolariteRights: Record<string, Operation[]> = {
@@ -31,7 +32,7 @@ describe('back-office', () => {
   it('shows only the screens the role allows', () => {
     const session = fakeSession(false, scolariteRights);
     const labels = buildNav(session.can).map((item) => item.label);
-    expect(labels).toEqual(['Tableau de bord', 'Apprenants', 'Demandes de documents', 'Notifications']);
+    expect(labels).toEqual(['Tableau de bord', 'Apprenants', 'Demandes de documents', 'Messages', 'Notifications']);
   });
 
   it('shows the administration screens to a Super Admin', () => {
@@ -42,7 +43,13 @@ describe('back-office', () => {
 
   it('sends users without the right back to the dashboard', () => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: SessionService, useValue: fakeSession(false, scolariteRights) }],
+      providers: [
+        provideRouter([]),
+        {
+          provide: SessionService,
+          useValue: fakeSession(false, scolariteRights),
+        },
+      ],
     });
     const allowed = TestBed.runInInjectionContext(() => requirePermission('Student', 'READ')({} as never, {} as never));
     const refused = TestBed.runInInjectionContext(() => requirePermission('Role', 'READ')({} as never, {} as never));
@@ -58,7 +65,11 @@ describe('back-office', () => {
 
   it('tells accounts without any back-office right that they have no access', () => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: SessionService, useValue: fakeSession(false, {}) }],
+      providers: [
+        provideRouter([]),
+        { provide: SessionService, useValue: fakeSession(false, {}) },
+        { provide: ApiService, useValue: { get: () => of({ count: 0 }) } },
+      ],
     });
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();

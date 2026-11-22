@@ -3,7 +3,10 @@ import { errorMessage } from './problem';
 
 describe('errorMessage', () => {
   it('uses the backend problem detail', () => {
-    const error = new HttpErrorResponse({ status: 422, error: { code: 'student.matricule', detail: 'Matricule déjà utilisé.' } });
+    const error = new HttpErrorResponse({
+      status: 422,
+      error: { code: 'student.matricule', detail: 'Matricule déjà utilisé.' },
+    });
     expect(errorMessage(error)).toBe('Matricule déjà utilisé.');
   });
 

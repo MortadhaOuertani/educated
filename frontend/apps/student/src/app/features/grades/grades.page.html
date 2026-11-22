@@ -1,0 +1,72 @@
+<h1>Examens et notes</h1>
+@if (error()) {
+  <p class="edu-error">{{ error() }}</p>
+}
+<h2>Calendrier des examens</h2>
+@if (exams().length === 0) {
+  <p class="edu-muted">Aucun examen publié.</p>
+}
+<table class="data">
+  <tbody>
+    @for (e of exams(); track e.id) {
+      <tr>
+        <td>{{ e.examDate | date: 'EEEE dd/MM/yyyy' }}</td>
+        <td>{{ time(e.startTime) }} – {{ time(e.endTime) }}</td>
+        <td>{{ e.subjectName }} · {{ assessmentLabels[e.assessmentType] ?? e.assessmentType }}</td>
+        <td>{{ e.roomCodes.join(', ') }}</td>
+      </tr>
+    }
+  </tbody>
+</table>
+
+<h2>Notes publiées</h2>
+@if (grades().length === 0) {
+  <p class="edu-muted">Aucune note publiée.</p>
+}
+<table class="data">
+  <tbody>
+    @for (g of grades(); track $index) {
+      <tr>
+        <td>{{ g.subjectName }}</td>
+        <td>{{ assessmentLabels[g.assessmentType] ?? g.assessmentType }}</td>
+        <td>{{ g.score !== null ? (g.score | number: '1.2-2') + ' / ' + g.maxScore : reasons[g.reason ?? ''] }}</td>
+      </tr>
+    }
+  </tbody>
+</table>
+
+<h2>Bulletins</h2>
+@for (card of reportCards(); track card.id) {
+  <div class="card">
+    <p>
+      Moyenne générale : <strong>{{ card.average | number: '1.2-2' }}</strong> · Rang : {{ card.rankInClass }} · Crédits
+      : {{ card.creditsEarned }} · {{ card.appreciation }}
+    </p>
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Matière</th>
+          <th>Coefficient</th>
+          <th>Moyenne</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (s of card.subjects; track s.subjectCode) {
+          <tr>
+            <td>{{ s.subjectName }}</td>
+            <td>{{ s.coefficient }}</td>
+            <td>{{ s.average | number: '1.2-2' }}</td>
+            <td>
+              <span [class]="'badge ' + (s.validated ? 'badge-success' : 'badge-danger')">
+                {{ s.validated ? 'Validée' : 'Non validée' }}
+              </span>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+} @empty {
+  <p class="edu-muted">Aucun bulletin publié.</p>
+}

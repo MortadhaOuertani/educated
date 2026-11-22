@@ -6,28 +6,20 @@ import { NavItem, ShellComponent } from '@edu/ui';
 @Component({
   selector: 'edu-root',
   imports: [ShellComponent, RouterOutlet],
-  template: `
-    <edu-shell title="Espace enseignant" [navItems]="navItems">
-      @if (isTeacher()) {
-        <router-outlet />
-      } @else {
-        <div class="card">
-          <h1>Espace réservé aux enseignants</h1>
-          <p class="edu-muted">Votre compte n'est pas un compte enseignant. Adressez-vous à la scolarité.</p>
-        </div>
-      }
-    </edu-shell>
-  `,
+  templateUrl: './app.html',
 })
 export class App {
   private readonly session = inject(SessionService);
   protected readonly navItems: NavItem[] = [
-    { label: 'Accueil', link: '/' },
-    { label: 'Mes séances', link: '/seances' },
-    { label: 'Mes classes', link: '/classes' },
-    { label: 'Notes et surveillances', link: '/notes' },
-    { label: 'Stages encadrés', link: '/stages' },
-    { label: 'Notifications', link: '/notifications' },
+    { label: 'Accueil', link: '/', icon: 'home', main: true },
+    { label: 'Emploi du temps', link: '/seances', icon: 'calendar', main: true },
+    { label: 'Mes classes', link: '/classes', icon: 'book' },
+    { label: 'Notes et surveillances', link: '/notes', icon: 'chart', main: true },
+    { label: 'Stages encadrés', link: '/stages', icon: 'briefcase' },
+    { label: 'Vie du campus', link: '/vie-campus', icon: 'coffee' },
+    { label: 'Messages', link: '/messages', icon: 'message', main: true },
+    { label: 'Notifications', link: '/notifications', icon: 'bell' },
+    { label: 'Mon profil', link: '/profil', icon: 'user' },
   ];
   protected readonly isTeacher = computed(() => this.session.me()?.personType === 'TEACHER');
 }

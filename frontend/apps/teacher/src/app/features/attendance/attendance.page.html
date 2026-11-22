@@ -1,0 +1,102 @@
+<a routerLink="/seances">‹ Emploi du temps</a>
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (sheet(); as s) {
+  <h1>Appel · {{ s.subjectName }}</h1>
+  <p class="lead">
+    {{ s.date | date: 'EEEE d MMMM' }}, {{ time(s.startTime) }} – {{ time(s.endTime) }} ·
+    @if (s.status === 'DRAFT') {
+      <span class="badge badge-warning">Non confirmé</span>
+    } @else {
+      <span class="badge badge-success">Confirmé</span>
+      @if (s.editable) {
+        modifiable jusqu'au {{ s.editableUntil | date: 'd MMM, HH:mm' }}
+      } @else {
+        verrouillé : pour corriger, contactez la scolarité
+      }
+    }
+  </p>
+
+  <section class="card call-summary" aria-live="polite">
+    <edu-tiles
+      [tiles]="tiles()"
+      [large]="true"
+      [summary]="'Présents : ' + counts().PRESENT + ', absents : ' + counts().ABSENT + ', retards : ' + counts().LATE"
+    />
+    <p>Présents : {{ counts().PRESENT }} · Absents : {{ counts().ABSENT }} · Retards : {{ counts().LATE }}</p>
+  </section>
+
+  <ul class="call-list">
+    @for (r of records(); track r.studentId) {
+      <li>
+        <span class="call-name">
+          <strong>{{ r.fullName }}</strong>
+          <span class="edu-muted">{{ r.matricule }}</span>
+        </span>
+        <span class="call-choice">
+          <span class="segmented" role="radiogroup" [attr.aria-label]="'Présence de ' + r.fullName">
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="r.status === 'PRESENT'"
+              [class.on]="r.status === 'PRESENT'"
+              [disabled]="!s.editable"
+              (click)="mark(r, 'PRESENT')"
+            >
+              Présent
+            </button>
+            <button
+              type="button"
+              class="is-absent"
+              role="radio"
+              [attr.aria-checked]="r.status === 'ABSENT'"
+              [class.on]="r.status === 'ABSENT'"
+              [disabled]="!s.editable"
+              (click)="mark(r, 'ABSENT')"
+            >
+              Absent
+            </button>
+            <button
+              type="button"
+              class="is-late"
+              role="radio"
+              [attr.aria-checked]="r.status === 'LATE'"
+              [class.on]="r.status === 'LATE'"
+              [disabled]="!s.editable"
+              (click)="mark(r, 'LATE')"
+            >
+              Retard
+            </button>
+          </span>
+          @if (r.status === 'LATE') {
+            <label class="call-late">
+              <input
+                type="number"
+                min="1"
+                [value]="r.lateMinutes ?? ''"
+                [disabled]="!s.editable"
+                (input)="setLate(r, $any($event.target).value)"
+              />
+              min
+            </label>
+          }
+        </span>
+      </li>
+    }
+  </ul>
+
+  @if (s.editable) {
+    <div class="call-actions">
+      <button type="button" class="btn btn-secondary" [disabled]="saving()" (click)="save()">Enregistrer</button>
+      @if (s.status === 'DRAFT') {
+        <button type="button" class="btn" [disabled]="saving()" (click)="confirm()">Confirmer l'appel</button>
+      }
+    </div>
+  }
+  @if (saved()) {
+    <p class="edu-success" role="status">{{ saved() }}</p>
+  }
+} @else if (!error()) {
+  <p class="edu-muted">Chargement de la feuille d'appel…</p>
+}

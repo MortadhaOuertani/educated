@@ -5,9 +5,13 @@ import { firstValueFrom } from 'rxjs';
 import { EDUCATED_CONFIG } from './config';
 import { EstablishmentStore } from './establishment-store';
 import { AppModule, Establishment, Me, Operation } from './models';
+import { portalsOf } from './portals';
 import { errorMessage } from './problem';
 
-export type SessionStatus = 'loading' | 'ready' | 'error';
+/** Added to the address when one portal sends a person to another (see start()). */
+export const PORTAL_SWITCH_PARAM = 'portal-switch';
+
+export type SessionStatus = 'loading' | 'ready' | 'redirecting' | 'error';
 
 /** Signs the user in with Keycloak and keeps their profile and rights (from /api/me). */
 @Injectable({ providedIn: 'root' })
@@ -43,6 +47,7 @@ export class SessionService {
       scope: 'openid profile email',
       requireHttps: 'remoteOnly',
     });
+    this.forgetTokenAfterPortalSwitch();
     try {
       await this.oauth.loadDiscoveryDocumentAndLogin();
     } catch {
@@ -55,10 +60,39 @@ export class SessionService {
     this.oauth.setupAutomaticSilentRefresh();
     try {
       await this.loadProfile();
-      this.status.set('ready');
     } catch (error) {
       this.fail(errorMessage(error));
+      return;
     }
+    const me = this.me();
+    const portals = me ? portalsOf(me) : [];
+    if (portals.length > 0 && !portals.includes(this.config.portal)) {
+      // This portal is not for this person (for example a teacher on the student portal): open theirs.
+      this.status.set('redirecting');
+      this.goTo(`${this.config.portalUrls[portals[0]]}/?${PORTAL_SWITCH_PARAM}=1`);
+      return;
+    }
+    this.status.set('ready');
+  }
+
+  /**
+   * Each portal runs on its own address and keeps its own copy of the sign-in token. When another portal
+   * sends the person here, a token kept from an earlier visit may belong to someone else (who signed out
+   * elsewhere), so it is dropped and Keycloak tells us who is signed in now.
+   */
+  private forgetTokenAfterPortalSwitch(): void {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(PORTAL_SWITCH_PARAM)) {
+      return;
+    }
+    this.oauth.logOut(true);
+    url.searchParams.delete(PORTAL_SWITCH_PARAM);
+    window.history.replaceState(null, '', url.toString());
+  }
+
+  /** Leaves the app for another portal. A separate method so tests can replace it. */
+  goTo(url: string): void {
+    window.location.assign(url);
   }
 
   private fail(message: string): void {
@@ -99,6 +133,12 @@ export class SessionService {
   can(entityType: string, operation: Operation): boolean {
     const me = this.me();
     return !!me && (me.administrative || (me.permissions[entityType] ?? []).includes(operation));
+  }
+
+  /** False when one of the user's roles denies this action (for example 'Payer'); administrative users run all. */
+  canRunAction(action: string): boolean {
+    const me = this.me();
+    return !!me && (me.administrative || !me.deniedActions.includes(action));
   }
 
   isModuleVisible(module: AppModule): boolean {

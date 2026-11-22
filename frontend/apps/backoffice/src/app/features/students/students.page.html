@@ -1,0 +1,80 @@
+<h1>Apprenants</h1>
+
+<div class="actions">
+  <input name="search" [(ngModel)]="search" (keyup.enter)="load(0)" placeholder="Nom, prénom ou matricule" />
+  <button type="button" class="btn btn-secondary" (click)="load(0)">Rechercher</button>
+</div>
+
+@if (error()) {
+  <p class="edu-error">{{ error() }}</p>
+}
+@if (page(); as p) {
+  <p class="edu-muted">{{ p.totalElements }} apprenant(s)</p>
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Matricule</th>
+        <th>Nom</th>
+        <th>Prénom</th>
+        <th>Statut</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (student of p.content; track student.id) {
+        <tr>
+          <td>
+            <a [routerLink]="['/apprenants', student.id]">{{ student.matricule }}</a>
+          </td>
+          <td>{{ student.person.lastName }}</td>
+          <td>{{ student.person.firstName }}</td>
+          <td>{{ statuses[student.status] }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <div class="actions">
+    <button type="button" class="btn btn-secondary" [disabled]="p.page === 0" (click)="load(p.page - 1)">
+      Précédent
+    </button>
+    <span class="edu-muted">Page {{ p.page + 1 }} / {{ p.totalPages || 1 }}</span>
+    <button type="button" class="btn btn-secondary" [disabled]="p.page + 1 >= p.totalPages" (click)="load(p.page + 1)">
+      Suivant
+    </button>
+  </div>
+}
+@if (session.can('Student', 'CREATE')) {
+  <form class="card" (ngSubmit)="create()">
+    <h2>Nouvel apprenant</h2>
+    <div class="form">
+      <div class="field">
+        <label for="matricule">Matricule</label
+        ><input id="matricule" name="matricule" [(ngModel)]="newStudent.matricule" required />
+      </div>
+      <div class="field">
+        <label for="lastName">Nom</label
+        ><input id="lastName" name="lastName" [(ngModel)]="newStudent.lastName" required />
+      </div>
+      <div class="field">
+        <label for="firstName">Prénom</label
+        ><input id="firstName" name="firstName" [(ngModel)]="newStudent.firstName" required />
+      </div>
+      <div class="field">
+        <label for="email">E-mail</label><input id="email" name="email" type="email" [(ngModel)]="newStudent.email" />
+      </div>
+      <div class="field">
+        <label for="birthDate">Date de naissance</label
+        ><input id="birthDate" name="birthDate" type="date" [(ngModel)]="newStudent.birthDate" />
+      </div>
+      <button
+        class="btn"
+        type="submit"
+        [disabled]="!newStudent.matricule || !newStudent.lastName || !newStudent.firstName"
+      >
+        Créer
+      </button>
+    </div>
+    @if (createError()) {
+      <p class="edu-error">{{ createError() }}</p>
+    }
+  </form>
+}

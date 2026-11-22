@@ -1,0 +1,37 @@
+// Messages: .edu-muted for hints; .edu-error and .edu-success are notices with a soft ground when used as a
+// paragraph (role="alert" / role="status"), and plain coloured text inside a line.
+
+.edu-muted {
+  color: var(--edu-muted);
+}
+
+.edu-error {
+  color: var(--edu-danger);
+}
+
+.edu-success {
+  color: var(--edu-success);
+}
+
+p.edu-error,
+p.edu-success {
+  max-width: none;
+  padding: var(--edu-space-3) var(--edu-space-4);
+  border: 1px solid currentColor;
+  border-radius: var(--edu-radius);
+  font-weight: 600;
+}
+
+p.edu-error {
+  background: var(--edu-danger-soft);
+}
+
+p.edu-success {
+  background: var(--edu-success-soft);
+}
+
+// One line of context under a page title.
+.lead {
+  margin: calc(-1 * var(--edu-space-3)) 0 var(--edu-space-5);
+  color: var(--edu-muted);
+}

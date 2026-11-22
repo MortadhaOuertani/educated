@@ -41,13 +41,23 @@ describe('SessionService', () => {
     localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
-        { provide: EDUCATED_CONFIG, useValue: { issuer: 'x', clientId: 'x', apiUrl: '/api', portal: 'BACK_OFFICE' } },
+        {
+          provide: EDUCATED_CONFIG,
+          useValue: {
+            issuer: 'x',
+            clientId: 'x',
+            apiUrl: '/api',
+            portal: 'BACK_OFFICE',
+            portalUrls: { STUDENT: 'http://student', TEACHER: 'http://teacher', BACK_OFFICE: 'http://backoffice' },
+          },
+        },
         { provide: OAuthService, useValue: oauth },
         provideHttpClient(withInterceptors([establishmentInterceptor])),
         provideHttpClientTesting(),
       ],
     });
     session = TestBed.inject(SessionService);
+    session.goTo = vi.fn();
     backend = TestBed.inject(HttpTestingController);
   });
 
@@ -57,7 +67,9 @@ describe('SessionService', () => {
     await Promise.resolve();
     backend.expectOne('/api/me').flush(me);
     await Promise.resolve();
-    backend.expectOne('/api/parametrage/establishments').flush([{ id: 'est-1', code: 'TEKUP', name: { fr: 'TEK-UP' } }]);
+    backend
+      .expectOne('/api/parametrage/establishments')
+      .flush([{ id: 'est-1', code: 'TEKUP', name: { fr: 'TEK-UP' } }]);
   }
 
   it('signs in, loads the profile and chooses the default establishment', async () => {
@@ -69,6 +81,36 @@ describe('SessionService', () => {
     expect(session.displayName()).toBe('Agent Scolarité');
     expect(session.selectedEstablishmentId()).toBe('est-1');
     expect(session.establishments().length).toBe(1);
+  });
+
+  it('sends a teacher who opens the back office to the teacher portal', async () => {
+    const started = session.start();
+    await flushProfile({ ...agent, personType: 'TEACHER', permissions: {} });
+    await started;
+
+    expect(session.status()).toBe('redirecting');
+    expect(session.goTo).toHaveBeenCalledWith('http://teacher/?portal-switch=1');
+  });
+
+  it('drops a token kept from an earlier visit when another portal sends the person here', async () => {
+    window.history.replaceState(null, '', '/?portal-switch=1');
+    oauth.logOut.mockClear();
+
+    const started = session.start();
+    await flushProfile(agent);
+    await started;
+
+    expect(oauth.logOut).toHaveBeenCalledWith(true);
+    expect(window.location.search).toBe('');
+  });
+
+  it('keeps a teacher who also has a back-office role on the back office', async () => {
+    const started = session.start();
+    await flushProfile({ ...agent, personType: 'TEACHER' });
+    await started;
+
+    expect(session.status()).toBe('ready');
+    expect(session.goTo).not.toHaveBeenCalled();
   });
 
   it('follows the permissions returned by the backend', async () => {
@@ -83,9 +125,23 @@ describe('SessionService', () => {
     expect(session.isModuleVisible('FINANCES')).toBe(false);
   });
 
+  it('hides the actions a role denies', async () => {
+    const started = session.start();
+    await flushProfile({ ...agent, deniedActions: ['Payer'] });
+    await started;
+
+    expect(session.canRunAction('Payer')).toBe(false);
+    expect(session.canRunAction('Annuler paiements')).toBe(true);
+  });
+
   it('lets an administrative user do everything', async () => {
     const started = session.start();
-    await flushProfile({ ...agent, administrative: true, permissions: {}, visibleModules: [] });
+    await flushProfile({
+      ...agent,
+      administrative: true,
+      permissions: {},
+      visibleModules: [],
+    });
     await started;
 
     expect(session.can('Role', 'DELETE')).toBe(true);

@@ -1,0 +1,137 @@
+<section class="welcome">
+  <div>
+    <p>Bonjour,</p>
+    <h1 class="welcome-name">{{ session.displayName() }}</h1>
+    <p class="welcome-detail">{{ today | date: 'EEEE d MMMM y' }} · espace de gestion de l'établissement.</p>
+  </div>
+  <edu-welcome-art />
+</section>
+
+<div class="stat-row">
+  @if (students() !== null) {
+    <a class="stat-card" routerLink="/apprenants">
+      <span class="icon-box tone-blue"><edu-icon name="users" /></span>
+      <span class="stat-text">
+        <span class="stat-label">Apprenants</span>
+        <span class="stat-value">{{ students() }}</span>
+        <span class="stat-hint edu-muted">Inscrits</span>
+      </span>
+    </a>
+  }
+  @if (pendingRequests() !== null) {
+    <a class="stat-card" routerLink="/demandes">
+      <span class="icon-box tone-violet"><edu-icon name="file" /></span>
+      <span class="stat-text">
+        <span class="stat-label">Demandes</span>
+        <span class="stat-value">{{ pendingRequests() }}</span>
+        <span class="stat-hint edu-muted">À traiter</span>
+      </span>
+    </a>
+  }
+  @if (absenceRequests() !== null) {
+    <a class="stat-card" routerLink="/assiduite">
+      <span class="icon-box tone-red"><edu-icon name="check" /></span>
+      <span class="stat-text">
+        <span class="stat-label">Justificatifs</span>
+        <span class="stat-value">{{ absenceRequests() }}</span>
+        <span class="stat-hint edu-muted">En attente</span>
+      </span>
+    </a>
+  }
+  @if (overdue() !== null) {
+    <a class="stat-card" routerLink="/finances">
+      <span class="icon-box tone-amber"><edu-icon name="wallet" /></span>
+      <span class="stat-text">
+        <span class="stat-label">Impayés</span>
+        <span class="stat-value">{{ overdue() }}</span>
+        <span class="stat-hint edu-muted">Échéances en retard</span>
+      </span>
+    </a>
+  }
+  @if (internships() !== null) {
+    <a class="stat-card" routerLink="/stages">
+      <span class="icon-box tone-green"><edu-icon name="briefcase" /></span>
+      <span class="stat-text">
+        <span class="stat-label">Stages</span>
+        <span class="stat-value">{{ internships() }}</span>
+        <span class="stat-hint edu-muted">À valider</span>
+      </span>
+    </a>
+  }
+</div>
+
+<div class="panel-grid">
+  @if (pendingRequests() !== null) {
+    <section class="panel" aria-labelledby="requests-title">
+      <div class="panel-head">
+        <h2 id="requests-title">Demandes de documents à traiter</h2>
+        <a routerLink="/demandes">Toutes les demandes</a>
+      </div>
+      @if (waitingRequests().length === 0) {
+        <div class="panel-body">
+          <edu-empty-state title="Aucune demande en attente." />
+        </div>
+      } @else {
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">Apprenant</th>
+              <th scope="col">Document</th>
+              <th scope="col" class="hide-phone">Demandée le</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of waitingRequests(); track r.id) {
+              <tr>
+                <td>
+                  <a [routerLink]="['/apprenants', r.studentId]">{{ r.studentName ?? r.matricule }}</a>
+                  <span class="edu-muted"> · {{ r.matricule }}</span>
+                </td>
+                <td>{{ r.documentType.label.fr ?? r.documentType.code }}</td>
+                <td class="hide-phone">{{ r.requestedAt | date: 'dd/MM/yyyy' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  }
+
+  <section class="panel" aria-labelledby="news-title">
+    <div class="panel-head">
+      <h2 id="news-title">Annonces</h2>
+      @if (session.can('News', 'READ')) {
+        <a routerLink="/communication">Gérer</a>
+      }
+    </div>
+    @for (n of news(); track n.id) {
+      <div class="panel-item">
+        <span class="icon-box is-small tone-blue"><edu-icon name="megaphone" /></span>
+        <div>
+          <p class="panel-item-title">{{ n.title }}</p>
+          <p class="panel-item-date">{{ n.publishedAt | date: 'dd/MM/yyyy' }}</p>
+        </div>
+      </div>
+    } @empty {
+      <div class="panel-body">
+        <edu-empty-state title="Aucune annonce publiée." />
+      </div>
+    }
+  </section>
+</div>
+
+@if (shortcuts().length > 0) {
+  <section class="panel" aria-labelledby="quick-title">
+    <div class="panel-head">
+      <h2 id="quick-title">Accès rapide</h2>
+    </div>
+    <nav class="quick-grid is-wide" aria-labelledby="quick-title">
+      @for (item of shortcuts(); track item.link; let i = $index) {
+        <a [routerLink]="item.link">
+          <span class="icon-box" [class]="tones[i % tones.length]"><edu-icon [name]="item.icon ?? 'grid'" /></span>
+          {{ item.label }}
+        </a>
+      }
+    </nav>
+  </section>
+}

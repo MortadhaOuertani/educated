@@ -80,3 +80,5 @@ educated:
     establishment-name: TEK-UP University
     super-admin-username: ${SUPER_ADMIN_USERNAME:superadmin}
     demo-data: ${DEMO_DATA:true}
+    # Many more demo records (20 students, 5 teachers, calls, grades, internships, fees...). Off in the tests.
+    demo-extras: ${DEMO_DATA:true}

@@ -1,0 +1,51 @@
+// Shared styles of the Educated portals. Every app loads this file (see "styles" in its project.json).
+//
+// The folders go from general to specific, and are loaded in that order so a later layer can refine an earlier one:
+//   settings/    design tokens (colours, sizes, spacing), breakpoints and fonts. The only place with raw values.
+//   base/        plain HTML elements (body, headings, links, inputs).
+//   layout/      the page frame (side menu, top bar, phone navigation) and how blocks sit together in a page.
+//   components/  reusable pieces that look the same everywhere: button, badge, card, table, form, list…
+//   patterns/    combinations of components made for one kind of screen: home pages, the attendance call,
+//                the timetable week.
+//   utilities/   one-purpose helpers that win over everything else (hide on phones, screen-reader text…).
+//
+// To add a style: if two screens or more need it, add a partial to components/ (a piece) or patterns/ (a whole
+// screen arrangement) and list it below; if only one screen needs it, put it in that page's .page.scss.
+
+// Settings
+@use 'settings/fonts';
+@use 'settings/tokens';
+
+// Base
+@use 'base/elements';
+
+// Layout
+@use 'layout/frame';
+@use 'layout/topbar';
+@use 'layout/phone-nav';
+@use 'layout/full-page';
+@use 'layout/grids';
+
+// Components
+@use 'components/icon';
+@use 'components/button';
+@use 'components/badge';
+@use 'components/card';
+@use 'components/panel';
+@use 'components/table';
+@use 'components/form';
+@use 'components/tabs';
+@use 'components/list';
+@use 'components/message';
+@use 'components/empty';
+@use 'components/tiles';
+@use 'components/chat';
+
+// Patterns
+@use 'patterns/home';
+@use 'patterns/attendance-call';
+@use 'patterns/timetable';
+@use 'patterns/calendar';
+
+// Utilities
+@use 'utilities/helpers';

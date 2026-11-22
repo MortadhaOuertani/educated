@@ -1,5 +1,6 @@
 package tn.tekup.educated;
 
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -80,6 +81,9 @@ class ScheduleAndAttendanceIntegrationTest extends IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMED"))
                 .andExpect(jsonPath("$.editable").value(true));
+        mvc.perform(get("/api/teacher/call-states?from=2026-11-16&to=2026-11-16").with(as("teacher.demo")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.sessionId == '" + sessionId + "')].state").value(hasItem("DONE")));
         mvc.perform(post(call + "/confirm").with(as("teacher.demo")))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("attendance.alreadyConfirmed"));

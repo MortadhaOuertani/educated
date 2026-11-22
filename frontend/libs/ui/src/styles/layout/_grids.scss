@@ -1,0 +1,23 @@
+// How blocks sit next to each other inside a page.
+
+// A row of buttons or filters that wraps on small screens.
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--edu-space-2);
+}
+
+// Cards side by side, as many as fit.
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--edu-space-4);
+}
+
+// Two (or more) sections side by side on wide screens, stacked on phones.
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--edu-space-5);
+}

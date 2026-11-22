@@ -1,0 +1,30 @@
+// One-purpose helpers: hide for screen readers, line up numbers, scroll a wide table, hide on phones.
+@use '../settings/breakpoints' as *;
+
+// Text for screen readers only (labels of icon buttons, table headers without visible text).
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// Numbers in tables line up.
+.num {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+// A wide table scrolls sideways on its own instead of widening the page (phones).
+.table-scroll {
+  overflow-x: auto;
+}
+
+// Hides a column or a detail on phones, where the screen is too narrow for it.
+@media (max-width: $edu-phone) {
+  .hide-phone {
+    display: none;
+  }
+}

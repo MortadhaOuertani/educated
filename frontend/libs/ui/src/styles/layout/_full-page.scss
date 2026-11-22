@@ -1,0 +1,18 @@
+// A message on the whole page, before the frame exists: signing in, opening the right portal, sign-in error.
+
+// Full-page message (loading, sign-in error).
+.edu-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--edu-space-2);
+  min-height: 100vh;
+  padding: var(--edu-space-4);
+  text-align: center;
+}
+
+.edu-center-logo {
+  border-radius: var(--edu-radius-lg);
+  background: var(--edu-logo-plate);
+}

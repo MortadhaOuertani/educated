@@ -1,0 +1,95 @@
+// Tesserae: one small square tile per fact (a session, an installment, a student of the call), coloured by its
+// state, laid in a row that can be counted at a glance. Drawn by <edu-tiles>.
+
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  width: var(--edu-tile-size);
+  height: var(--edu-tile-size);
+  border-radius: 2px;
+  background: var(--edu-tile-empty);
+}
+
+.tile-ok {
+  background: var(--edu-tile-ok);
+}
+
+// Colour is never the only cue: a late or partial fact is a half tile (diagonal), an absent or overdue one is a
+// hollow tile (a ring), so the row can be counted without telling red from green.
+.tile-warn {
+  background: linear-gradient(135deg, var(--edu-tile-warn) 55%, var(--edu-tile-empty) 55%);
+}
+
+.tile-bad {
+  background: transparent;
+  box-shadow: inset 0 0 0 3px var(--edu-tile-bad);
+}
+
+.tile-info {
+  background: var(--edu-tile-info);
+}
+
+.tiles-large .tile {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+// Legend under a row of tiles.
+.tiles-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--edu-space-1) var(--edu-space-4);
+  margin: var(--edu-space-2) 0 0;
+  padding: 0;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+  list-style: none;
+}
+
+.tiles-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--edu-space-1);
+}
+
+.tiles-legend .tile {
+  width: 0.625rem;
+  height: 0.625rem;
+}
+
+// Loading: a row of empty tiles that brighten in turn (<edu-loading>).
+.loading {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  margin-block-end: var(--edu-space-4);
+  color: var(--edu-muted);
+}
+
+.loading .tile {
+  animation: edu-tile-wait 1.2s var(--edu-ease) infinite;
+}
+
+@for $i from 1 through 7 {
+  .loading .tile:nth-child(#{$i}) {
+    animation-delay: #{($i - 1) * 90}ms;
+  }
+}
+
+@keyframes edu-tile-wait {
+  0%,
+  100% {
+    background: var(--edu-tile-empty);
+  }
+
+  40% {
+    background: var(--edu-tile-4);
+  }
+}

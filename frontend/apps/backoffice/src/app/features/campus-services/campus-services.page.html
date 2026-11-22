@@ -1,0 +1,156 @@
+<h1>Billets, infirmerie et accès</h1>
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<div class="tabs" role="tablist">
+  @if (session.can('EntryTicket', 'READ')) {
+    <button type="button" role="tab" class="tab" [class.active]="tab() === 'tickets'" [attr.aria-selected]="tab() === 'tickets'" (click)="tab.set('tickets')">Billets d'entrée</button>
+  }
+  @if (session.can('InfirmaryVisit', 'READ')) {
+    <button type="button" role="tab" class="tab" [class.active]="tab() === 'infirmary'" [attr.aria-selected]="tab() === 'infirmary'" (click)="tab.set('infirmary')">Infirmerie</button>
+  }
+  @if (session.can('AccessEvent', 'READ')) {
+    <button type="button" role="tab" class="tab" [class.active]="tab() === 'access'" [attr.aria-selected]="tab() === 'access'" (click)="tab.set('access')">Contrôle d'accès</button>
+  }
+</div>
+
+@switch (tab()) {
+  @case ('tickets') {
+    <div class="actions">
+      <label for="day">Jour</label>
+      <input id="day" type="date" [(ngModel)]="day" (ngModelChange)="loadDay()" />
+    </div>
+    <table class="data">
+      <thead><tr><th scope="col">Apprenant</th><th scope="col">Motif</th><th scope="col">Note</th></tr></thead>
+      <tbody>
+        @for (t of tickets(); track t.id) {
+          <tr>
+            <td>{{ names()[t.studentId] ?? 'Apprenant' }}</td>
+            <td>{{ ticketReasons[t.reason] ?? t.reason }}</td>
+            <td>{{ t.note ?? '—' }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="3" class="edu-muted">Aucun billet pour ce jour.</td></tr>
+        }
+      </tbody>
+    </table>
+    @if (session.can('EntryTicket', 'CREATE')) {
+      <form class="card" (ngSubmit)="issueTicket()">
+        <h2>Délivrer un billet</h2>
+        <div class="form">
+          <div class="field">
+            <label for="t-student">Apprenant</label>
+            <select id="t-student" name="student" [(ngModel)]="newTicket.studentId" required>
+              <option value="">Choisir…</option>
+              @for (s of students(); track s.id) {
+                <option [value]="s.id">{{ names()[s.id] }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="t-reason">Motif</label>
+            <select id="t-reason" name="reason" [(ngModel)]="newTicket.reason">
+              <option value="LATE_ARRIVAL">Retard</option>
+              <option value="AFTER_ABSENCE">Retour après absence</option>
+              <option value="OTHER">Autre</option>
+            </select>
+          </div>
+          <div class="field"><label for="t-date">Valable le</label><input id="t-date" name="date" type="date" [(ngModel)]="newTicket.validForDate" /></div>
+          <div class="field"><label for="t-note">Note</label><input id="t-note" name="note" [(ngModel)]="newTicket.note" /></div>
+          <button class="btn" type="submit" [disabled]="!newTicket.studentId">Délivrer</button>
+        </div>
+      </form>
+    }
+  }
+
+  @case ('infirmary') {
+    <table class="data">
+      <thead><tr><th scope="col">Date</th><th scope="col">Apprenant</th><th scope="col">Motif</th><th scope="col">Soins</th><th scope="col">Responsables prévenus</th></tr></thead>
+      <tbody>
+        @for (v of visits(); track v.id) {
+          <tr>
+            <td>{{ v.visitedAt | date: 'd MMM y, HH:mm' }}</td>
+            <td>{{ names()[v.studentId] ?? 'Apprenant' }}</td>
+            <td>{{ v.reason }}</td>
+            <td>{{ v.careGiven ?? '—' }}</td>
+            <td>{{ v.guardiansNotified ? 'Oui' : 'Non' }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5" class="edu-muted">Aucun passage enregistré.</td></tr>
+        }
+      </tbody>
+    </table>
+    @if (session.can('InfirmaryVisit', 'CREATE')) {
+      <form class="card" (ngSubmit)="recordVisit()">
+        <h2>Enregistrer un passage</h2>
+        <div class="form">
+          <div class="field">
+            <label for="v-student">Apprenant</label>
+            <select id="v-student" name="student" [(ngModel)]="newVisit.studentId" required>
+              <option value="">Choisir…</option>
+              @for (s of students(); track s.id) {
+                <option [value]="s.id">{{ names()[s.id] }}</option>
+              }
+            </select>
+          </div>
+          <div class="field"><label for="v-reason">Motif</label><input id="v-reason" name="reason" [(ngModel)]="newVisit.reason" required /></div>
+          <div class="field"><label for="v-care">Soins donnés</label><input id="v-care" name="care" [(ngModel)]="newVisit.careGiven" /></div>
+          <div class="field"><label for="v-follow">Suite à donner</label><input id="v-follow" name="follow" [(ngModel)]="newVisit.followUp" /></div>
+          <label class="choice"><input type="checkbox" name="notified" [(ngModel)]="newVisit.guardiansNotified" /> Responsables prévenus</label>
+          <button class="btn" type="submit" [disabled]="!newVisit.studentId || !newVisit.reason">Enregistrer</button>
+        </div>
+      </form>
+    }
+  }
+
+  @case ('access') {
+    <div class="actions">
+      <label for="access-day">Jour</label>
+      <input id="access-day" type="date" [(ngModel)]="day" (ngModelChange)="loadDay()" />
+    </div>
+    <table class="data">
+      <thead><tr><th scope="col">Heure</th><th scope="col">Point</th><th scope="col">Personne</th><th scope="col">Sens</th><th scope="col">Moyen</th><th scope="col">Résultat</th></tr></thead>
+      <tbody>
+        @for (e of events(); track e.id) {
+          <tr>
+            <td>{{ e.occurredAt | date: 'HH:mm' }}</td>
+            <td>{{ e.accessPointCode }}</td>
+            <td>{{ names()[e.personId] ?? (e.personType === 'TEACHER' ? 'Enseignant' : 'Personne') }}</td>
+            <td>{{ e.direction === 'IN' ? 'Entrée' : 'Sortie' }}</td>
+            <td>{{ methods[e.method] ?? e.method }}</td>
+            <td>
+              @if (e.granted) {
+                <span class="badge badge-success">Autorisé</span>
+              } @else {
+                <span class="badge badge-danger">Refusé</span>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6" class="edu-muted">Aucun passage ce jour-là.</td></tr>
+        }
+      </tbody>
+    </table>
+    <h2>Points d'accès</h2>
+    <ul class="edu-list">
+      @for (p of points(); track p.id) {
+        <li><strong>{{ p.code }}</strong> · {{ p.name }}</li>
+      } @empty {
+        <li class="edu-muted">Aucun point d'accès.</li>
+      }
+    </ul>
+    @if (session.can('AccessPoint', 'CREATE')) {
+      <form class="card" (ngSubmit)="createPoint()">
+        <div class="form">
+          <div class="field"><label for="p-code">Code</label><input id="p-code" name="code" [(ngModel)]="newPoint.code" required /></div>
+          <div class="field"><label for="p-name">Nom</label><input id="p-name" name="name" [(ngModel)]="newPoint.name" required /></div>
+          <button class="btn" type="submit" [disabled]="!newPoint.code || !newPoint.name">Ajouter le point</button>
+        </div>
+      </form>
+    }
+  }
+}

@@ -1,0 +1,169 @@
+// <edu-calendar>: FullCalendar 7 with its "Breezy" theme, sized to fill the page under the top bar.
+// The theme's own stylesheets (fullcalendar/skeleton.css and themes/breezy/theme.css) are listed in each app's
+// project.json. Breezy reads its colours from --fc-breezy-* variables: we point them at our tokens below, so the
+// calendar uses the portal's blue, grey borders and Poppins, and follows light and dark mode with the rest.
+// Each event gets its colour from its tone (see calendar.model.ts); a page explains its colours in a legend
+// (.calendar-legend, with .legend-dot.edu-event-blue, -green, -amber, -red, -violet, -cyan, -cancelled).
+@use '../settings/breakpoints' as *;
+
+.edu-calendar {
+  display: block;
+  padding: var(--edu-space-4);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius-lg);
+  background: var(--edu-surface);
+  box-shadow: var(--edu-shadow-1);
+  font-family: var(--edu-font);
+
+  // Buttons: the selected view and "today" in the portal's blue.
+  --fc-breezy-primary: var(--edu-primary);
+  --fc-breezy-primary-over: var(--edu-primary-hover);
+  --fc-breezy-primary-foreground: var(--edu-primary-text);
+  --fc-breezy-secondary: var(--edu-surface);
+  --fc-breezy-secondary-over: var(--edu-primary-soft);
+  --fc-breezy-secondary-border: var(--edu-border-strong);
+  --fc-breezy-secondary-foreground: var(--edu-text);
+  --fc-breezy-secondary-icon: var(--edu-muted);
+  --fc-breezy-secondary-icon-over: var(--edu-text);
+  --fc-breezy-selected: var(--edu-primary-soft);
+
+  // Calendar content.
+  --fc-breezy-event: var(--edu-primary);
+  --fc-breezy-event-contrast: var(--edu-primary-text);
+  --fc-breezy-background-event: var(--edu-primary-soft);
+  --fc-breezy-highlight: var(--edu-primary-soft);
+  --fc-breezy-now: var(--edu-danger);
+
+  // Pop-overs ("+2 more").
+  --fc-breezy-popover: var(--edu-surface);
+  --fc-breezy-popover-border: var(--edu-border-strong);
+
+  // Neutral grounds, text and borders.
+  --fc-breezy-background: var(--edu-surface);
+  --fc-breezy-faint: var(--edu-surface-2);
+  --fc-breezy-muted: var(--edu-surface-2);
+  --fc-breezy-strong: var(--edu-border);
+  --fc-breezy-stronger: var(--edu-border-strong);
+  --fc-breezy-strongest: var(--edu-border-strong);
+  --fc-breezy-foreground: var(--edu-text);
+  --fc-breezy-faint-foreground: var(--edu-muted);
+  --fc-breezy-muted-foreground: var(--edu-muted);
+  --fc-breezy-strong-foreground: var(--edu-text);
+  --fc-breezy-border: var(--edu-border);
+  --fc-breezy-muted-border: var(--edu-border);
+  --fc-breezy-strong-border: var(--edu-border-strong);
+}
+
+// The calendar takes the whole height left under the top bar and the page title.
+.edu-calendar-host {
+  height: calc(100vh - var(--edu-topbar-height) - 8.5rem);
+  min-height: 34rem;
+  font-size: var(--edu-text-sm);
+}
+
+// A cancelled session stays visible but struck through and faded.
+.edu-calendar .edu-event-cancelled {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+// Pointer on events: a click opens the session.
+.edu-calendar .edu-event-blue,
+.edu-calendar .edu-event-green,
+.edu-calendar .edu-event-amber,
+.edu-calendar .edu-event-red,
+.edu-calendar .edu-event-violet,
+.edu-calendar .edu-event-cyan,
+.edu-calendar .edu-event-cancelled {
+  cursor: pointer;
+}
+
+// A page holding the calendar uses the whole width of the screen, not the usual reading width.
+.edu-main:has(.edu-calendar) {
+  max-width: none;
+}
+
+// The selected session, above the calendar: what it is, its state and the actions.
+.session-bar {
+  margin-block-end: var(--edu-space-4);
+}
+
+.session-bar .panel-item {
+  flex-wrap: wrap;
+  align-items: center;
+  border-block-start: none;
+}
+
+.session-bar-text {
+  flex: 1;
+  min-width: 14rem;
+}
+
+// Blocks under the calendar keep a little distance from it.
+.edu-calendar ~ .panel {
+  margin-block-start: var(--edu-space-6);
+}
+
+// Legend under the calendar: <ul class="calendar-legend"><li><span class="legend-dot edu-event-green"></span>…</li></ul>
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--edu-space-2) var(--edu-space-5);
+  margin: var(--edu-space-3) 0 0;
+  padding: 0;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+  list-style: none;
+}
+
+.calendar-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-2);
+}
+
+.legend-dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 3px;
+}
+
+.legend-dot.edu-event-blue {
+  background: var(--edu-primary);
+}
+
+.legend-dot.edu-event-green {
+  background: var(--edu-success);
+}
+
+.legend-dot.edu-event-amber {
+  background: var(--edu-warning);
+}
+
+.legend-dot.edu-event-red {
+  background: var(--edu-danger);
+}
+
+.legend-dot.edu-event-violet {
+  background: var(--edu-violet);
+}
+
+.legend-dot.edu-event-cyan {
+  background: var(--edu-info);
+}
+
+.legend-dot.edu-event-cancelled {
+  background: var(--edu-muted);
+  opacity: 0.6;
+}
+
+@media (max-width: $edu-phone) {
+  .edu-calendar {
+    padding: var(--edu-space-2);
+  }
+
+  .edu-calendar-host {
+    height: calc(100vh - var(--edu-topbar-height) - var(--edu-bottom-bar) - 9rem);
+    min-height: 28rem;
+  }
+}

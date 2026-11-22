@@ -126,14 +126,19 @@ final class PedagogieDtos {
             Integer statutoryHours, Integer maxWeeklyHours) {
     }
 
+    /** {@code classCode} is filled where the class is looked up (teacher portal, back-office list). */
     record AssignmentDto(UUID id, UUID studyPlanSubjectId, UUID subjectId, String subjectCode,
-            LocalizedText subjectName, UUID schoolClassId, UUID academicYearId, SessionType sessionType,
-            Integer plannedHours, UUID teacherId, String teacherName) {
+            LocalizedText subjectName, UUID schoolClassId, String classCode, UUID academicYearId,
+            SessionType sessionType, Integer plannedHours, UUID teacherId, String teacherName) {
         static AssignmentDto from(TeachingAssignment a) {
+            return from(a, null);
+        }
+
+        static AssignmentDto from(TeachingAssignment a, String classCode) {
             Subject subject = a.getStudyPlanSubject().getSubject();
             Teacher teacher = a.getTeacher();
             return new AssignmentDto(a.getId(), a.getStudyPlanSubject().getId(), subject.getId(), subject.getCode(),
-                    subject.getName(), a.getSchoolClassId(), a.getAcademicYearId(), a.getSessionType(),
+                    subject.getName(), a.getSchoolClassId(), classCode, a.getAcademicYearId(), a.getSessionType(),
                     a.getPlannedHours(), teacher == null ? null : teacher.getId(),
                     teacher == null ? null : teacher.getPerson().fullName());
         }

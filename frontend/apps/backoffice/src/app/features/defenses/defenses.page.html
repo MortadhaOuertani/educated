@@ -1,0 +1,210 @@
+<h1>Soutenances</h1>
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<div class="tabs" role="tablist">
+  <button type="button" role="tab" class="tab" [class.active]="tab() === 'sessions'" [attr.aria-selected]="tab() === 'sessions'" (click)="tab.set('sessions')">Sessions et jurys</button>
+  <button type="button" role="tab" class="tab" [class.active]="tab() === 'companies'" [attr.aria-selected]="tab() === 'companies'" (click)="tab.set('companies')">Entreprises d'accueil</button>
+</div>
+
+@if (tab() === 'sessions') {
+  <table class="data">
+    <thead>
+      <tr><th scope="col">Session</th><th scope="col">Soutenances</th><th scope="col">Demandes acceptées</th><th scope="col"><span class="visually-hidden">Ouvrir</span></th></tr>
+    </thead>
+    <tbody>
+      @for (s of sessions(); track s.id) {
+        <tr [class.unread]="selected()?.id === s.id">
+          <td><strong>{{ s.name }}</strong></td>
+          <td>{{ s.startDate | date: 'd MMM' }} → {{ s.endDate | date: 'd MMM y' }}</td>
+          <td>
+            @if (s.requestsOpenFrom || s.requestsOpenTo) {
+              {{ s.requestsOpenFrom ? (s.requestsOpenFrom | date: 'd MMM') : '…' }} → {{ s.requestsOpenTo ? (s.requestsOpenTo | date: 'd MMM y') : 'sans date de fin' }}
+            } @else {
+              <span class="edu-muted">Toujours</span>
+            }
+          </td>
+          <td><button type="button" class="btn btn-secondary" (click)="open(s)">Voir les jurys</button></td>
+        </tr>
+      } @empty {
+        <tr><td colspan="4" class="edu-muted">Aucune session de soutenance.</td></tr>
+      }
+    </tbody>
+  </table>
+
+  @if (session.can('DefenseSession', 'CREATE')) {
+    <form class="card" (ngSubmit)="createSession()">
+      <h2>Nouvelle session</h2>
+      <div class="form">
+        <div class="field"><label for="ds-name">Nom</label><input id="ds-name" name="name" [(ngModel)]="newSession.name" required /></div>
+        <div class="field"><label for="ds-start">Premier jour</label><input id="ds-start" name="start" type="date" [(ngModel)]="newSession.startDate" required /></div>
+        <div class="field"><label for="ds-end">Dernier jour</label><input id="ds-end" name="end" type="date" [(ngModel)]="newSession.endDate" required /></div>
+        <div class="field"><label for="ds-from">Demandes à partir du</label><input id="ds-from" name="from" type="date" [(ngModel)]="newSession.requestsOpenFrom" /></div>
+        <div class="field"><label for="ds-to">Demandes jusqu'au</label><input id="ds-to" name="to" type="date" [(ngModel)]="newSession.requestsOpenTo" /></div>
+        <button class="btn" type="submit" [disabled]="!newSession.name || !newSession.startDate || !newSession.endDate">Créer</button>
+      </div>
+    </form>
+  }
+
+  @if (selected(); as ds) {
+    <h2>{{ ds.name }}</h2>
+    @for (jury of juries(); track jury.id) {
+      <section class="card">
+        <header class="card-header">
+          <strong>{{ jury.code }}</strong>
+          <span class="edu-muted">{{ jury.juryDate | date: 'EEEE d MMMM y' }}</span>
+        </header>
+        <p>
+          @for (m of jury.members; track $index) {
+            {{ m.name }} ({{ juryRoles[m.role] ?? m.role }}){{ $last ? '' : ' · ' }}
+          }
+        </p>
+        <table class="data">
+          <thead>
+            <tr><th scope="col">Heure</th><th scope="col">Apprenant</th><th scope="col">Sujet</th><th scope="col">Note</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+          </thead>
+          <tbody>
+            @for (d of jury.defenses; track d.id) {
+              <tr>
+                <td>{{ time(d.startTime) }} – {{ time(d.endTime) }}</td>
+                <td>{{ d.studentName }}</td>
+                <td>{{ d.internshipTitle }}</td>
+                <td>
+                  @if (d.grade !== null) {
+                    <strong>{{ d.grade | number: '1.2-2' }}</strong> / 20
+                    @if (d.mention) {
+                      <span class="edu-muted">· {{ d.mention }}</span>
+                    }
+                  } @else {
+                    <span class="edu-muted">{{ defenseStatus[d.status] ?? d.status }}</span>
+                  }
+                </td>
+                <td class="actions">
+                  @if (d.published) {
+                    <span class="badge badge-success">Publiée</span>
+                  } @else if (session.can('Defense', 'WRITE')) {
+                    <label class="visually-hidden" [for]="'grade-' + d.id">Note de {{ d.studentName }}</label>
+                    <input [id]="'grade-' + d.id" class="input-short" type="number" min="0" max="20" step="0.25" [value]="d.grade ?? ''" (input)="setGrade(d, $any($event.target).value)" />
+                    <button type="button" class="btn btn-secondary" (click)="saveGrade(d, ds)">Enregistrer</button>
+                    @if (d.grade !== null) {
+                      <button type="button" class="btn" (click)="publish(d, ds)">Publier</button>
+                    }
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5" class="edu-muted">Aucune soutenance planifiée pour ce jury.</td></tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    } @empty {
+      <p class="edu-muted">Aucun jury dans cette session.</p>
+    }
+
+    <div class="columns">
+      @if (session.can('Jury', 'CREATE')) {
+        <form class="card" (ngSubmit)="createJury(ds)">
+          <h3>Nouveau jury</h3>
+          <div class="form">
+            <div class="field"><label for="j-code">Code</label><input id="j-code" name="code" [(ngModel)]="newJury.code" required /></div>
+            <div class="field"><label for="j-date">Date</label><input id="j-date" name="date" type="date" [min]="ds.startDate" [max]="ds.endDate" [(ngModel)]="newJury.juryDate" required /></div>
+            <div class="field">
+              <label for="j-room">Salle</label>
+              <select id="j-room" name="room" [(ngModel)]="newJury.roomId">
+                <option value="">À définir</option>
+                @for (r of rooms(); track r.id) {
+                  <option [value]="r.id">{{ r.code }}</option>
+                }
+              </select>
+            </div>
+            <div class="field">
+              <label for="j-president">Président</label>
+              <select id="j-president" name="president" [(ngModel)]="newJury.presidentId" required>
+                <option value="">Choisir…</option>
+                @for (t of teachers(); track t.id) {
+                  <option [value]="t.id">{{ teacherLabel(t) }}</option>
+                }
+              </select>
+            </div>
+            <div class="field">
+              <label for="j-reporter">Rapporteur</label>
+              <select id="j-reporter" name="reporter" [(ngModel)]="newJury.reporterId">
+                <option value="">Aucun</option>
+                @for (t of teachers(); track t.id) {
+                  <option [value]="t.id">{{ teacherLabel(t) }}</option>
+                }
+              </select>
+            </div>
+            <div class="field"><label for="j-external">Membre externe</label><input id="j-external" name="external" [(ngModel)]="newJury.externalName" placeholder="Nom (entreprise)" /></div>
+            <button class="btn" type="submit" [disabled]="!newJury.code || !newJury.juryDate || !newJury.presidentId">Créer le jury</button>
+          </div>
+        </form>
+      }
+
+      @if (session.can('Defense', 'CREATE')) {
+        <form class="card" (ngSubmit)="schedule(ds)">
+          <h3>Planifier une soutenance</h3>
+          @if (ready().length === 0) {
+            <p class="edu-muted">Aucun stage autorisé à soutenir en attente de date.</p>
+          }
+          <div class="form">
+            <div class="field">
+              <label for="d-internship">Stage autorisé</label>
+              <select id="d-internship" name="internship" [(ngModel)]="newDefense.internshipId" required>
+                <option value="">Choisir…</option>
+                @for (i of ready(); track i.id) {
+                  <option [value]="i.id">{{ i.studentName }} — {{ i.title }}</option>
+                }
+              </select>
+            </div>
+            <div class="field">
+              <label for="d-jury">Jury</label>
+              <select id="d-jury" name="jury" [(ngModel)]="newDefense.juryId" required>
+                <option value="">Choisir…</option>
+                @for (j of juries(); track j.id) {
+                  <option [value]="j.id">{{ j.code }} ({{ j.juryDate | date: 'd MMM' }})</option>
+                }
+              </select>
+            </div>
+            <div class="field"><label for="d-start">Début</label><input id="d-start" name="start" type="time" [(ngModel)]="newDefense.startTime" required /></div>
+            <div class="field"><label for="d-end">Fin</label><input id="d-end" name="end" type="time" [(ngModel)]="newDefense.endTime" required /></div>
+            <button class="btn" type="submit" [disabled]="!newDefense.internshipId || !newDefense.juryId">Planifier</button>
+          </div>
+        </form>
+      }
+    </div>
+  }
+} @else {
+  <table class="data">
+    <thead><tr><th scope="col">Entreprise</th><th scope="col">Secteur</th><th scope="col">Contact</th><th scope="col">Partenaire</th></tr></thead>
+    <tbody>
+      @for (c of companies(); track c.id) {
+        <tr>
+          <td><strong>{{ c.name }}</strong></td>
+          <td>{{ c.sector ?? '—' }}</td>
+          <td>{{ c.email ?? '—' }}</td>
+          <td>{{ c.partner ? 'Oui' : 'Non' }}</td>
+        </tr>
+      } @empty {
+        <tr><td colspan="4" class="edu-muted">Aucune entreprise.</td></tr>
+      }
+    </tbody>
+  </table>
+  @if (session.can('Company', 'CREATE')) {
+    <form class="card" (ngSubmit)="createCompany()">
+      <h2>Nouvelle entreprise</h2>
+      <div class="form">
+        <div class="field"><label for="c-name">Nom</label><input id="c-name" name="name" [(ngModel)]="newCompany.name" required /></div>
+        <div class="field"><label for="c-sector">Secteur</label><input id="c-sector" name="sector" [(ngModel)]="newCompany.sector" /></div>
+        <div class="field"><label for="c-email">E-mail</label><input id="c-email" name="email" type="email" [(ngModel)]="newCompany.email" /></div>
+        <label class="choice"><input type="checkbox" name="partner" [(ngModel)]="newCompany.partner" /> Entreprise partenaire</label>
+        <button class="btn" type="submit" [disabled]="!newCompany.name">Ajouter</button>
+      </div>
+    </form>
+  }
+}

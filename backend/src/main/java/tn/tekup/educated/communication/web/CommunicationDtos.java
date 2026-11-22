@@ -57,10 +57,18 @@ final class CommunicationDtos {
         }
     }
 
-    record ConversationDto(UUID id, String title, String scope, Instant lastMessageAt) {
-        static ConversationDto from(Conversation c) {
-            return new ConversationDto(c.getId(), c.getTitle(), c.getScope().name(), c.getLastMessageAt());
+    /** {@code otherUserId} and {@code otherName}: the person the signed-in user talks to in a direct discussion. */
+    record ConversationDto(UUID id, String title, String scope, Instant lastMessageAt, UUID otherUserId,
+            String otherName) {
+        static ConversationDto from(Conversation c, UUID me, java.util.function.Function<UUID, String> names) {
+            UUID other = c.getParticipants().stream().map(p -> p.getUserId()).filter(id -> !id.equals(me))
+                    .findFirst().orElse(null);
+            return new ConversationDto(c.getId(), c.getTitle(), c.getScope().name(), c.getLastMessageAt(), other,
+                    other == null ? c.getTitle() : names.apply(other));
         }
+    }
+
+    record ContactDto(UUID userId, String name, String kind) {
     }
 
     record ChatMessageDto(UUID id, UUID senderUserId, String content, Instant sentAt) {

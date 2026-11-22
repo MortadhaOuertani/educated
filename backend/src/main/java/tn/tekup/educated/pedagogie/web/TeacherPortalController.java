@@ -76,7 +76,8 @@ class TeacherPortalController {
     @GetMapping("/assignments")
     @Transactional(readOnly = true)
     List<AssignmentDto> assignments() {
-        return teaching.assignmentsOfTeacher(teacherId()).stream().map(AssignmentDto::from).toList();
+        return teaching.assignmentsOfTeacher(teacherId()).stream()
+                .map(a -> AssignmentDto.from(a, classCode(a.getSchoolClassId()))).toList();
     }
 
     @GetMapping("/assignments/{id}/materials")
@@ -149,5 +150,9 @@ class TeacherPortalController {
 
     private TeachingAssignment myAssignment(UUID assignmentId) {
         return teaching.assignmentOfTeacher(assignmentId, teacherId());
+    }
+
+    private String classCode(UUID schoolClassId) {
+        return parametrage.findSchoolClass(schoolClassId).map(c -> c.code()).orElse(null);
     }
 }

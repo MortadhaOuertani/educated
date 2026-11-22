@@ -1,0 +1,77 @@
+// Data tables: <table class="data">. Add class "unread" on a row to mark it as new or selected.
+@use '../settings/breakpoints' as *;
+
+table.data {
+  width: 100%;
+  margin-block-end: var(--edu-space-4);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius-lg);
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  background: var(--edu-surface);
+  font-variant-numeric: tabular-nums;
+}
+
+table.data th,
+table.data td {
+  padding: 0.6rem var(--edu-space-3);
+  border-block-end: 1px solid var(--edu-border);
+  text-align: start;
+  vertical-align: middle;
+}
+
+table.data th {
+  background: var(--edu-surface-2);
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+table.data th.num,
+table.data td.num {
+  text-align: end;
+}
+
+table.data tbody tr:last-child td {
+  border-block-end: none;
+}
+
+table.data tbody tr:hover td {
+  background: var(--edu-surface-2);
+}
+
+table.data tr.unread td {
+  background: var(--edu-primary-soft);
+}
+
+// Buttons of a row: stay a table cell (the .actions utility is a flex row elsewhere), side by side.
+table.data td.actions {
+  display: table-cell;
+  width: 1%;
+  white-space: nowrap;
+}
+
+table.data td.actions > * + * {
+  margin-inline-start: var(--edu-space-2);
+}
+
+// A time range column of a schedule: fixed width so the rows line up like a timetable.
+table.data td.time {
+  width: 8.5rem;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+@media (max-width: $edu-phone) {
+  table.data th,
+  table.data td {
+    padding: var(--edu-space-2);
+  }
+
+  table.data {
+    display: block;
+    overflow-x: auto;
+  }
+}

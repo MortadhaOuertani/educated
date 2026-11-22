@@ -1,0 +1,104 @@
+<h1>Pédagogie</h1>
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<h2>Rattrapages à valider</h2>
+<table class="data">
+  <thead>
+    <tr><th scope="col">Enseignant</th><th scope="col">Matière</th><th scope="col">Date demandée</th><th scope="col">Motif</th><th scope="col"><span class="visually-hidden">Décision</span></th></tr>
+  </thead>
+  <tbody>
+    @for (r of makeUps(); track r.id) {
+      <tr>
+        <td>{{ r.teacherName }}</td>
+        <td>{{ r.subjectName.fr }}</td>
+        <td>{{ r.requestedDate | date: 'EEEE d MMM' }}, {{ time(r.startTime) }} – {{ time(r.endTime) }}</td>
+        <td>{{ r.reason }}</td>
+        <td class="actions">
+          @if (canDecide) {
+            <button type="button" class="btn" (click)="decide(r, 'CONFIRMED')">Confirmer</button>
+            <button type="button" class="btn btn-danger" (click)="decide(r, 'REJECTED')">Refuser</button>
+          }
+        </td>
+      </tr>
+    } @empty {
+      <tr><td colspan="5" class="edu-muted">Aucune demande en attente.</td></tr>
+    }
+  </tbody>
+</table>
+
+<h2>Enseignants</h2>
+<table class="data">
+  <thead>
+    <tr>
+      <th scope="col">Nom</th>
+      <th scope="col">Matricule</th>
+      <th scope="col">Grade</th>
+      <th scope="col">Contrat</th>
+      <th scope="col">Heures statutaires</th>
+      @if (canSeeWorkload) {
+        <th scope="col">Charge de l'année</th>
+      }
+    </tr>
+  </thead>
+  <tbody>
+    @for (t of teachers(); track t.id) {
+      <tr>
+        <td>{{ t.person.lastName?.toUpperCase() }} {{ t.person.firstName }}</td>
+        <td>{{ t.employeeNumber }}</td>
+        <td>{{ t.grade.fr }}</td>
+        <td>{{ employment[t.employmentType] ?? t.employmentType }}</td>
+        <td class="num">{{ t.statutoryHours }}</td>
+        @if (canSeeWorkload) {
+          <td>
+            @if (workloads()[t.id]; as w) {
+              {{ workloadText(w) }}
+              @if (w.overloaded) {
+                <span class="badge badge-danger">Surcharge</span>
+              }
+            } @else {
+              <button type="button" class="btn btn-secondary" (click)="showWorkload(t)">Calculer</button>
+            }
+          </td>
+        }
+      </tr>
+    }
+  </tbody>
+</table>
+
+@if (canCreate) {
+  <form class="card" (ngSubmit)="createTeacher()">
+    <h2>Nouvel enseignant</h2>
+    <div class="form">
+      <div class="field"><label for="t-last">Nom</label><input id="t-last" name="lastName" [(ngModel)]="newTeacher.lastName" required /></div>
+      <div class="field"><label for="t-first">Prénom</label><input id="t-first" name="firstName" [(ngModel)]="newTeacher.firstName" required /></div>
+      <div class="field"><label for="t-email">E-mail</label><input id="t-email" name="email" type="email" [(ngModel)]="newTeacher.email" /></div>
+      <div class="field"><label for="t-number">Matricule</label><input id="t-number" name="number" [(ngModel)]="newTeacher.employeeNumber" placeholder="Facultatif" /></div>
+      <div class="field">
+        <label for="t-grade">Grade</label>
+        <select id="t-grade" name="grade" [(ngModel)]="newTeacher.gradeCode" required>
+          <option value="">Choisir…</option>
+          @for (g of grades(); track g.id) {
+            <option [value]="g.code">{{ g.label.fr }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="t-type">Contrat</label>
+        <select id="t-type" name="type" [(ngModel)]="newTeacher.employmentType">
+          <option value="PERMANENT">Permanent</option>
+          <option value="CONTRACT">Contractuel</option>
+          <option value="VISITING">Vacataire</option>
+        </select>
+      </div>
+      <div class="field"><label for="t-rate">Taux horaire (TND)</label><input id="t-rate" name="rate" type="number" min="0" [(ngModel)]="newTeacher.hourlyRate" /></div>
+      <div class="field"><label for="t-hours">Heures statutaires par an</label><input id="t-hours" name="hours" type="number" min="0" [(ngModel)]="newTeacher.statutoryHours" /></div>
+      <div class="field"><label for="t-weekly">Maximum par semaine</label><input id="t-weekly" name="weekly" type="number" min="0" [(ngModel)]="newTeacher.maxWeeklyHours" /></div>
+      <button class="btn" type="submit" [disabled]="!newTeacher.lastName || !newTeacher.firstName || !newTeacher.gradeCode">Ajouter</button>
+    </div>
+  </form>
+}

@@ -1,0 +1,62 @@
+// Forms: <div class="form"> lays out fields; each <div class="field"> holds a label and its input.
+
+.form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  align-items: end;
+  gap: var(--edu-space-3) var(--edu-space-4);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edu-space-1);
+}
+
+.field label {
+  font-size: var(--edu-text-sm);
+  color: var(--edu-muted);
+}
+
+// A radio button or checkbox with its text.
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--edu-space-2);
+  margin-inline-end: var(--edu-space-4);
+  padding-block: var(--edu-space-1);
+  color: var(--edu-text);
+}
+
+.choice-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+// Checkboxes in columns (settings).
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--edu-space-1) var(--edu-space-4);
+}
+
+// One question of a questionnaire.
+.question {
+  margin: 0 0 var(--edu-space-4);
+  padding: 0;
+  border: none;
+}
+
+.question legend {
+  margin-block-end: var(--edu-space-2);
+  font-weight: 600;
+}
+
+.question textarea {
+  width: 100%;
+}
+
+// A narrow input for a number in a table row (a grade).
+.input-short {
+  width: 6rem;
+}

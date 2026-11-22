@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Educated · Accueil étudiant (maquette, thème marine)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@500;600;700&family=Lato:wght@400;700&display=swap">
+<style>
+  :root {
+    --navy: #051229;        /* sidebar, dark panels, headings */
+    --navy-2: #0c1d3d;      /* hover on navy */
+    --navy-line: #1b2c4d;
+    --navy-text: #c9d3e3;
+    --page: #f7f7f7;
+    --surface: #ffffff;
+    --text: #364052;        /* body text */
+    --muted: #676e7a;
+    --line: #e1e8f0;
+    --blue: #0075ff;        /* the one accent */
+    --blue-deep: #174e91;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.55 'Lato', system-ui, sans-serif; }
+  h1, h2, .brand b, .box-title { font-family: 'Libre Franklin', sans-serif; color: var(--navy); }
+  .muted { color: var(--muted); }
+  .app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+
+  /* Sidebar: deep navy like the site's header and hero */
+  .side { background: var(--navy); color: var(--navy-text); padding: 28px 0; }
+  .side .brand { padding: 0 24px 28px; }
+  .side .brand b { color: #fff; font-size: 19px; font-weight: 700; display: block; }
+  .side .brand span { font-size: 13px; color: #8b97ad; }
+  .side a { display: block; padding: 9px 24px; color: var(--navy-text); text-decoration: none; font-size: 14px; }
+  .side a:hover { background: var(--navy-2); color: #fff; }
+  .side a.on { color: #fff; font-weight: 700; box-shadow: inset 3px 0 0 var(--blue); background: var(--navy-2); }
+  .side .group { color: #8b97ad; font-size: 13px; padding: 22px 24px 6px; }
+  .side .count { color: var(--blue); font-weight: 700; }
+
+  main { padding: 36px 44px; max-width: 1080px; }
+  .date { margin: 0 0 6px; }
+  h1 { font-size: 28px; font-weight: 600; line-height: 1.25; margin: 0 0 28px; max-width: 640px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .box { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; }
+  .box-title { padding: 14px 18px; font-weight: 600; font-size: 16px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .box-title .muted { font: 400 14px 'Lato', sans-serif; }
+
+  .session { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 14px; align-items: baseline; padding: 14px 18px; border-top: 1px solid var(--line); }
+  .session .time { font-weight: 700; color: var(--navy); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .session.next { background: var(--navy); color: var(--navy-text); border-top-color: var(--navy); }
+  .session.next .time, .session.next .title { color: #fff; }
+  .session.next .room { color: #fff; }
+  .session .now { color: #6fb1ff; font-size: 13px; }
+  .title { color: var(--navy); font-weight: 700; }
+  .room { font-weight: 700; color: var(--navy); }
+
+  .todo { padding: 14px 18px; border-top: 1px solid var(--line); }
+  .todo .title { display: block; }
+
+  /* The site's signature button: white pill with a blue round arrow. Used once per screen. */
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 5px 18px 5px 5px; border-radius: 999px; background: var(--navy); color: #fff; font: 700 14px 'Lato', sans-serif; border: 0; cursor: pointer; text-decoration: none; }
+  .btn .arrow { width: 32px; height: 32px; border-radius: 50%; background: var(--blue); display: inline-flex; align-items: center; justify-content: center; font-size: 16px; }
+
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 12px 18px; border-top: 1px solid var(--line); }
+  td.num { text-align: end; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
+  .grades { margin-top: 20px; }
+  .topbar, .bottom { display: none; }
+
+  @media (max-width: 760px) {
+    .app { display: block; }
+    .side { display: none; }
+    .topbar { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 16px; background: var(--navy); color: var(--navy-text); position: sticky; top: 0; }
+    .topbar b { color: #fff; font-family: 'Libre Franklin', sans-serif; }
+    main { padding: 22px 16px 92px; }
+    h1 { font-size: 22px; margin-bottom: 20px; }
+    .cols { grid-template-columns: 1fr; gap: 16px; }
+    .session { grid-template-columns: 100px minmax(0, 1fr); }
+    .session .room { grid-column: 2; }
+    .bottom { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; inset-inline: 0; bottom: 0; background: var(--navy); }
+    .bottom a { padding: 14px 4px 18px; text-align: center; color: var(--navy-text); text-decoration: none; font-size: 12px; white-space: nowrap; }
+    .bottom a.on { color: #fff; font-weight: 700; box-shadow: inset 0 3px 0 var(--blue); }
+    td.when { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="side" aria-label="Navigation principale">
+    <div class="brand"><b>Educated</b><span>TEK-UP · Espace étudiant</span></div>
+    <a class="on" href="#">Accueil</a>
+    <a href="#">Emploi du temps</a>
+    <a href="#">Mes cours</a>
+    <a href="#">Absences</a>
+    <a href="#">Notes et examens</a>
+    <div class="group">Démarches</div>
+    <a href="#">Stage</a>
+    <a href="#">Demandes de documents</a>
+    <a href="#">Paiements</a>
+    <div class="group">Compte</div>
+    <a href="#">Notifications <span class="count">2</span></a>
+    <a href="#">Profil</a>
+  </nav>
+
+  <div class="topbar"><b>Educated</b><span>Demo Student</span></div>
+
+  <main>
+    <p class="date muted">Samedi 21 novembre · ING-5-S-GLSI-B</p>
+    <h1>Trois séances aujourd'hui, la première commence à 08:30 en salle B-213.</h1>
+
+    <div class="cols">
+      <section class="box">
+        <div class="box-title">Aujourd'hui</div>
+        <div class="session next"><span class="time">08:30–10:00</span><span><span class="title">Architecture logicielle</span><br>M. Ben Salah · cours <span class="now">· dans 25 min</span></span><span class="room">B-213</span></div>
+        <div class="session"><span class="time">12:00–13:30</span><span><span class="title">Développement Jakarta EE</span><br><span class="muted">Mme Trabelsi · TP</span></span><span class="room">B-213</span></div>
+        <div class="session"><span class="time">14:00–15:30</span><span><span class="title">Anglais professionnel</span><br><span class="muted">Mme Karoui · cours</span></span><span class="room">A-104</span></div>
+      </section>
+
+      <section class="box">
+        <div class="box-title">À faire</div>
+        <div class="todo"><span class="title">Justifier l'absence du 14 novembre</span><span class="muted">2 h de Réseaux · encore 2 jours pour déposer un justificatif</span></div>
+        <div class="todo"><span class="title">Payer l'échéance n° 3 : 450 TND</span><span class="muted">Avant le 30 novembre</span></div>
+        <div class="todo"><a class="btn" href="#"><span class="arrow" aria-hidden="true">→</span>Déposer le justificatif</a></div>
+      </section>
+    </div>
+
+    <section class="box grades">
+      <div class="box-title"><span>Dernières notes publiées</span><span class="muted">Moyenne du semestre : 13,42 · 4e sur 26</span></div>
+      <table>
+        <tr><td>Bases de données · examen</td><td class="muted when">18 nov.</td><td class="num">15,50</td></tr>
+        <tr><td>Réseaux · devoir surveillé</td><td class="muted when">12 nov.</td><td class="num">12,00</td></tr>
+        <tr><td>Génie logiciel · projet</td><td class="muted when">pas encore publiée</td><td class="num muted">–</td></tr>
+      </table>
+    </section>
+  </main>
+
+  <nav class="bottom" aria-label="Navigation">
+    <a class="on" href="#">Accueil</a>
+    <a href="#">Emploi du temps</a>
+    <a href="#">Notes</a>
+    <a href="#">Plus</a>
+  </nav>
+</div>
+</body>
+</html>
