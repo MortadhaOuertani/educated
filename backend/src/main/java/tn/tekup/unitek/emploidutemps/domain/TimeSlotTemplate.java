@@ -2,6 +2,8 @@ package tn.tekup.unitek.emploidutemps.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.LocalTime;
 import tn.tekup.unitek.shared.domain.TenantEntity;
@@ -22,6 +24,10 @@ public class TimeSlotTemplate extends TenantEntity {
 
     @Column(nullable = false)
     private Integer orderIndex;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 40)
+    private TimeSlotType slotType = TimeSlotType.DAY;
 
     public TimeSlotTemplate() {
     }
@@ -56,6 +62,14 @@ public class TimeSlotTemplate extends TenantEntity {
 
     public void setOrderIndex(Integer orderIndex) {
         this.orderIndex = orderIndex;
+    }
+
+    public TimeSlotType getSlotType() {
+        return slotType;
+    }
+
+    public void setSlotType(TimeSlotType slotType) {
+        this.slotType = slotType;
     }
 
 }

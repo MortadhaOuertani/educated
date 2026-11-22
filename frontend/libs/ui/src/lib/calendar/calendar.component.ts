@@ -62,7 +62,7 @@ export class CalendarComponent implements OnDestroy {
       expandRows: true,
       allDaySlot: false,
       slotMinTime: '08:00:00',
-      slotMaxTime: '19:00:00',
+      slotMaxTime: '21:30:00',
       slotDuration: '01:00:00',
       slotHeaderFormat: { hour: '2-digit', minute: '2-digit' },
       eventTimeFormat: { hour: '2-digit', minute: '2-digit' },
