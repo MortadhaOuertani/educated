@@ -192,6 +192,10 @@ Endpoints: `/api/pedagogie/*`; teacher side: `/api/teacher/assignments/*`, `/api
 
 **When:** before each semester (building timetables), then every week (sessions, cancellations).
 
+- Standard time slots (programme des séances), managed with `GET/POST /api/emploidutemps/time-slots` and
+  `PUT/DELETE /api/emploidutemps/time-slots/{id}`. Defaults: day slots (cours du jour) S1 08:45-10:15,
+  S2 10:30-12:00, S3 12:45-14:15, S4 14:30-16:00; evening slots (cours du jour aménagé) S5 18:00-19:30,
+  S6 19:45-21:15. A slot used by a timetable cannot be deleted.
 - Weekly timetables per class, built slot by slot with clash checks (same teacher, class or room at the same time).
 - Publishing a timetable creates the dated sessions of the semester.
 - Session cancellation (the class is notified) and make-up sessions.

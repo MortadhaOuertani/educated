@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface TimetableSlotRepository extends JpaRepository<TimetableSlot, UUID> {
 
+    long countByTimeSlotTemplate_Id(UUID timeSlotTemplateId);
+
     /** Slots of the period's active timetables that overlap the given time on that day. */
     @Query("""
             select s from TimetableSlot s

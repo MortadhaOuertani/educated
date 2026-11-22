@@ -3,6 +3,7 @@ package tn.tekup.unitek.emploidutemps.setup;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
@@ -11,6 +12,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tn.tekup.unitek.emploidutemps.domain.TimeSlotTemplate;
 import tn.tekup.unitek.emploidutemps.domain.TimeSlotTemplateRepository;
+import tn.tekup.unitek.emploidutemps.domain.TimeSlotType;
 import tn.tekup.unitek.emploidutemps.domain.Timetable;
 import tn.tekup.unitek.emploidutemps.domain.TimetableRepository;
 import tn.tekup.unitek.emploidutemps.domain.WeekPattern;
@@ -30,10 +32,15 @@ import tn.tekup.unitek.shared.tenant.TenantContext;
 @Order(45)
 class EmploiDuTempsBootstrap implements ApplicationRunner {
 
+    /** Day slots (cours du jour) then evening slots (cours du jour aménagé). */
     private static final List<String[]> TIME_SLOTS = List.of(
-            new String[] {"S1", "08:30", "10:00"}, new String[] {"S2", "10:15", "11:45"},
-            new String[] {"S3", "12:00", "13:30"}, new String[] {"S4", "14:00", "15:30"},
-            new String[] {"S5", "15:45", "17:15"});
+            new String[] {"S1", "08:45", "10:15", "DAY"}, new String[] {"S2", "10:30", "12:00", "DAY"},
+            new String[] {"S3", "12:45", "14:15", "DAY"}, new String[] {"S4", "14:30", "16:00", "DAY"},
+            new String[] {"S5", "18:00", "19:30", "EVENING"}, new String[] {"S6", "19:45", "21:15", "EVENING"});
+
+    /** Defaults of earlier versions: a slot still at these times is moved to the new defaults above. */
+    private static final Map<String, String> OLD_DEFAULTS = Map.of("S1", "08:30-10:00", "S2", "10:15-11:45",
+            "S3", "12:00-13:30", "S4", "14:00-15:30", "S5", "15:45-17:15");
 
     private final EstablishmentDirectory establishments;
     private final TimeSlotTemplateRepository timeSlots;
@@ -63,11 +70,15 @@ class EmploiDuTempsBootstrap implements ApplicationRunner {
             TenantContext.runAs(establishmentId, () -> tx.executeWithoutResult(status -> {
                 for (int i = 0; i < TIME_SLOTS.size(); i++) {
                     String[] slot = TIME_SLOTS.get(i);
-                    if (timeSlots.findByCode(slot[0]).isEmpty()) {
-                        TimeSlotTemplate template = new TimeSlotTemplate();
+                    TimeSlotTemplate existing = timeSlots.findByCode(slot[0]).orElse(null);
+                    boolean oldDefault = existing != null && (existing.getStartTime() + "-" + existing.getEndTime())
+                            .equals(OLD_DEFAULTS.get(slot[0]));
+                    if (existing == null || oldDefault) {
+                        TimeSlotTemplate template = existing != null ? existing : new TimeSlotTemplate();
                         template.setCode(slot[0]);
                         template.setStartTime(LocalTime.parse(slot[1]));
                         template.setEndTime(LocalTime.parse(slot[2]));
+                        template.setSlotType(TimeSlotType.valueOf(slot[3]));
                         template.setOrderIndex(i + 1);
                         timeSlots.save(template);
                     }

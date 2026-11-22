@@ -23,6 +23,7 @@ import tn.tekup.unitek.emploidutemps.domain.SessionOccurrence;
 import tn.tekup.unitek.emploidutemps.domain.SessionOccurrenceRepository;
 import tn.tekup.unitek.emploidutemps.domain.TimeSlotTemplate;
 import tn.tekup.unitek.emploidutemps.domain.TimeSlotTemplateRepository;
+import tn.tekup.unitek.emploidutemps.domain.TimeSlotType;
 import tn.tekup.unitek.emploidutemps.domain.Timetable;
 import tn.tekup.unitek.emploidutemps.domain.TimetableRepository;
 import tn.tekup.unitek.emploidutemps.domain.TimetableSlot;
@@ -53,6 +54,11 @@ public class TimetableService {
             LocalTime endTime, WeekPattern weekPattern, String timeSlotCode) {
     }
 
+    /** A standard time slot (S1, S2...). A null order puts it last. */
+    public record TimeSlotData(String code, LocalTime startTime, LocalTime endTime, TimeSlotType type,
+            Integer orderIndex) {
+    }
+
     private final TimetableRepository timetables;
     private final TimetableSlotRepository slots;
     private final SessionOccurrenceRepository sessions;
@@ -76,6 +82,51 @@ public class TimetableService {
     @Transactional(readOnly = true)
     public List<TimeSlotTemplate> timeSlots() {
         return timeSlots.findAllByOrderByOrderIndex();
+    }
+
+    public TimeSlotTemplate createTimeSlot(TimeSlotData data) {
+        TimeSlotTemplate template = new TimeSlotTemplate();
+        template.setOrderIndex(timeSlots.findAllByOrderByOrderIndex().stream()
+                .mapToInt(TimeSlotTemplate::getOrderIndex).max().orElse(0) + 1);
+        return timeSlots.save(applyTimeSlot(template, data));
+    }
+
+    /** Changes a standard slot. Timetable slots already placed on it keep their own times. */
+    public TimeSlotTemplate updateTimeSlot(UUID id, TimeSlotData data) {
+        return applyTimeSlot(timeSlot(id), data);
+    }
+
+    /** Deletes a standard slot that no timetable uses. */
+    public void deleteTimeSlot(UUID id) {
+        TimeSlotTemplate template = timeSlot(id);
+        long used = slots.countByTimeSlotTemplate_Id(id);
+        if (used > 0) {
+            throw new BusinessRuleException("timeSlot.used", "Slot " + template.getCode() + " is used by " + used
+                    + " timetable slot(s); remove them first.");
+        }
+        timeSlots.delete(template);
+    }
+
+    private TimeSlotTemplate timeSlot(UUID id) {
+        return timeSlots.findById(id).orElseThrow(() -> new NotFoundException("TimeSlotTemplate", id));
+    }
+
+    private TimeSlotTemplate applyTimeSlot(TimeSlotTemplate template, TimeSlotData data) {
+        if (!data.endTime().isAfter(data.startTime())) {
+            throw new BusinessRuleException("timeSlot.time", "The slot must end after it starts.");
+        }
+        String code = data.code().trim();
+        timeSlots.findByCode(code).filter(other -> !other.getId().equals(template.getId())).ifPresent(other -> {
+            throw new BusinessRuleException("timeSlot.duplicate", "Slot " + code + " already exists.");
+        });
+        template.setCode(code);
+        template.setStartTime(data.startTime());
+        template.setEndTime(data.endTime());
+        template.setSlotType(data.type());
+        if (data.orderIndex() != null) {
+            template.setOrderIndex(data.orderIndex());
+        }
+        return template;
     }
 
     @Transactional(readOnly = true)

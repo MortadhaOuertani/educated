@@ -1,5 +1,6 @@
 package tn.tekup.unitek;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -23,7 +24,7 @@ class ScheduleAndAttendanceIntegrationTest extends IntegrationTest {
         mvc.perform(get("/api/student/timetable?from=2026-11-16&to=2026-11-16").with(as("student.demo")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].subjectCode").value("GL-ARCHI"))
-                .andExpect(jsonPath("$[0].startTime").value("08:30:00"));
+                .andExpect(jsonPath("$[0].startTime").value("08:45:00"));
 
         String periodId = read(body(mvc.perform(get("/api/parametrage/academic-years").with(as("superadmin")))),
                 "$[0].periods[0].id");
@@ -43,7 +44,7 @@ class ScheduleAndAttendanceIntegrationTest extends IntegrationTest {
         mvc.perform(post("/api/emploidutemps/timetables/" + timetableId + "/slots").with(as("superadmin"))
                         .contentType(MediaType.APPLICATION_JSON).content(slot))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.startTime").value("10:15:00"));
+                .andExpect(jsonPath("$.startTime").value("10:30:00"));
         mvc.perform(post("/api/emploidutemps/timetables/" + timetableId + "/slots").with(as("superadmin"))
                         .contentType(MediaType.APPLICATION_JSON).content(slot))
                 .andExpect(status().isUnprocessableContent())
@@ -121,6 +122,47 @@ class ScheduleAndAttendanceIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.validated").value(true));
         mvc.perform(post("/api/assiduite/teacher-hours/" + hoursId + "/validate").with(as("superadmin")))
                 .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void timeSlotsCanBeCreatedChangedAndDeleted() throws Exception {
+        String slots = "/api/emploidutemps/time-slots";
+        mvc.perform(get(slots).with(as("superadmin")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$[0].code").value("S1"))
+                .andExpect(jsonPath("$[0].startTime").value("08:45:00"))
+                .andExpect(jsonPath("$[0].type").value("DAY"))
+                .andExpect(jsonPath("$[4].code").value("S5"))
+                .andExpect(jsonPath("$[4].startTime").value("18:00:00"))
+                .andExpect(jsonPath("$[4].type").value("EVENING"))
+                .andExpect(jsonPath("$[5].endTime").value("21:15:00"));
+
+        String created = body(mvc.perform(post(slots).with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\": \"S7\", \"startTime\": \"21:30\", \"endTime\": \"23:00\", \"type\": \"EVENING\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.orderIndex").value(7)));
+        String id = read(created, "$.id");
+        mvc.perform(post(slots).with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\": \"S7\", \"startTime\": \"08:00\", \"endTime\": \"09:00\", \"type\": \"DAY\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("timeSlot.duplicate"));
+        mvc.perform(put(slots + "/" + id).with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\": \"S7\", \"startTime\": \"21:30\", \"endTime\": \"21:00\", \"type\": \"EVENING\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("timeSlot.time"));
+        mvc.perform(put(slots + "/" + id).with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\": \"S7\", \"startTime\": \"07:00\", \"endTime\": \"08:30\", \"type\": \"DAY\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("DAY"))
+                .andExpect(jsonPath("$.orderIndex").value(7));
+        mvc.perform(delete(slots + "/" + id).with(as("student.demo"))).andExpect(status().isForbidden());
+        mvc.perform(delete(slots + "/" + id).with(as("superadmin"))).andExpect(status().isNoContent());
+
+        String s1 = read(body(mvc.perform(get(slots).with(as("superadmin")))), "$[0].id");
+        mvc.perform(delete(slots + "/" + s1).with(as("superadmin")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("timeSlot.used"));
     }
 
     @Test
