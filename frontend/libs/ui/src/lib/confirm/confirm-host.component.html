@@ -1,0 +1,18 @@
+<edu-modal
+  [title]="confirm.request()?.title ?? ''"
+  [icon]="confirm.request()?.danger ? 'trash' : 'info'"
+  [tone]="confirm.request()?.danger ? 'danger' : 'primary'"
+  [open]="open()"
+  (openChange)="!$event && confirm.answer(false)"
+>
+  <p class="publish-confirm">{{ confirm.request()?.message }}</p>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="confirm.answer(false)">Annuler</button>
+    <button type="button" class="btn" [class.btn-danger]="confirm.request()?.danger" (click)="confirm.answer(true)">
+      @if (confirm.request()?.danger) {
+        <edu-icon name="trash" />
+      }
+      {{ confirm.request()?.confirmLabel }}
+    </button>
+  </div>
+</edu-modal>

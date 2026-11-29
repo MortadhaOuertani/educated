@@ -10,7 +10,7 @@ export const MODULE_LABELS: Record<AppModule, string> = {
   SCOLARITE: 'Scolarité',
   PEDAGOGIE: 'Pédagogie',
   EMPLOIS_DU_TEMPS: 'Emplois du temps',
-  EXAMENS_NOTES: 'Examens et notes',
+  EXAMENS_NOTES: 'Examens et évaluations',
   STAGES: 'Stages',
   FINANCES: 'Finances',
   VIE_ETABLISSEMENT: "Vie de l'établissement",
@@ -77,9 +77,10 @@ export function emptyRule(targetType: string): TypeRule {
  * Every object the backend checks rights on, grouped by module, with the name staff know it by.
  * The codes are the backend's entity names (see @perm.can in the controllers).
  */
-export const ENTITY_GROUPS: { module: string; entities: { code: string; label: string }[] }[] = [
+export const ENTITY_GROUPS: { module: string; appModule: AppModule; entities: { code: string; label: string }[] }[] = [
   {
     module: 'Scolarité',
+    appModule: 'SCOLARITE',
     entities: [
       { code: 'Student', label: 'Apprenants' },
       { code: 'Guardian', label: 'Responsables (parents)' },
@@ -89,10 +90,12 @@ export const ENTITY_GROUPS: { module: string; entities: { code: string; label: s
       { code: 'ClassAssignment', label: 'Affectations aux classes' },
       { code: 'Sanction', label: 'Sanctions' },
       { code: 'DocumentRequest', label: 'Demandes de documents' },
+      { code: 'DocumentType', label: 'Types de documents' },
     ],
   },
   {
     module: 'Pédagogie',
+    appModule: 'PEDAGOGIE',
     entities: [
       { code: 'Teacher', label: 'Enseignants' },
       { code: 'TeacherGrade', label: 'Grades des enseignants' },
@@ -100,19 +103,25 @@ export const ENTITY_GROUPS: { module: string; entities: { code: string; label: s
       { code: 'TeachingAssignment', label: 'Affectations des cours (qui enseigne quoi)' },
       { code: 'Subject', label: 'Matières' },
       { code: 'StudyPlan', label: "Plans d'étude" },
+      { code: 'TeachingUnit', label: 'Unités' },
+      { code: 'StudyPlanSubject', label: 'Matières des unités' },
       { code: 'MakeUpRequest', label: 'Demandes de rattrapage' },
     ],
   },
   {
     module: 'Emplois du temps',
+    appModule: 'EMPLOIS_DU_TEMPS',
     entities: [
       { code: 'Timetable', label: 'Emplois du temps' },
       { code: 'TimeSlotTemplate', label: 'Créneaux horaires' },
-      { code: 'SessionOccurrence', label: 'Séances (annulation)' },
+      { code: 'SessionKind', label: 'Types séances' },
+      { code: 'SessionOccurrence', label: 'Séances (annulation, contrôle des créneaux)' },
+      { code: 'CalendarClosure', label: 'Calendrier universitaire (jours fériés, vacances)' },
     ],
   },
   {
     module: 'Assiduité',
+    appModule: 'SCOLARITE',
     entities: [
       { code: 'AttendanceSheet', label: "Fiches d'appel" },
       { code: 'AttendanceRecord', label: 'Présences des apprenants' },
@@ -122,16 +131,25 @@ export const ENTITY_GROUPS: { module: string; entities: { code: string; label: s
     ],
   },
   {
-    module: 'Examens et notes',
+    module: 'Examens',
+    appModule: 'EXAMENS_NOTES',
     entities: [
       { code: 'ExamSession', label: "Sessions d'examens" },
       { code: 'Exam', label: 'Épreuves' },
-      { code: 'GradeGrid', label: 'Grilles de notes' },
+    ],
+  },
+  {
+    module: 'Évaluations',
+    appModule: 'EXAMENS_NOTES',
+    entities: [
+      { code: 'GradeGrid', label: 'Évaluations et grilles de notes' },
+      { code: 'GradeEntry', label: 'Saisie des notes' },
       { code: 'ReportCard', label: 'Bulletins' },
     ],
   },
   {
     module: 'Stages',
+    appModule: 'STAGES',
     entities: [
       { code: 'Internship', label: 'Stages' },
       { code: 'InternshipNature', label: 'Natures de stage' },
@@ -143,6 +161,7 @@ export const ENTITY_GROUPS: { module: string; entities: { code: string; label: s
   },
   {
     module: 'Finances',
+    appModule: 'FINANCES',
     entities: [
       { code: 'FeeSchedule', label: 'Tarifs' },
       { code: 'StudentFeePlan', label: 'Plans de paiement' },
@@ -154,6 +173,7 @@ export const ENTITY_GROUPS: { module: string; entities: { code: string; label: s
   },
   {
     module: "Vie de l'établissement",
+    appModule: 'VIE_ETABLISSEMENT',
     entities: [
       { code: 'Survey', label: 'Sondages' },
       { code: 'CanteenMenu', label: 'Menus de la cantine' },
@@ -165,6 +185,7 @@ export const ENTITY_GROUPS: { module: string; entities: { code: string; label: s
   },
   {
     module: 'Communication',
+    appModule: 'COMMUNICATION',
     entities: [
       { code: 'Message', label: 'Messages' },
       { code: 'News', label: 'Actualités' },
@@ -172,10 +193,13 @@ export const ENTITY_GROUPS: { module: string; entities: { code: string; label: s
   },
   {
     module: 'Paramétrage',
+    appModule: 'PARAMETRAGE',
     entities: [
       { code: 'AcademicYear', label: 'Années et semestres' },
       { code: 'Cycle', label: 'Cycles' },
+      { code: 'Diploma', label: 'Diplômes' },
       { code: 'Program', label: 'Filières' },
+      { code: 'Specialization', label: 'Spécialités' },
       { code: 'StudyLevel', label: "Niveaux d'étude" },
       { code: 'SchoolClass', label: 'Classes' },
       { code: 'Room', label: 'Salles' },
@@ -183,13 +207,71 @@ export const ENTITY_GROUPS: { module: string; entities: { code: string; label: s
   },
   {
     module: 'Administration',
+    appModule: 'ADMINISTRATION',
     entities: [
+      { code: 'Establishment', label: 'Établissement (nom, logo)' },
       { code: 'UserAccount', label: 'Utilisateurs' },
       { code: 'Role', label: 'Rôles' },
       { code: 'RoleChangeRequest', label: 'Demandes de changement de rôle' },
     ],
   },
 ];
+
+/** The actions a role can be denied (the buttons that run them are hidden). */
+export const DENIABLE_ACTIONS = ['Payer', 'Annuler paiements'];
+
+export type Right = 'read' | 'write' | 'create' | 'delete';
+
+export const RIGHT_LABELS: Record<Right, string> = {
+  read: 'Voir',
+  write: 'Modifier, activer, publier',
+  create: 'Créer',
+  delete: 'Supprimer',
+};
+
+/** A copy of the rules with one right changed; an object whose rights are all inherited has no rule. */
+export function withRight(rules: TypeRule[], code: string, right: Right, state: string): TypeRule[] {
+  const before = rules.find((r) => r.targetType === code) ?? emptyRule(code);
+  const after = { ...before, [right]: state, ...(right === 'read' ? { navigate: state } : {}) };
+  const others = rules.filter((r) => r.targetType !== code);
+  const inherited = [after.read, after.write, after.create, after.delete, after.navigate].every((s) => s === 'INHERIT');
+  return inherited ? others : [...others, after];
+}
+
+/** The objects of a module (Assiduité counts as Scolarité, like in the menu). */
+export function entitiesOf(module: AppModule): string[] {
+  return ENTITY_GROUPS.filter((g) => g.appModule === module).flatMap((g) => g.entities.map((e) => e.code));
+}
+
+/** The module an object belongs to, or null when it is not in the catalogue. */
+export function moduleOf(code: string): AppModule | null {
+  return ENTITY_GROUPS.find((g) => g.entities.some((e) => e.code === code))?.appModule ?? null;
+}
+
+/**
+ * What the screens of a module also read in other modules (a student found by matricule in Finances, the classes
+ * and rooms in the timetables…). Checking the module gives these reads too, so its screens are not left half empty.
+ */
+export const RELATED_READS: Partial<Record<AppModule, string[]>> = {
+  SCOLARITE: ['AcademicYear', 'SchoolClass', 'StudyLevel'],
+  PEDAGOGIE: ['AcademicYear', 'SchoolClass', 'StudyLevel', 'Room'],
+  EMPLOIS_DU_TEMPS: ['AcademicYear', 'SchoolClass', 'Room', 'Teacher', 'TeachingAssignment'],
+  EXAMENS_NOTES: ['AcademicYear', 'SchoolClass', 'Room', 'Teacher', 'TeachingAssignment'],
+  STAGES: ['AcademicYear', 'Student', 'Teacher', 'Room'],
+  FINANCES: ['AcademicYear', 'Student', 'StudyLevel', 'Teacher'],
+  VIE_ETABLISSEMENT: ['Student'],
+  COMMUNICATION: ['AcademicYear', 'SchoolClass'],
+};
+
+/** True when a right only lets the role read and open the object (what checking a module adds). */
+export function isPlainRead(rule: TypeRule): boolean {
+  return rule.read === 'ALLOW' && rule.write === 'INHERIT' && rule.create === 'INHERIT' && rule.delete === 'INHERIT';
+}
+
+/** A new right that lets the role see an object: read and open it, the rest left to the default policy. */
+export function readRule(targetType: string): TypeRule {
+  return { ...emptyRule(targetType), read: 'ALLOW', navigate: 'ALLOW' };
+}
 
 /** The French name of an entity code, or the code itself when it is not in the catalogue. */
 export function entityLabel(code: string): string {

@@ -69,6 +69,10 @@ management:
       show-details: when-authorized
 
 unitek:
+  keycloak:
+    # Service account that creates sign-in accounts (Utilisateurs > Nouvel utilisateur); see infra/keycloak.
+    admin-client-id: unitek-admin
+    admin-client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:Dev-unitek-admin-7Qm2xR}
   cors:
     allowed-origins:
       - http://localhost:4200

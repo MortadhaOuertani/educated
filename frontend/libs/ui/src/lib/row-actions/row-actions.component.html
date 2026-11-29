@@ -1,0 +1,25 @@
+<div class="row-actions">
+  @for (a of shown(); track a.text) {
+    @if (a.link && !a.off) {
+      <a
+        [class]="'icon-btn tone-' + tones[a.kind]"
+        [routerLink]="$any(a.link)"
+        [attr.aria-label]="of() ? a.text + ' : ' + of() : a.text"
+        [title]="a.text"
+      >
+        <edu-icon [name]="icons[a.kind]" />
+      </a>
+    } @else {
+      <button
+        type="button"
+        [class]="'icon-btn tone-' + tones[a.kind]"
+        [disabled]="!!a.off"
+        [attr.aria-label]="of() ? a.text + ' : ' + of() : a.text"
+        [title]="a.off ? a.text + ' : ' + a.off : a.text"
+        (click)="a.run?.()"
+      >
+        <edu-icon [name]="icons[a.kind]" />
+      </button>
+    }
+  }
+</div>

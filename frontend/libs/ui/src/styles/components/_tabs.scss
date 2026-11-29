@@ -12,12 +12,14 @@
   display: inline-flex;
   align-items: center;
   gap: var(--edu-space-2);
+  margin-block-end: -1px;
   padding: var(--edu-space-2) var(--edu-space-3);
   border: none;
   border-block-end: 2px solid transparent;
   background: transparent;
   color: var(--edu-muted);
   font: inherit;
+  font-weight: 500;
   cursor: pointer;
 }
 

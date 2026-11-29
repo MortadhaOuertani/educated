@@ -1,5 +1,6 @@
 package tn.tekup.unitek.pedagogie.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,6 +16,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** A study plan (plan d'étude), e.g. ING-1-INFO-Semestre 1. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "study_plan", schema = "pedagogie")
 public class StudyPlan extends TenantEntity {
 

@@ -10,6 +10,7 @@ import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import org.hibernate.annotations.Generated;
 import org.springframework.data.annotation.CreatedBy;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedBy;
@@ -42,8 +43,17 @@ public abstract class BaseEntity {
     @Version
     private Long version;
 
+    /** Its number in its table, given by the database in creation order (« # » in the lists). */
+    @Generated
+    @Column(insertable = false, updatable = false)
+    private Long recordNumber;
+
     public UUID getId() {
         return id;
+    }
+
+    public Long getRecordNumber() {
+        return recordNumber;
     }
 
     public Instant getCreatedAt() {

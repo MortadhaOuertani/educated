@@ -72,6 +72,22 @@ public class FeeService {
         return schedules.save(schedule);
     }
 
+    /** Changes a fee; the plans already given to students keep their amounts. */
+    public FeeSchedule updateSchedule(UUID id, UUID studyLevelId, FeeType type, BigDecimal amount, int installmentsCount) {
+        FeeSchedule schedule = schedules.findById(id).orElseThrow(() -> new NotFoundException("FeeSchedule", id));
+        if (!parametrage.studyLevelExists(studyLevelId)) {
+            throw new NotFoundException("StudyLevel", studyLevelId);
+        }
+        if (amount.signum() <= 0 || installmentsCount < 1 || installmentsCount > 12) {
+            throw new BusinessRuleException("feeSchedule.amount", "Give a positive amount and 1 to 12 installments.");
+        }
+        schedule.setStudyLevelId(studyLevelId);
+        schedule.setFeeType(type);
+        schedule.setAmount(Money.tnd(amount));
+        schedule.setInstallmentsCount(installmentsCount);
+        return schedule;
+    }
+
     @Transactional(readOnly = true)
     public List<StudentFeePlan> plansOf(UUID studentId) {
         return plans.findAllByStudentIdOrderByCreatedAtDesc(studentId);

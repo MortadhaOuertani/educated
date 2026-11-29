@@ -51,15 +51,15 @@ class AttendanceViews {
     record AbsencesDto(List<AbsenceLineDto> absences, List<StatisticDto> statistics) {
     }
 
-    record AbsenceRequestDto(UUID id, UUID studentId, String matricule, String fullName, LocalDateTime fromDateTime,
+    record AbsenceRequestDto(UUID id, Long recordNumber, UUID studentId, String matricule, String fullName, LocalDateTime fromDateTime,
             LocalDateTime toDateTime, String reason, boolean hasProof, RequestStatus status, Instant reviewedAt,
             Instant createdAt) {
     }
 
-    record TeacherHoursDto(UUID id, UUID sessionId, LocalDate sessionDate, Integer weekNumber, String status,
+    record TeacherHoursDto(UUID id, Long recordNumber, UUID sessionId, LocalDate sessionDate, Integer weekNumber, String status,
             BigDecimal hours, boolean validated, Instant validatedAt) {
         static TeacherHoursDto from(TeacherAttendance t) {
-            return new TeacherHoursDto(t.getId(), t.getSessionOccurrenceId(), t.getSessionDate(), t.getWeekNumber(),
+            return new TeacherHoursDto(t.getId(), t.getRecordNumber(), t.getSessionOccurrenceId(), t.getSessionDate(), t.getWeekNumber(),
                     t.getStatus().name(), t.getHours(), t.isValidated(), t.getValidatedAt());
         }
     }
@@ -102,7 +102,7 @@ class AttendanceViews {
 
     AbsenceRequestDto request(StudentAbsenceRequest r) {
         Optional<StudentInfo> student = students.findStudent(r.getStudentId());
-        return new AbsenceRequestDto(r.getId(), r.getStudentId(), student.map(StudentInfo::matricule).orElse(null),
+        return new AbsenceRequestDto(r.getId(), r.getRecordNumber(), r.getStudentId(), student.map(StudentInfo::matricule).orElse(null),
                 student.map(StudentInfo::fullName).orElse(null), r.getFromDateTime(), r.getToDateTime(),
                 r.getReason(), r.getProofFileId() != null, r.getStatus(), r.getReviewedAt(), r.getCreatedAt());
     }

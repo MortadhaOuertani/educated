@@ -6,6 +6,12 @@ import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import org.springframework.data.domain.Sort;
+import tn.tekup.unitek.shared.web.ListQuery;
+import tn.tekup.unitek.finances.domain.FeeScheduleRepository;
+import tn.tekup.unitek.finances.domain.InstallmentRepository;
+import tn.tekup.unitek.finances.domain.TeacherPaymentRepository;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -13,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -60,8 +67,30 @@ class FinancesController {
     private final TeacherPaymentService teacherPayments;
     private final FinanceViews views;
 
+    private final FeeScheduleRepository scheduleRepository;
+    private final InstallmentRepository installmentRepository;
+    private final TeacherPaymentRepository teacherPaymentRepository;
+
+    // What each list can be filtered and sorted on (query key -> entity field); q searches the listed fields.
+    private static final ListQuery.Shape SCHEDULES = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "academicYearId", "academicYearId", "studyLevelId", "studyLevelId",
+                    "feeType", "feeType", "amount", "amount.amount", "installmentsCount", "installmentsCount"),
+            List.of(), Sort.by("feeType"));
+    private static final ListQuery.Shape INSTALLMENTS = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "status", "status", "dueDate", "dueDate",
+                    "installmentNumber", "installmentNumber", "studentId", "feePlan.studentId"),
+            List.of(), Sort.by("dueDate"));
+    private static final ListQuery.Shape TEACHER_PAYMENTS = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "teacherId", "teacherId", "status", "status",
+                    "periodFrom", "periodFrom", "periodTo", "periodTo", "totalHours", "totalHours"),
+            List.of(), Sort.by(Sort.Direction.DESC, "createdAt"));
+
     FinancesController(FeeService fees, PaymentService payments, TeacherPaymentService teacherPayments,
-            FinanceViews views) {
+            FinanceViews views, FeeScheduleRepository scheduleRepository, InstallmentRepository installmentRepository,
+            TeacherPaymentRepository teacherPaymentRepository) {
+        this.scheduleRepository = scheduleRepository;
+        this.installmentRepository = installmentRepository;
+        this.teacherPaymentRepository = teacherPaymentRepository;
         this.fees = fees;
         this.payments = payments;
         this.teacherPayments = teacherPayments;
@@ -70,8 +99,16 @@ class FinancesController {
 
     @GetMapping("/fee-schedules")
     @PreAuthorize("@perm.can('FeeSchedule', 'READ')")
-    List<FeeScheduleDto> feeSchedules(@RequestParam UUID academicYearId) {
-        return fees.schedulesOf(academicYearId).stream().map(FeeScheduleDto::from).toList();
+    @Transactional(readOnly = true)
+    Object feeSchedules(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(scheduleRepository, SCHEDULES, FeeScheduleDto::from);
+    }
+
+    @PutMapping("/fee-schedules/{id}")
+    @PreAuthorize("@perm.can('FeeSchedule', 'WRITE')")
+    FeeScheduleDto updateFeeSchedule(@PathVariable UUID id, @Valid @RequestBody FeeScheduleRequest r) {
+        return FeeScheduleDto.from(fees.updateSchedule(id, r.studyLevelId(), r.feeType(), r.amount(),
+                r.installmentsCount()));
     }
 
     @PostMapping("/fee-schedules")
@@ -110,8 +147,10 @@ class FinancesController {
     @GetMapping("/installments/overdue")
     @PreAuthorize("@perm.can('Installment', 'READ')")
     @Transactional
-    List<InstallmentDto> overdue() {
-        return payments.overdue().stream().map(i -> views.installment(i, true)).toList();
+    Object overdue(@RequestParam Map<String, String> params) {
+        payments.overdue(); // marks the late, unpaid installments OVERDUE
+        return ListQuery.of(params).with("status", "OVERDUE")
+                .answer(installmentRepository, INSTALLMENTS, i -> views.installment(i, true));
     }
 
     @PostMapping("/installments/{id}/reminders")
@@ -125,8 +164,8 @@ class FinancesController {
     @GetMapping("/teacher-payments")
     @PreAuthorize("@perm.can('TeacherPayment', 'READ')")
     @Transactional(readOnly = true)
-    List<TeacherPaymentDto> teacherPayments(@RequestParam(required = false) UUID teacherId) {
-        return teacherPayments.list(teacherId).stream().map(views::teacherPayment).toList();
+    Object teacherPayments(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(teacherPaymentRepository, TEACHER_PAYMENTS, views::teacherPayment);
     }
 
     @PostMapping("/teacher-payments")

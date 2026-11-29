@@ -1,5 +1,7 @@
 package tn.tekup.unitek.parametrage.domain;
 
+import tn.tekup.unitek.shared.domain.Activable;
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -12,8 +14,9 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** A room used by timetables, exams and juries. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "room", schema = "parametrage")
-public class Room extends TenantEntity {
+public class Room extends TenantEntity implements Activable {
 
     @Column(nullable = false, length = 20)
     private String code;

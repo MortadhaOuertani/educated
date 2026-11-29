@@ -1,5 +1,6 @@
 package tn.tekup.unitek.communication.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -18,6 +19,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** A message to learners, guardians or teachers (app notification, SMS, e-mail). */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "message", schema = "communication")
 public class Message extends TenantEntity {
 

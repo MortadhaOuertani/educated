@@ -31,6 +31,7 @@ import tn.tekup.unitek.pedagogie.api.TeachingDirectory;
 import tn.tekup.unitek.scolarite.api.StudentDirectory;
 import tn.tekup.unitek.shared.domain.AssessmentType;
 import tn.tekup.unitek.shared.web.BusinessRuleException;
+import tn.tekup.unitek.shared.web.NotFoundException;
 
 /**
  * Bulletins. From the published grids of a class and a period:
@@ -145,6 +146,25 @@ public class ReportCardService {
     @Transactional(readOnly = true)
     public List<SubjectResult> resultsOf(UUID reportCardId) {
         return subjectResults.findAllByReportCard_Id(reportCardId);
+    }
+
+    /** Publishes one student's card, or takes it back. */
+    public ReportCard setPublished(UUID id, boolean published) {
+        ReportCard card = reportCards.findById(id).orElseThrow(() -> new NotFoundException("ReportCard", id));
+        if (published && !card.isPublished()) {
+            students.currentClassId(card.getStudentId()).ifPresent(classId -> events.publishEvent(
+                    new ReportCardsPublished(card.getEstablishmentId(), classId, card.getAcademicPeriodId(),
+                            List.of(card.getStudentId()))));
+        }
+        card.setPublished(published);
+        return card;
+    }
+
+    /** Takes back every card of the class and period. */
+    public List<ReportCard> unpublish(UUID schoolClassId, UUID academicPeriodId) {
+        List<ReportCard> cards = reportCardsOf(schoolClassId, academicPeriodId);
+        cards.forEach(card -> card.setPublished(false));
+        return cards;
     }
 
     public List<ReportCard> publish(UUID schoolClassId, UUID academicPeriodId) {

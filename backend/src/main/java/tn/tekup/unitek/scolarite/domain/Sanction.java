@@ -1,5 +1,6 @@
 package tn.tekup.unitek.scolarite.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -15,6 +16,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** A disciplinary sanction, including exclusions. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "sanction", schema = "scolarite")
 public class Sanction extends TenantEntity {
 

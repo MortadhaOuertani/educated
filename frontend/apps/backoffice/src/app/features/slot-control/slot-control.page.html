@@ -1,0 +1,212 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>Contrôle des créneaux</h1>
+    @if (report(); as r) {
+      <p>
+        @if (toFix() > 0) {
+          <strong>{{ toFix() }} créneau(x) à corriger</strong> sur {{ r.scheduled }} séances planifiées du
+        } @else {
+          Tout est en ordre : {{ r.scheduled }} séances planifiées du
+        }
+        {{ r.from | date: 'd MMM' }} au {{ r.to | date: 'd MMM y' }}.
+      </p>
+    }
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-secondary" routerLink="/emplois-du-temps"
+      ><edu-icon name="calendar" /> Ouvrir les emplois du temps</a
+    >
+  </div>
+</header>
+
+<div class="period-bar" role="radiogroup" aria-label="Période">
+  @for (p of presets; track p.value) {
+    <button
+      type="button"
+      class="chip-toggle"
+      role="radio"
+      [attr.aria-checked]="preset() === p.value"
+      [class.on]="preset() === p.value"
+      (click)="choose(p.value)"
+    >
+      {{ p.label }}
+    </button>
+  }
+  @if (preset() === 'custom') {
+    <label class="visually-hidden" for="from">Du</label>
+    <input id="from" type="date" [(ngModel)]="from" (change)="load()" />
+    <label class="visually-hidden" for="to">Au</label>
+    <input id="to" type="date" [(ngModel)]="to" [min]="from" (change)="load()" />
+  }
+</div>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+
+<div class="control-tiles" role="tablist" aria-label="À corriger">
+  @for (t of tiles; track t.view) {
+    <button
+      type="button"
+      role="tab"
+      class="control-tile"
+      [class.on]="view() === t.view"
+      [class.bad]="t.tone === 'bad' && counts()[t.view] > 0"
+      [class.warn]="t.tone === 'warn' && counts()[t.view] > 0"
+      [attr.aria-selected]="view() === t.view"
+      (click)="view.set(t.view)"
+    >
+      <span class="control-tile-value">{{ loading() ? '…' : counts()[t.view] }}</span>
+      <span class="control-tile-label">{{ t.label }}</span>
+    </button>
+  }
+</div>
+
+@if (isConflictView()) {
+  <div class="control-layout">
+    <section class="list-panel" [attr.aria-label]="kindLabel().title">
+      <div class="panel-head">
+        <h2>
+          {{ kindLabel().title }} <span class="page-count">{{ conflictsOfView().length }}</span>
+        </h2>
+      </div>
+      @for (g of groups(); track g.label) {
+        <div class="conflict-group">
+          <h3>
+            {{ kindLabel().resource }} {{ g.label }}
+            <span class="badge badge-danger">{{ g.conflicts.length }} conflit(s)</span>
+          </h3>
+          <ul class="conflict-list">
+            @for (c of g.conflicts; track c.first.id + c.second.id + c.kind) {
+              <li class="conflict">
+                <div class="conflict-when">
+                  <strong>{{ c.date | date: 'EEE d MMM' }}</strong>
+                  <span class="badge badge-warning">{{ overlap(c) }}</span>
+                </div>
+                <div class="conflict-pair">
+                  @for (s of [c.first, c.second]; track s.id) {
+                    <div class="conflict-session">
+                      <span class="conflict-time">{{ time(s.startTime) }}–{{ time(s.endTime) }}</span>
+                      <span class="conflict-text">
+                        <strong>{{ s.classCode }}</strong> · {{ s.subjectName }}
+                        <span class="cell-person-detail"
+                          >{{ s.teacherName ?? 'Sans enseignant' }} · salle {{ s.roomCode ?? '—' }}</span
+                        >
+                      </span>
+                    </div>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        </div>
+      } @empty {
+        @if (loading()) {
+          <p class="list-empty">Vérification…</p>
+        } @else {
+          <edu-empty-state icon="approve" title="Aucun conflit sur cette période" />
+        }
+      }
+    </section>
+
+    <aside class="control-side">
+      @if (groups().length > 0) {
+        <section class="panel">
+          <div class="panel-head"><h2>Où ça coince</h2></div>
+          <ul class="rank-list">
+            @for (g of groups().slice(0, 6); track g.label) {
+              <li>
+                <span>{{ g.label }}</span
+                ><strong>{{ g.conflicts.length }}</strong>
+              </li>
+            }
+          </ul>
+        </section>
+        <section class="panel">
+          <div class="panel-head"><h2>Par jour</h2></div>
+          <div class="day-bars">
+            @for (d of days(); track d.day) {
+              <div class="day-bar">
+                <span class="day-bar-value">{{ d.count || '' }}</span>
+                <span class="day-bar-fill" [style.height.%]="(d.count / maxDay()) * 100"></span>
+                <span class="day-bar-label">{{ d.day }}</span>
+              </div>
+            }
+          </div>
+        </section>
+      }
+      <section class="panel">
+        <div class="panel-head"><h2>Comment corriger</h2></div>
+        <div class="panel-body how-to">
+          <p>
+            <strong>Déplacer</strong> l'une des deux séances sur un créneau libre, dans l'emploi du temps de la classe.
+          </p>
+          <p><strong>Changer de salle</strong> si deux classes partagent la même salle au même moment.</p>
+          <p><strong>Annuler</strong> la séance en trop si elle a été créée deux fois.</p>
+        </div>
+      </section>
+    </aside>
+  </div>
+} @else {
+  <section
+    class="list-panel"
+    [attr.aria-label]="view() === 'NO_TEACHER' ? 'Séances sans enseignant' : 'Séances sans salle'"
+  >
+    <edu-filter-bar [fields]="sessionFields" [(values)]="sessionFilters" placeholder="Rechercher une séance">
+      <span class="filter-result">{{ sessionsOfView().length }} séance(s)</span>
+    </edu-filter-bar>
+    <div class="table-scroll">
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Horaire</th>
+            <th scope="col">Classe</th>
+            <th scope="col">Matière</th>
+            <th scope="col">Enseignant</th>
+            <th scope="col">Salle</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of sessionsOfView(); track s.id) {
+            <tr>
+              <td>{{ s.date | date: 'EEE d MMM' }}</td>
+              <td class="time">{{ time(s.startTime) }} – {{ time(s.endTime) }}</td>
+              <td>{{ s.classCode }}</td>
+              <td>{{ s.subjectName }}</td>
+              <td>
+                @if (s.teacherName) {
+                  {{ s.teacherName }}
+                } @else {
+                  <span class="badge badge-warning">À affecter</span>
+                }
+              </td>
+              <td>
+                @if (s.roomCode) {
+                  {{ s.roomCode }}
+                } @else {
+                  <span class="badge badge-warning">À définir</span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="list-empty">
+                <edu-empty-state icon="approve" title="Aucune séance à corriger" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <footer class="list-foot">
+      <span>
+        {{
+          view() === 'NO_TEACHER'
+            ? "Donnez un enseignant à la matière dans Plans d'étude et affectations."
+            : "Choisissez une salle pour le créneau dans l'emploi du temps de la classe."
+        }}
+      </span>
+    </footer>
+  </section>
+}

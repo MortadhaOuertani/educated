@@ -184,6 +184,26 @@ describe('SessionService', () => {
     expect(session.error()).toContain('Keycloak');
   });
 
+  it('opens a new sign-in page when the last one expired, and clears the error from the address', async () => {
+    window.history.replaceState(null, '', '/?error=temporarily_unavailable&error_description=authentication_expired');
+    oauth.loadDiscoveryDocumentAndLogin.mockClear();
+    const started = session.start();
+    await flushProfile(agent);
+    await started;
+    expect(oauth.loadDiscoveryDocumentAndLogin).toHaveBeenCalled();
+    expect(window.location.search).toBe('');
+    expect(session.status()).toBe('ready');
+  });
+
+  it('shows any other sign-in error without asking Keycloak again, and lets a reload retry', async () => {
+    window.history.replaceState(null, '', '/?error=access_denied');
+    oauth.loadDiscoveryDocumentAndLogin.mockClear();
+    await session.start();
+    expect(oauth.loadDiscoveryDocumentAndLogin).not.toHaveBeenCalled();
+    expect(session.error()).toContain('access_denied');
+    expect(window.location.search).toBe('');
+  });
+
   it('reports a backend that cannot be reached after signing in', async () => {
     const started = session.start();
     await Promise.resolve();

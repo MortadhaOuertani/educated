@@ -1,5 +1,6 @@
 package tn.tekup.unitek.shared.files;
 
+import java.util.Optional;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.DigestInputStream;
@@ -38,6 +39,8 @@ public class FileStorage {
     public static final long MAX_PROOF_BYTES = 5L * 1024 * 1024;
     public static final long MAX_MESSAGE_ATTACHMENT_BYTES = 20L * 1024 * 1024;
     public static final long MAX_MATERIAL_BYTES = 50L * 1024 * 1024;
+
+    public static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
 
     public static final Set<String> PROOF_TYPES = Set.of("application/pdf", "image/jpeg", "image/png");
 
@@ -112,6 +115,15 @@ public class FileStorage {
                         .build())
                 .build();
         return presigner.presignGetObject(request).url().toString();
+    }
+
+    /** A link that shows an image (a logo); empty when the file is not in the current establishment. */
+    @Transactional(readOnly = true)
+    public Optional<String> imageUrl(UUID fileId, Duration validity) {
+        return repository.findById(fileId).map(file -> presigner.presignGetObject(GetObjectPresignRequest.builder()
+                .signatureDuration(validity)
+                .getObjectRequest(GetObjectRequest.builder().bucket(bucket).key(file.getStorageKey()).build())
+                .build()).url().toString());
     }
 
     @Transactional(readOnly = true)

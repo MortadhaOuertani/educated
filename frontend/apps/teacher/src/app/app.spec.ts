@@ -33,7 +33,7 @@ describe('teacher portal', () => {
       providers: [
         provideRouter([]),
         { provide: SessionService, useValue: fakeSession(personType) },
-        { provide: ApiService, useValue: { get: () => of({ count: 0 }) } },
+        { provide: ApiService, useValue: { get: (path: string) => of(path.endsWith('count') ? { count: 0 } : []) } },
         {
           provide: LiveService,
           useValue: {

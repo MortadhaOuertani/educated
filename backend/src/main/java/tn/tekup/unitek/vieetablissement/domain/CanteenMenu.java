@@ -1,5 +1,6 @@
 package tn.tekup.unitek.vieetablissement.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -11,6 +12,7 @@ import tn.tekup.unitek.shared.domain.Money;
 import tn.tekup.unitek.shared.domain.TenantEntity;
 
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "canteen_menu", schema = "vieetablissement")
 public class CanteenMenu extends TenantEntity {
 

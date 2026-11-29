@@ -6,6 +6,10 @@ import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import org.springframework.data.domain.Sort;
+import tn.tekup.unitek.shared.web.ListQuery;
+import tn.tekup.unitek.assiduite.domain.StudentAbsenceRequestRepository;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -64,8 +68,16 @@ class AttendanceController {
     private final TeacherHoursService teacherHours;
     private final AttendanceViews views;
 
+    private final StudentAbsenceRequestRepository requestRepository;
+
+    private static final ListQuery.Shape REQUESTS = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "status", "status", "studentId", "studentId",
+                    "fromDateTime", "fromDateTime", "toDateTime", "toDateTime", "createdAt", "createdAt"),
+            List.of("reason"), Sort.by(Sort.Direction.DESC, "createdAt"));
+
     AttendanceController(AttendanceService attendance, AbsenceRequestService absenceRequests,
-            TeacherHoursService teacherHours, AttendanceViews views) {
+            TeacherHoursService teacherHours, AttendanceViews views, StudentAbsenceRequestRepository requestRepository) {
+        this.requestRepository = requestRepository;
         this.attendance = attendance;
         this.absenceRequests = absenceRequests;
         this.teacherHours = teacherHours;
@@ -109,8 +121,8 @@ class AttendanceController {
     @GetMapping("/absence-requests")
     @PreAuthorize("@perm.can('StudentAbsenceRequest', 'READ')")
     @Transactional(readOnly = true)
-    List<AbsenceRequestDto> absenceRequests(@RequestParam(required = false) RequestStatus status) {
-        return absenceRequests.list(status).stream().map(views::request).toList();
+    Object absenceRequests(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(requestRepository, REQUESTS, views::request);
     }
 
     @PatchMapping("/absence-requests/{id}")

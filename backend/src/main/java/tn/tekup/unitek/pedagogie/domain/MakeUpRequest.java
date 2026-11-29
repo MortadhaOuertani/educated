@@ -8,6 +8,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.SQLRestriction;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -16,6 +17,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** Séance de rattrapage requested by a teacher. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "make_up_request", schema = "pedagogie")
 public class MakeUpRequest extends TenantEntity {
 

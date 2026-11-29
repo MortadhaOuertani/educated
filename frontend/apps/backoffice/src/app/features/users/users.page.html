@@ -1,53 +1,260 @@
-<h1>Utilisateurs</h1>
-<div class="actions">
-  <input name="search" [(ngModel)]="search" (keyup.enter)="load()" placeholder="Identifiant ou e-mail" />
-  <button type="button" class="btn btn-secondary" (click)="load()">Rechercher</button>
-</div>
-@if (message()) {
-  <p [class]="messageIsError() ? 'edu-error' : 'edu-success'">{{ message() }}</p>
-}
-<table class="data">
-  <thead>
-    <tr>
-      <th>Identifiant</th>
-      <th>E-mail</th>
-      <th>Type</th>
-      <th>Actif</th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-    @for (u of users(); track u.id) {
-      <tr>
-        <td>{{ u.username }}</td>
-        <td>{{ u.email }}</td>
-        <td>{{ personTypes[u.personType ?? ''] ?? '—' }}</td>
-        <td>{{ u.active ? 'Oui' : 'Non' }}</td>
-        <td>
-          <button type="button" class="btn btn-secondary" (click)="open(u)">Rôles</button>
-        </td>
-      </tr>
-    }
-  </tbody>
-</table>
+<edu-admin-head
+  icon="users"
+  title="Utilisateurs"
+  hint="Les comptes de connexion, leurs rôles et leur accès."
+  [figures]="figures()"
+  [chosen]="$any(filters()['personType'] ?? '')"
+  (pick)="filters.set({ personType: $event })"
+>
+  @if (canCreate) {
+    <button type="button" class="btn" (click)="startCreate()"><edu-icon name="plus" /> Nouvel utilisateur</button>
+  }
+</edu-admin-head>
 
-@if (selected(); as s) {
-  <section class="card" aria-labelledby="user-title">
-    <header class="card-header">
-      <h2 id="user-title">{{ s.user.username }}</h2>
-      @if (s.user.active) {
-        <span class="badge badge-success">Actif</span>
-      } @else {
-        <span class="badge badge-danger">Désactivé</span>
+@if (message()) {
+  <p [class]="messageIsError() ? 'edu-error' : 'edu-success'" role="status">{{ message() }}</p>
+}
+
+<section class="list-panel" aria-label="Liste des comptes">
+  <edu-filter-bar [fields]="filterFields" [(values)]="filters" placeholder="Rechercher un compte">
+    @if (users()) {
+      <span class="filter-result">{{ shown().length }} sur {{ users()?.length }}</span>
+    }
+  </edu-filter-bar>
+
+  @if (!users()) {
+    <div class="rv-loading" role="status" aria-label="Chargement">
+      @for (line of [1, 2, 3]; track line) {
+        <span></span>
       }
-    </header>
-    <h3>Rôles</h3>
-    <ul class="edu-list">
+    </div>
+  } @else if (shown().length === 0) {
+    <edu-empty-state icon="users" title="Aucun compte" hint="Aucun compte ne correspond à ces filtres." />
+  } @else {
+    <ul class="adm-cards">
+      @for (u of shown(); track u.id) {
+        <li class="adm-card" [class.is-off]="!u.active">
+          <div class="adm-card-top">
+            <span class="adm-mark" aria-hidden="true">{{ u.username.slice(0, 2) | uppercase }}</span>
+            <div>
+              <h2>{{ u.username }}</h2>
+              <span>{{ u.email ?? 'Sans e-mail' }}</span>
+            </div>
+            <span class="badge" [class.badge-success]="u.active" [class.badge-danger]="!u.active">{{
+              u.active ? 'Actif' : 'Désactivé'
+            }}</span>
+          </div>
+          <div class="adm-chips">
+            @for (r of u.roles ?? []; track r) {
+              <span>{{ r }}</span>
+            } @empty {
+              <span class="is-none">Aucun rôle</span>
+            }
+          </div>
+          <dl class="adm-facts">
+            <div>
+              <dt>Type</dt>
+              <dd>{{ personTypes[u.personType ?? ''] ?? 'Système' }}</dd>
+            </div>
+            <div>
+              <dt>Dernière connexion</dt>
+              <dd>{{ u.lastLoginAt ? (u.lastLoginAt | date: 'd MMM y, HH:mm') : 'Jamais' }}</dd>
+            </div>
+          </dl>
+          <edu-row-actions [actions]="userActions(u)" [of]="u.username" />
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+<edu-modal icon="edit" title="Modifier le compte" [open]="!!edited()" (openChange)="edited.set(null)">
+  @if (edited(); as u) {
+    <form id="edit-user-form" class="form" (ngSubmit)="saveUser(u)">
+      <p class="edu-muted field-wide">
+        Compte <strong>{{ u.username }}</strong
+        >. Laissez le nom ou le prénom vide pour ne pas le changer.
+      </p>
+      <div class="field field-wide">
+        <label for="edit-email">E-mail</label>
+        <input id="edit-email" name="email" type="email" [(ngModel)]="editForm.email" required autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="edit-last">Nom</label>
+        <input id="edit-last" name="lastName" [(ngModel)]="editForm.lastName" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="edit-first">Prénom</label>
+        <input id="edit-first" name="firstName" [(ngModel)]="editForm.firstName" autocomplete="off" />
+      </div>
+    </form>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="edited.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="edit-user-form" [disabled]="!editForm.email">Enregistrer</button>
+  </div>
+</edu-modal>
+
+<edu-modal icon="key" title="Nouveau mot de passe" [open]="!!newPassword()" (openChange)="newPassword.set(null)">
+  @if (newPassword(); as p) {
+    <p>
+      Mot de passe provisoire de <strong>{{ p.username }}</strong
+      >, à changer à la prochaine connexion. Il ne sera plus affiché.
+    </p>
+    <div class="secret">
+      <span>{{ p.password }}</span>
+      <button
+        type="button"
+        class="icon-btn icon-btn-primary"
+        (click)="copyPassword(p.password)"
+        aria-label="Copier le mot de passe"
+        title="Copier"
+      >
+        <edu-icon [name]="copied() ? 'approve' : 'copy'" />
+      </button>
+    </div>
+  }
+  <div modalFoot>
+    <button type="button" class="btn" (click)="newPassword.set(null)">Terminé</button>
+  </div>
+</edu-modal>
+
+<edu-modal icon="plus" title="Nouvel utilisateur" size="wide" [(open)]="creating">
+  <form id="new-user-form" class="form" (ngSubmit)="create()">
+    <div class="field">
+      <label for="new-type">Type de compte</label>
+      <select id="new-type" name="personType" [(ngModel)]="newUser.personType" (ngModelChange)="onTypeChange()">
+        <option value="STAFF">Personnel (administration)</option>
+        <option value="TEACHER">Enseignant</option>
+        <option value="STUDENT">Apprenant</option>
+      </select>
+    </div>
+    @if (newUser.personType === 'STUDENT') {
+      <div class="field">
+        <label for="new-student-search">Chercher l'apprenant</label>
+        <input
+          id="new-student-search"
+          name="studentSearch"
+          type="search"
+          [(ngModel)]="studentSearch"
+          (keydown.enter)="$event.preventDefault(); searchStudents()"
+          (change)="searchStudents()"
+          placeholder="Nom ou matricule"
+        />
+      </div>
+    }
+    @if (newUser.personType !== 'STAFF') {
+      <div class="field field-wide">
+        <label for="new-person">{{ newUser.personType === 'TEACHER' ? 'Enseignant' : 'Apprenant' }}</label>
+        <edu-combobox
+          inputId="new-person"
+          name="personId"
+          [(ngModel)]="newUser.personId"
+          (ngModelChange)="onPersonChange()"
+          required
+        >
+          <option value="">Choisir…</option>
+          @for (p of people(); track p.id) {
+            <option [value]="p.id">{{ p.label }}</option>
+          }
+        </edu-combobox>
+      </div>
+    }
+    <div class="field">
+      <label for="new-lastname">Nom</label>
+      <input id="new-lastname" name="lastName" [(ngModel)]="newUser.lastName" required autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="new-firstname">Prénom</label>
+      <input id="new-firstname" name="firstName" [(ngModel)]="newUser.firstName" required autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="new-username">Identifiant de connexion</label>
+      <input
+        id="new-username"
+        name="username"
+        [(ngModel)]="newUser.username"
+        required
+        pattern="[a-zA-Z0-9._\-]+"
+        placeholder="prenom.nom"
+        autocomplete="off"
+      />
+    </div>
+    <div class="field">
+      <label for="new-email">E-mail</label>
+      <input id="new-email" name="email" type="email" [(ngModel)]="newUser.email" required autocomplete="off" />
+    </div>
+    <div class="field field-wide">
+      <label for="new-role">Premier rôle (facultatif)</label>
+      <edu-combobox inputId="new-role" name="roleId" [(ngModel)]="newUser.roleId">
+        <option value="">Aucun pour l'instant</option>
+        @for (r of roles(); track r.id) {
+          <option [value]="r.id">{{ r.name }}</option>
+        }
+      </edu-combobox>
+    </div>
+    <p class="edu-muted field-wide">
+      Le compte de connexion est créé dans Keycloak avec un mot de passe provisoire, à changer à la première connexion.
+    </p>
+    @if (createError()) {
+      <p class="edu-error field-wide" role="alert">{{ createError() }}</p>
+    }
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="creating.set(false)">Annuler</button>
+    <button type="submit" class="btn" form="new-user-form" [disabled]="!canSubmit() || saving()">
+      {{ saving() ? 'Création…' : 'Créer le compte' }}
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal icon="key" title="Compte créé" [(open)]="createdOpen">
+  @if (created(); as c) {
+    <p>
+      Le compte <strong>{{ c.user.username }}</strong> est prêt. Donnez ce mot de passe provisoire à la personne : il ne
+      sera plus affiché.
+    </p>
+    <div class="secret">
+      <span>{{ c.temporaryPassword }}</span>
+      <button
+        type="button"
+        class="icon-btn icon-btn-primary"
+        (click)="copyPassword(c.temporaryPassword)"
+        aria-label="Copier le mot de passe"
+        title="Copier"
+      >
+        <edu-icon [name]="copied() ? 'approve' : 'copy'" />
+      </button>
+    </div>
+    @if (c.pendingRole) {
+      <p class="edu-muted">Le rôle « {{ c.pendingRole.roleName }} » attend l'approbation d'un Super Admin.</p>
+    }
+  }
+  <div modalFoot>
+    <button type="button" class="btn" (click)="createdOpen.set(false)">Terminé</button>
+  </div>
+</edu-modal>
+
+<edu-modal icon="key" [title]="'Rôles de ' + (selected()?.user?.username ?? '')" [(open)]="rolesOpen">
+  @if (selected(); as s) {
+    @if (message() && rolesOpen()) {
+      <p [class]="messageIsError() ? 'edu-error' : 'edu-success'" role="status">{{ message() }}</p>
+    }
+    <ul class="edu-list role-list">
       @for (r of s.roles; track r.id) {
         <li>
-          {{ r.name }}
+          <edu-icon name="key" />
+          <span class="role-list-name">{{ r.name }}</span>
           @if (canWrite) {
-            <button type="button" class="btn btn-secondary" (click)="removeRole(s, r)">Retirer</button>
+            <button
+              type="button"
+              class="icon-btn icon-btn-danger"
+              (click)="removeRole(s, r)"
+              [attr.aria-label]="'Retirer le rôle ' + r.name"
+              title="Retirer"
+            >
+              <edu-icon name="trash" />
+            </button>
           }
         </li>
       } @empty {
@@ -55,26 +262,23 @@
       }
     </ul>
     @if (canWrite) {
-      <div class="actions">
+      <form class="inline-form" (ngSubmit)="assign(s.user)">
         <label class="visually-hidden" for="role-to-give">Rôle à attribuer</label>
-        <select id="role-to-give" name="role" [(ngModel)]="roleId">
-          <option value="">Choisir un rôle…</option>
+        <edu-combobox inputId="role-to-give" name="role" [(ngModel)]="roleId">
+          <option value="">Attribuer un rôle…</option>
           @for (r of roles(); track r.id) {
             <option [value]="r.id">{{ r.name }}</option>
           }
-        </select>
-        <button type="button" class="btn" [disabled]="!roleId" (click)="assign(s.user)">Attribuer</button>
-      </div>
+        </edu-combobox>
+        <button type="submit" class="btn" [disabled]="!roleId"><edu-icon name="plus" /> Attribuer</button>
+      </form>
       <p class="edu-muted">
-        Un rôle administratif demande l'accord d'un second Super Admin. Personne ne peut modifier ses propres rôles.
+        Un rôle administratif donné par un Super Admin s'applique tout de suite ; sinon un Super Admin doit l'approuver.
+        Personne ne peut modifier ses propres rôles.
       </p>
-      <div class="actions">
-        @if (s.user.active) {
-          <button type="button" class="btn btn-danger" (click)="setActive(s, false)">Désactiver le compte</button>
-        } @else {
-          <button type="button" class="btn" (click)="setActive(s, true)">Réactiver le compte</button>
-        }
-      </div>
     }
-  </section>
-}
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="rolesOpen.set(false)">Fermer</button>
+  </div>
+</edu-modal>

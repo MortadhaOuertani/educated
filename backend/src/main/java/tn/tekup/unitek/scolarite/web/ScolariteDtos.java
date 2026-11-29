@@ -33,11 +33,11 @@ final class ScolariteDtos {
     private ScolariteDtos() {
     }
 
-    record StudentDto(UUID id, String matricule, StudentStatus status, PersonInfo person, LocalDate admissionDate,
+    record StudentDto(UUID id, Long recordNumber, String matricule, StudentStatus status, PersonInfo person, LocalDate admissionDate,
             String baccalaureateSection, BigDecimal baccalaureateAverage, Integer baccalaureateYear,
             String previousInstitution) {
         static StudentDto from(Student s) {
-            return new StudentDto(s.getId(), s.getMatricule(), s.getStatus(), s.getPerson(), s.getAdmissionDate(),
+            return new StudentDto(s.getId(), s.getRecordNumber(), s.getMatricule(), s.getStatus(), s.getPerson(), s.getAdmissionDate(),
                     s.getBaccalaureateSection(), s.getBaccalaureateAverage(), s.getBaccalaureateYear(),
                     s.getPreviousInstitution());
         }
@@ -55,11 +55,14 @@ final class ScolariteDtos {
     }
 
     record GuardianLinkDto(UUID guardianId, PersonInfo person, String profession, String kinshipCode,
-            LocalizedText kinship, boolean primaryContact, boolean financialResponsible) {
+            LocalizedText kinship, boolean primaryContact, boolean financialResponsible, String employer,
+            String workPhone, String preferredLanguage, boolean smsOptIn) {
         static GuardianLinkDto from(StudentGuardian link) {
             return new GuardianLinkDto(link.getGuardian().getId(), link.getGuardian().getPerson(),
                     link.getGuardian().getProfession(), link.getKinship().getCode(), link.getKinship().getLabel(),
-                    link.isPrimaryContact(), link.isFinancialResponsible());
+                    link.isPrimaryContact(), link.isFinancialResponsible(), link.getGuardian().getEmployer(),
+                    link.getGuardian().getWorkPhone(), link.getGuardian().getPreferredLanguage(),
+                    link.getGuardian().isSmsOptIn());
         }
     }
 
@@ -82,12 +85,31 @@ final class ScolariteDtos {
         }
     }
 
-    record EnrollmentDto(UUID id, UUID academicYearId, UUID studyLevelId, LocalDate enrollmentDate,
+    record EnrollmentDto(UUID id, Long recordNumber, UUID academicYearId, UUID studyLevelId, LocalDate enrollmentDate,
             EnrollmentType enrollmentType, EnrollmentStatus status, boolean repeating, List<AssignmentDto> assignments) {
         static EnrollmentDto from(Enrollment e) {
-            return new EnrollmentDto(e.getId(), e.getAcademicYearId(), e.getStudyLevelId(), e.getEnrollmentDate(),
+            return new EnrollmentDto(e.getId(), e.getRecordNumber(), e.getAcademicYearId(), e.getStudyLevelId(), e.getEnrollmentDate(),
                     e.getEnrollmentType(), e.getStatus(), e.isRepeating(),
                     e.getAssignments().stream().map(AssignmentDto::from).toList());
+        }
+    }
+
+    /** One line of the Inscriptions list: the enrollment, its student and its current class. */
+    record EnrollmentRowDto(UUID id, Long recordNumber, UUID studentId, String matricule, String studentName, String idNumber,
+            UUID studyLevelId,
+            UUID schoolClassId, String groupCode, LocalDate enrollmentDate, EnrollmentType enrollmentType,
+            EnrollmentStatus status, boolean repeating) {
+        static EnrollmentRowDto from(Enrollment e) {
+            // The current class: the assignment still open, or the last one.
+            ClassAssignment current = e.getAssignments().stream().filter(a -> a.getEndDate() == null).findFirst()
+                    .orElse(e.getAssignments().isEmpty() ? null : e.getAssignments().getLast());
+            return new EnrollmentRowDto(e.getId(), e.getRecordNumber(), e.getStudent().getId(), e.getStudent().getMatricule(),
+                    e.getStudent().getPerson().fullName().trim(),
+                    e.getStudent().getPerson().nationalIdNumber() != null ? e.getStudent().getPerson().nationalIdNumber()
+                            : e.getStudent().getPerson().passportNumber(),
+                    e.getStudyLevelId(),
+                    current == null ? null : current.getSchoolClassId(), current == null ? null : current.getGroupCode(),
+                    e.getEnrollmentDate(), e.getEnrollmentType(), e.getStatus(), e.isRepeating());
         }
     }
 
@@ -98,10 +120,10 @@ final class ScolariteDtos {
     record ChangeClassRequest(@NotNull UUID schoolClassId, @NotNull LocalDate date) {
     }
 
-    record SanctionDto(UUID id, SanctionType sanctionType, String reason, LocalDate incidentDate, LocalDate startDate,
+    record SanctionDto(UUID id, Long recordNumber, SanctionType sanctionType, String reason, LocalDate incidentDate, LocalDate startDate,
             LocalDate endDate, boolean notifyGuardians, Instant notifiedAt) {
         static SanctionDto from(Sanction s) {
-            return new SanctionDto(s.getId(), s.getSanctionType(), s.getReason(), s.getIncidentDate(),
+            return new SanctionDto(s.getId(), s.getRecordNumber(), s.getSanctionType(), s.getReason(), s.getIncidentDate(),
                     s.getStartDate(), s.getEndDate(), s.isNotifyGuardians(), s.getNotifiedAt());
         }
     }
@@ -110,18 +132,19 @@ final class ScolariteDtos {
             @NotNull LocalDate incidentDate, LocalDate startDate, LocalDate endDate, boolean notifyGuardians) {
     }
 
-    record DocumentTypeDto(UUID id, String code, LocalizedText label, DocumentLanguage language) {
+    record DocumentTypeDto(UUID id, Long recordNumber, String code, LocalizedText label, DocumentLanguage language,
+            boolean active) {
         static DocumentTypeDto from(DocumentType t) {
-            return new DocumentTypeDto(t.getId(), t.getCode(), t.getLabel(), t.getLanguage());
+            return new DocumentTypeDto(t.getId(), t.getRecordNumber(), t.getCode(), t.getLabel(), t.getLanguage(), t.isActive());
         }
     }
 
-    record DocumentRequestDto(UUID id, UUID studentId, String studentName, String matricule, DocumentTypeDto documentType,
+    record DocumentRequestDto(UUID id, Long recordNumber, UUID studentId, String studentName, String matricule, DocumentTypeDto documentType,
             String reason, boolean hasProof, DocumentRequestStatus status, Instant requestedAt, Instant processedAt,
             String rejectionReason) {
         static DocumentRequestDto from(DocumentRequest r) {
             Student student = r.getStudent();
-            return new DocumentRequestDto(r.getId(), student.getId(),
+            return new DocumentRequestDto(r.getId(), r.getRecordNumber(), student.getId(),
                     student.getPerson() == null ? null : student.getPerson().fullName(), student.getMatricule(),
                     DocumentTypeDto.from(r.getDocumentType()), r.getReason(), r.getProofFileId() != null, r.getStatus(),
                     r.getCreatedAt(), r.getProcessedAt(), r.getRejectionReason());

@@ -1,9 +1,12 @@
 package tn.tekup.unitek.pedagogie.service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
+import tn.tekup.unitek.pedagogie.api.AssignmentTeacherChanged;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.tekup.unitek.parametrage.api.ParametrageDirectory;
@@ -32,6 +35,17 @@ public class TeachingService {
             Integer maxWeeklyHours) {
     }
 
+    /** A teacher's evening rate, supervision pay, students to supervise and hours per semester (null = the grade's). */
+    public record TeacherTerms(BigDecimal eveningHourlyRate, BigDecimal supervisionRate, Integer studentsToSupervise,
+            Integer semesterHours) {
+
+        public static final TeacherTerms FROM_GRADE = new TeacherTerms(null, null, null, null);
+    }
+
+    public Teacher createTeacher(TeacherData data) {
+        return createTeacher(data, TeacherTerms.FROM_GRADE);
+    }
+
     public record Workload(UUID teacherId, UUID academicYearId, Integer statutoryHours, int assignedHours,
             boolean overloaded) {
     }
@@ -42,9 +56,12 @@ public class TeachingService {
     private final StudyPlanSubjectRepository studyPlanSubjects;
     private final ParametrageDirectory parametrage;
 
+    private final ApplicationEventPublisher events;
+
     public TeachingService(TeacherRepository teachers, TeacherGradeRepository grades,
             TeachingAssignmentRepository assignments, StudyPlanSubjectRepository studyPlanSubjects,
-            ParametrageDirectory parametrage) {
+            ParametrageDirectory parametrage, ApplicationEventPublisher events) {
+        this.events = events;
         this.teachers = teachers;
         this.grades = grades;
         this.assignments = assignments;
@@ -62,23 +79,42 @@ public class TeachingService {
         return teachers.findById(id).orElseThrow(() -> new NotFoundException("Teacher", id));
     }
 
-    public Teacher createTeacher(TeacherData data) {
-        if (data.employeeNumber() != null && teachers.findByEmployeeNumber(data.employeeNumber()).isPresent()) {
+    public Teacher createTeacher(TeacherData data, TeacherTerms terms) {
+        Teacher teacher = apply(new Teacher(), data, terms);
+        teacher.setActive(true);
+        return teachers.save(teacher);
+    }
+
+    /** Changes the teacher's details; terms left empty take the (new) grade's. */
+    public Teacher updateTeacher(UUID id, TeacherData data, TeacherTerms terms) {
+        return apply(teacher(id), data, terms);
+    }
+
+    private Teacher apply(Teacher teacher, TeacherData data, TeacherTerms terms) {
+        if (data.employeeNumber() != null && teachers.findByEmployeeNumber(data.employeeNumber())
+                .filter(other -> !other.getId().equals(teacher.getId())).isPresent()) {
             throw new BusinessRuleException("teacher.employeeNumber",
                     "Employee number " + data.employeeNumber() + " is already used.");
         }
-        Teacher teacher = new Teacher();
         teacher.setPerson(data.person());
         teacher.setEmployeeNumber(data.employeeNumber());
-        teacher.setGrade(grades.findByCode(data.gradeCode())
-                .orElseThrow(() -> new NotFoundException("TeacherGrade", data.gradeCode())));
+        var grade = grades.findByCode(data.gradeCode())
+                .orElseThrow(() -> new NotFoundException("TeacherGrade", data.gradeCode()));
+        teacher.setGrade(grade);
         teacher.setEmploymentType(data.employmentType());
         teacher.setHireDate(data.hireDate());
-        teacher.setHourlyRate(data.hourlyRate());
+        // Without a rate of its own, the teacher takes the grade's.
+        teacher.setHourlyRate(data.hourlyRate() != null && data.hourlyRate().amount() != null ? data.hourlyRate()
+                : grade.getHourlyRate() == null ? null : new Money(grade.getHourlyRate(), Money.TND));
+        teacher.setEveningHourlyRate(terms.eveningHourlyRate() != null ? terms.eveningHourlyRate()
+                : grade.getEveningHourlyRate());
+        teacher.setSupervisionRate(terms.supervisionRate() != null ? terms.supervisionRate() : grade.getSupervisionRate());
+        teacher.setStudentsToSupervise(terms.studentsToSupervise() != null ? terms.studentsToSupervise()
+                : grade.getStudentsToSupervise());
+        teacher.setSemesterHours(terms.semesterHours() != null ? terms.semesterHours() : grade.getSemesterHours());
         teacher.setStatutoryHours(data.statutoryHours());
         teacher.setMaxWeeklyHours(data.maxWeeklyHours());
-        teacher.setActive(true);
-        return teachers.save(teacher);
+        return teacher;
     }
 
     @Transactional(readOnly = true)
@@ -89,6 +125,11 @@ public class TeachingService {
     @Transactional(readOnly = true)
     public List<TeachingAssignment> assignmentsOfClass(UUID schoolClassId) {
         return assignments.findAllBySchoolClassId(schoolClassId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TeachingAssignment> assignmentsOfYear(UUID academicYearId) {
+        return assignments.findAllByAcademicYearId(academicYearId);
     }
 
     @Transactional(readOnly = true)
@@ -126,6 +167,26 @@ public class TeachingService {
     public TeachingAssignment changeTeacher(UUID assignmentId, UUID teacherId) {
         TeachingAssignment assignment = assignment(assignmentId);
         assignment.setTeacher(teacherId == null ? null : teacher(teacherId));
+        return assignment;
+    }
+
+    /**
+     * Gives an assignment to a teacher between two dates (null = the semester) for a group (null = the whole class).
+     * With `allSessions`, its scheduled sessions follow: all of them, else those between the dates.
+     */
+    public TeachingAssignment assignTeacher(UUID assignmentId, UUID teacherId, LocalDate from, LocalDate to,
+            String groupCode, boolean allSessions) {
+        if (from != null && to != null && to.isBefore(from)) {
+            throw new BusinessRuleException("assignment.dates", "The end date is before the start date.");
+        }
+        TeachingAssignment assignment = changeTeacher(assignmentId, teacherId);
+        assignment.setTeacherFrom(from);
+        assignment.setTeacherTo(to);
+        assignment.setGroupCode(groupCode == null || groupCode.isBlank() ? null : groupCode.trim());
+        if (allSessions || from != null || to != null) {
+            events.publishEvent(new AssignmentTeacherChanged(assignment.getEstablishmentId(), assignment.getId(),
+                    teacherId, allSessions ? null : from, allSessions ? null : to));
+        }
         return assignment;
     }
 

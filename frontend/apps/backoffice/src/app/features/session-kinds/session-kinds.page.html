@@ -1,0 +1,71 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>Types séances</h1>
+  </div>
+  <div class="page-actions">
+    @if (session.can('SessionKind', 'CREATE')) {
+      <button type="button" class="btn" (click)="edit()"><edu-icon name="plus" /> Nouveau type</button>
+    }
+  </div>
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<section class="list-panel" aria-label="Types séances">
+  <edu-filter-bar [fields]="fields" [values]="filters()" (valuesChange)="filters.set($event)" placeholder="Rechercher"
+    ><span class="filter-result">{{ shown().length }} sur {{ kinds().length }}</span></edu-filter-bar
+  >
+
+  <div class="line-list">
+    @for (k of shown(); track k.id) {
+      <edu-line-row
+        [color]="k.color"
+        [name]="k.name"
+        [detail]="'Couleur ' + k.color"
+        [cells]="[['Catégorie séance', categories[k.category] ?? k.category]]"
+      >
+        <span lineExtra class="badge" [class.badge-success]="k.active">{{ k.active ? 'Actif' : 'Inactif' }}</span>
+        <edu-row-actions [actions]="kindActions(k)" [of]="k.name" />
+      </edu-line-row>
+    } @empty {
+      <edu-empty-state icon="grid" title="Aucun type de séance" />
+    }
+  </div>
+</section>
+
+<edu-modal
+  [icon]="editId() ? 'edit' : 'plus'"
+  [title]="editId() ? 'Modifier le type de séance' : 'Nouveau type de séance'"
+  [open]="open()"
+  (openChange)="open.set($event)"
+>
+  <form id="kind-form" class="form" (ngSubmit)="save()">
+    <div class="field field-wide">
+      <label for="kind-name">Nom</label
+      ><input id="kind-name" name="name" maxlength="80" [(ngModel)]="form.name" required />
+    </div>
+    <div class="field">
+      <label for="kind-category">Catégorie séance</label>
+      <select id="kind-category" name="category" [(ngModel)]="form.category">
+        @for (c of categoryCodes; track c) {
+          <option [value]="c">{{ categories[c] }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="kind-color">Couleur</label
+      ><input id="kind-color" name="color" type="color" class="color-input" [(ngModel)]="form.color" />
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="open.set(false)">Annuler</button>
+    <button type="submit" class="btn" form="kind-form" [disabled]="!form.name.trim()">
+      {{ editId() ? 'Enregistrer' : 'Ajouter le type' }}
+    </button>
+  </div>
+</edu-modal>

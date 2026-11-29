@@ -29,7 +29,7 @@ public class SystemRoles {
             "SiblingRelation", "Enrollment", "ClassAssignment", "Sanction", "DocumentRequest", "PreRegistrationRequest",
             "StudentCard", "AttendanceSheet", "AttendanceRecord", "StudentAbsenceRequest", "Message");
     private static final List<String> SCOLARITE_READ_ONLY = List.of("DocumentType", "AcademicYear", "AcademicPeriod",
-            "StudyLevel", "SchoolClass", "Program", "Cycle", "Specialization", "SessionOccurrence", "Timetable",
+            "StudyLevel", "SchoolClass", "Program", "Diploma", "Cycle", "Specialization", "SessionOccurrence", "Timetable",
             "AttendancePolicy");
 
     private final RoleRepository roles;

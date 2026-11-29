@@ -1,0 +1,179 @@
+<div class="rv-bar">
+  <ng-content select="[recordTabs]" />
+  @if (views().length > 1) {
+    <div class="rv-switch" role="group" aria-label="Vue">
+      @for (v of views(); track v) {
+        <button type="button" [attr.aria-pressed]="v === view()" (click)="choose(v)">{{ labels[v] }}</button>
+      }
+    </div>
+  }
+</div>
+<ng-content select="edu-filter-bar" />
+<div [hidden]="view() !== 'table' || empty()"><ng-content select="[recordTable]" /></div>
+
+@if (empty()) {
+  @if (filtering()) {
+    <edu-empty-state icon="search" title="Aucun résultat" hint="Aucun élément ne correspond à ces filtres." />
+  } @else {
+    <edu-empty-state [icon]="emptyIcon()" [title]="emptyText()" [hint]="emptyHint()">
+      <ng-content select="[recordEmpty]" />
+    </edu-empty-state>
+  }
+} @else if (view() === 'tree') {
+  <div class="rv-tree">
+    @for (column of columns(); track column.label; let depth = $index) {
+      <section>
+        <h2>
+          <span>{{ column.label }}</span> <span class="rv-count">{{ column.nodes.length }}</span>
+        </h2>
+        @for (n of column.nodes; track n.id) {
+          <button type="button" [attr.aria-pressed]="n.id === column.selected" (click)="open(depth, n.id)">
+            <span class="rv-who">
+              <strong>{{ n.title }}</strong>
+              @if (n.subtitle) {
+                <span>{{ n.subtitle }}</span>
+              }
+            </span>
+            <edu-icon name="chevron-right" />
+          </button>
+        } @empty {
+          <p>Aucun élément.</p>
+        }
+        @if (depth === treeFocus() && focused(); as row) {
+          @if (actions(); as a) {
+            <div class="rv-tree-actions">
+              <ng-container *ngTemplateOutlet="a.template; context: { $implicit: row }" />
+            </div>
+          }
+        }
+      </section>
+    }
+  </div>
+} @else if (view() !== 'table') {
+  @if (loading()) {
+    <div class="rv-loading" role="status" aria-label="Chargement">
+      @for (line of [1, 2, 3, 4, 5]; track line) {
+        <span></span>
+      }
+    </div>
+  } @else {
+    @switch (view()) {
+      @case ('tiles') {
+        @for (lane of lanes(); track lane.label) {
+          <section class="rv-tiles">
+            <h2>
+              {{ lane.label }} <span class="rv-count">{{ lane.items.length }}</span>
+            </h2>
+            <div>
+              @for (item of lane.items; track $index) {
+                <div class="rv-tile" [style.width.px]="item.card.measure ? 150 + percent(item.card) * 1.5 : 200">
+                  <ng-container *ngTemplateOutlet="who; context: { $implicit: item.card, link: true }" />
+                  <span class="rv-tile-num">{{ item.card.measure?.text }}</span>
+                  <ng-container *ngTemplateOutlet="state; context: { $implicit: item.card }" />
+                  @if (actions(); as a) {
+                    <ng-container *ngTemplateOutlet="a.template; context: { $implicit: item.row }" />
+                  }
+                </div>
+              }
+            </div>
+          </section>
+        }
+      }
+      @case ('ladder') {
+        <ul class="rv-ladder">
+          @for (item of ladder(); track $index) {
+            <li>
+              <ng-container *ngTemplateOutlet="who; context: { $implicit: item.card, link: true }" />
+              <span class="rv-track" aria-hidden="true"><span [style.width.%]="percent(item.card)"></span></span>
+              <strong>{{ item.card.measure?.text ?? '—' }}</strong>
+              <span class="rv-rest">
+                @for (f of facts(item.card).slice(0, 2); track f[0]) {
+                  <span>{{ f[0] }} : {{ f[1] }}</span>
+                }
+              </span>
+              <ng-container *ngTemplateOutlet="state; context: { $implicit: item.card }" />
+              @if (actions(); as a) {
+                <ng-container *ngTemplateOutlet="a.template; context: { $implicit: item.row }" />
+              }
+            </li>
+          }
+        </ul>
+      }
+      @case ('feed') {
+        <ol class="rv-feed">
+          @for (item of items(); track $index) {
+            <li>
+              <span class="rv-time">{{ item.card.time }}</span>
+              <span [class]="'rv-dot tone-' + (item.card.status?.tone ?? '')" aria-hidden="true"></span>
+              <ng-container *ngTemplateOutlet="who; context: { $implicit: item.card, link: true }" />
+              <span class="rv-rest">
+                @for (f of facts(item.card).slice(0, 4); track f[0]) {
+                  <span>{{ f[0] }} : {{ f[1] }}</span>
+                }
+              </span>
+              <ng-container *ngTemplateOutlet="state; context: { $implicit: item.card }" />
+              @if (actions(); as a) {
+                <ng-container *ngTemplateOutlet="a.template; context: { $implicit: item.row }" />
+              }
+            </li>
+          }
+        </ol>
+      }
+      @case ('time') {
+        <div class="rv-timeline">
+          <div>
+            <div class="rv-ticks" aria-hidden="true">
+              @for (t of timeline().ticks; track t.left) {
+                <span [style.inset-inline-start.%]="t.left">{{ t.label }}</span>
+              }
+            </div>
+            @for (line of timeline().tracks; track line.label) {
+              <div class="rv-line">
+                <strong>{{ line.label }}</strong>
+                <div>
+                  @for (b of line.bars; track $index) {
+                    <span
+                      [class]="'rv-bar-item tone-' + (b.item.card.status?.tone ?? '')"
+                      [style.inset-inline-start.%]="b.left"
+                      [style.width.%]="b.width"
+                      [title]="b.item.card.title + (b.item.card.subtitle ? ', ' + b.item.card.subtitle : '')"
+                    >
+                      <strong>{{ b.item.card.title }}</strong>
+                      <span>{{ b.item.card.subtitle }}</span>
+                    </span>
+                  }
+                </div>
+              </div>
+            } @empty {
+              <p class="rv-empty">Aucune date à placer.</p>
+            }
+          </div>
+        </div>
+      }
+    }
+    @if (more() > 0) {
+      <button type="button" class="btn btn-secondary rv-more" (click)="showMore()">
+        Afficher plus ({{ more() }} restants)
+      </button>
+    }
+  }
+}
+
+<ng-template #who let-card let-link="link">
+  <span class="rv-who">
+    @if (link && card.link) {
+      <a [routerLink]="card.link">{{ card.title }}</a>
+    } @else {
+      <strong>{{ card.title }}</strong>
+    }
+    @if (card.subtitle) {
+      <span>{{ card.subtitle }}</span>
+    }
+  </span>
+</ng-template>
+
+<ng-template #state let-card>
+  @if (card.status; as s) {
+    <span [class]="badge(s.tone)">{{ s.label }}</span>
+  }
+</ng-template>

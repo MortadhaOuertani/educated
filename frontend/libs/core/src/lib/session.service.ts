@@ -45,6 +45,12 @@ export class SessionService {
       }));
   });
 
+  /** The establishment worked in, with its logo. */
+  readonly establishment = computed(
+    () =>
+      this.establishments().find((e) => e.id === this.selectedEstablishmentId()) ?? this.establishments()[0] ?? null,
+  );
+
   readonly displayName = computed(() => {
     const me = this.me();
     if (!me) {
@@ -66,6 +72,12 @@ export class SessionService {
       requireHttps: 'remoteOnly',
     });
     this.forgetTokenAfterPortalSwitch();
+    const refusal = this.takeSignInError();
+    // A sign-in page left open too long: a new one simply opens. Anything else is shown, « Réessayer » asks again.
+    if (refusal && refusal !== 'authentication_expired') {
+      this.fail(`Connexion refusée par le serveur d’authentification (${refusal}).`);
+      return;
+    }
     try {
       await this.oauth.loadDiscoveryDocumentAndLogin();
     } catch {
@@ -108,6 +120,18 @@ export class SessionService {
     window.history.replaceState(null, '', url.toString());
   }
 
+  /** The error Keycloak sent back in the address, taken out of it: kept there, every reload would fail again. */
+  private takeSignInError(): string | null {
+    const url = new URL(window.location.href);
+    const error = url.searchParams.get('error_description') ?? url.searchParams.get('error');
+    if (!url.searchParams.has('error')) {
+      return null;
+    }
+    ['error', 'error_description', 'state', 'session_state', 'iss'].forEach((p) => url.searchParams.delete(p));
+    window.history.replaceState(null, '', url.toString());
+    return error;
+  }
+
   /** Leaves the app for another portal. A separate method so tests can replace it. */
   goTo(url: string): void {
     window.location.assign(url);
@@ -145,6 +169,11 @@ export class SessionService {
   async switchEstablishment(id: string): Promise<void> {
     this.establishmentStore.select(id);
     await this.loadProfile();
+  }
+
+  /** The name or the logo changed: every place that shows them follows. */
+  setEstablishment(changed: Establishment): void {
+    this.establishments.update((list) => list.map((e) => (e.id === changed.id ? changed : e)));
   }
 
   /** Mirrors the backend rule: administrative users may do everything. The backend still checks every call. */

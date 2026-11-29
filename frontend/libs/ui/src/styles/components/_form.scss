@@ -14,8 +14,9 @@
 }
 
 .field label {
-  font-size: var(--edu-text-sm);
-  color: var(--edu-muted);
+  color: var(--edu-text);
+  font-size: var(--edu-text-xs);
+  font-weight: 550;
 }
 
 // A radio button or checkbox with its text.
@@ -59,4 +60,47 @@
 // A narrow input for a number in a table row (a grade).
 .input-short {
   width: 6rem;
+}
+
+// A titled part of a long form (Matière, Volume horaire, Évaluation, Période).
+.form-section {
+  margin: var(--edu-space-2) 0 0;
+  padding-block-end: var(--edu-space-1);
+  border-block-end: 1px solid var(--edu-border);
+  font-size: var(--edu-text-md);
+  font-weight: 700;
+}
+
+.form-section:first-child {
+  margin-block-start: 0;
+}
+
+// A label with a small action on its right ("Matière" … "+ Nouvelle matière").
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--edu-space-2);
+}
+
+// Checkboxes side by side in a form's grid cell.
+.field-checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--edu-space-2) var(--edu-space-4);
+}
+
+// A small inline form to create what a list lacks (a new subject while adding one to a unit).
+.quick-create {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--edu-space-2);
+  padding: var(--edu-space-2);
+  border: 1px dashed var(--edu-border-strong);
+  border-radius: var(--edu-radius);
+
+  input {
+    flex: 1 1 10rem;
+  }
 }

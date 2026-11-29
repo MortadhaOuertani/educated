@@ -9,6 +9,8 @@ public interface TeacherAttendanceRepository extends JpaRepository<TeacherAttend
 
     boolean existsBySessionOccurrenceId(UUID sessionOccurrenceId);
 
+    long countByValidatedFalse();
+
     List<TeacherAttendance> findAllByTeacherIdAndSessionDateBetweenOrderBySessionDate(UUID teacherId, LocalDate from,
             LocalDate to);
 

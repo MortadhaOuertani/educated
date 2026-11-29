@@ -4,10 +4,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-public interface StudyPlanRepository extends JpaRepository<StudyPlan, UUID> {
+public interface StudyPlanRepository extends JpaRepository<StudyPlan, UUID>, JpaSpecificationExecutor<StudyPlan> {
 
     Optional<StudyPlan> findByCode(String code);
 
     List<StudyPlan> findAllByOrderByCode();
+
+    Optional<StudyPlan> findFirstByStudyLevelIdAndSemesterNumberOrderByCode(UUID studyLevelId, Integer semesterNumber);
 }

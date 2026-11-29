@@ -1,0 +1,106 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>
+      Affectations enseignants/classes
+      @if (!loading()) {
+        <span class="page-count">{{ rows().length }}</span>
+      }
+    </h1>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<section class="list-panel" aria-label="Affectations enseignants/classes">
+  <edu-filter-bar
+    [fields]="fields()"
+    [values]="filters()"
+    (valuesChange)="filters.set($event)"
+    placeholder="Rechercher"
+  >
+    @if (!loading()) {
+      <span class="filter-result">{{ shown().length }} sur {{ rows().length }}</span>
+    }
+  </edu-filter-bar>
+
+  <div class="table-scroll">
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col" class="num">#</th>
+          <th scope="col">Classe</th>
+          <th scope="col">Groupe</th>
+          <th scope="col">Enseignant</th>
+          <th scope="col">Matière</th>
+          <th scope="col">Type séance</th>
+          <th scope="col">Période</th>
+          <th scope="col" class="num">Nb. heures total</th>
+          <th scope="col" class="row-actions-cell">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (a of shown(); track a.id; let i = $index) {
+          <tr>
+            <td class="num">{{ i + 1 }}</td>
+            <td>
+              <a [routerLink]="['/classes', a.schoolClassId]"
+                ><strong>{{ a.classCode }}</strong></a
+              >
+            </td>
+            <td>Classe entière</td>
+            <td>{{ a.teacherName || 'Non affecté' }}</td>
+            <td>
+              <strong>{{ a.subject }}</strong>
+              <div class="cell-person-detail">{{ a.subjectCode }}</div>
+            </td>
+            <td>
+              <span class="badge badge-info">{{ sessionTypes[a.sessionType] ?? a.sessionType }}</span>
+            </td>
+            <td>{{ a.semester || '—' }}</td>
+            <td class="num">{{ a.plannedHours ?? '—' }}</td>
+            <td class="row-actions-cell">
+              <edu-row-actions [actions]="assignmentActions(a)" [of]="a.subject" />
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="9" class="list-empty">
+              @if (!loading()) {
+                <edu-empty-state icon="clipboard" title="Aucune affectation" />
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<edu-modal
+  icon="user"
+  title="Changer l'enseignant"
+  [subtitle]="editing()?.label ?? ''"
+  [open]="!!editing()"
+  (openChange)="closeEdit($event)"
+>
+  <form id="assignment-form" class="form" (ngSubmit)="saveTeacher()">
+    <div class="field field-wide">
+      <label for="assignment-teacher">Enseignant</label>
+      <edu-combobox inputId="assignment-teacher" name="teacher" [(ngModel)]="editTeacherId">
+        <option value="">Non affecté</option>
+        @for (t of teachers(); track t.id) {
+          <option [value]="t.id">{{ teacherName(t) }}</option>
+        }
+      </edu-combobox>
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="editing.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="assignment-form">Enregistrer</button>
+  </div>
+</edu-modal>

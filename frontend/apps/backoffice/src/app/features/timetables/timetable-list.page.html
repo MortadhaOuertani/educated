@@ -1,0 +1,116 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>Emplois du temps</h1>
+    <p>Ouvrez l'emploi du temps d'une classe pour y placer ses matières.</p>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+
+<section class="list-panel" aria-label="Emplois du temps des classes">
+  <edu-filter-bar
+    [fields]="fields()"
+    [values]="filters()"
+    (valuesChange)="filters.set($event)"
+    placeholder="Rechercher"
+  >
+    <div class="segmented" role="group" aria-label="Période">
+      @for (p of periods(); track p.id) {
+        <button
+          type="button"
+          [class.on]="p.id === periodId()"
+          [attr.aria-pressed]="p.id === periodId()"
+          (click)="choosePeriod(p.id)"
+        >
+          {{ p.name.fr ?? p.code }}
+        </button>
+      }
+    </div>
+  </edu-filter-bar>
+
+  <div class="table-scroll">
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col" class="num">#</th>
+          <th scope="col">Classe</th>
+          <th scope="col">Période</th>
+          <th scope="col">Semaines planifiées</th>
+          <th scope="col">Semaines publiées</th>
+          <th scope="col">Statut</th>
+          <th scope="col" class="row-actions-cell">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of shown(); track r.id; let i = $index) {
+          <tr>
+            <td class="num">{{ i + 1 }}</td>
+            <td>
+              <a [routerLink]="['/emplois-du-temps/classe']" [queryParams]="{ classe: r.classId, periode: periodId() }">
+                <strong>{{ r.code }}</strong>
+              </a>
+              <div class="cell-person-detail">{{ r.level }}</div>
+              @if (r.name) {
+                <div class="cell-person-detail">{{ r.name }}</div>
+              }
+            </td>
+            <td>
+              <strong>{{ periodCode() }}</strong>
+            </td>
+            <td>
+              <div class="week-dots">
+                @for (w of r.planned; track w) {
+                  <span class="week-dot week-dot-planned">{{ w }}</span>
+                } @empty {
+                  <span class="cell-person-detail">—</span>
+                }
+              </div>
+            </td>
+            <td>
+              <div class="week-dots">
+                @for (w of r.published; track w) {
+                  <span class="week-dot week-dot-published">{{ w }}</span>
+                } @empty {
+                  <span class="cell-person-detail">—</span>
+                }
+              </div>
+            </td>
+            <td>
+              <span class="badge {{ status[r.status].badge }}">{{ status[r.status].label }}</span>
+            </td>
+            <td class="row-actions-cell">
+              <div class="row-actions">
+                <a
+                  class="icon-btn icon-btn-primary"
+                  [routerLink]="['/emplois-du-temps/classe']"
+                  [queryParams]="{ classe: r.classId, periode: periodId() }"
+                  [attr.aria-label]="'Ouvrir l’emploi du temps de ' + r.code"
+                  title="Ouvrir l'emploi du temps"
+                >
+                  <edu-icon name="calendar" />
+                </a>
+                @if (r.draft && archive.canDelete('Timetable')) {
+                  <button
+                    type="button"
+                    class="icon-btn icon-btn-danger"
+                    (click)="removeDraft(r)"
+                    aria-label="Supprimer le brouillon"
+                    title="Supprimer le brouillon"
+                  >
+                    <edu-icon name="trash" />
+                  </button>
+                }
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7" class="list-empty"><edu-empty-state icon="calendar" title="Aucune classe" /></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

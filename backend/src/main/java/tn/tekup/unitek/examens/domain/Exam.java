@@ -1,5 +1,6 @@
 package tn.tekup.unitek.examens.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -20,6 +21,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** An exam (épreuve). */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "exam", schema = "examens")
 public class Exam extends TenantEntity {
 

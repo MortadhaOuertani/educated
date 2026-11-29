@@ -96,6 +96,18 @@ public class MessageService {
         return message;
     }
 
+    /** Takes a message back: it leaves the inboxes and the list of its sender (the only one who can, with a Super Admin). */
+    public void withdraw(UUID id) {
+        Message message = messages.findById(id).orElseThrow(() -> new NotFoundException("Message", id));
+        CurrentUser user = currentUserProvider.require();
+        if (!user.administrative() && !user.userId().equals(message.getCreatedByUserId())) {
+            throw new NotFoundException("Message", id);
+        }
+        message.getRecipients().clear();
+        message.archive();
+        notifications.withdraw("Message", id);
+    }
+
     @Transactional(readOnly = true)
     public List<Message> sentByMe() {
         return messages.findAllByCreatedByUserIdOrderByCreatedAtDesc(currentUserProvider.require().userId());
@@ -127,6 +139,15 @@ public class MessageService {
         item.setAudience(audience);
         item.setStatus(NewsStatus.DRAFT);
         return news.save(item);
+    }
+
+    /** Changes the news; a published one keeps its date and is not sent again. */
+    public News updateNews(UUID id, String title, String body, Audience audience) {
+        News item = news.findById(id).orElseThrow(() -> new NotFoundException("News", id));
+        item.setTitle(title);
+        item.setBody(body);
+        item.setAudience(audience);
+        return item;
     }
 
     /** Publishing notifies the audience once. */

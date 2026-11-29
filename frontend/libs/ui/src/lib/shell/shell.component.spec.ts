@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SessionService, ApiService, LiveNotification, LiveService } from '@edu/core';
 import { ShellComponent } from './shell.component';
-import { NavItem } from './shell.model';
+import { NavGroup, NavItem, groupOfUrl, timeAgo } from './shell.model';
 
 @Component({
   imports: [ShellComponent],
@@ -51,7 +51,7 @@ describe('ShellComponent', () => {
       providers: [
         provideRouter([]),
         { provide: SessionService, useValue: session },
-        { provide: ApiService, useValue: { get: () => of({ count: 0 }) } },
+        { provide: ApiService, useValue: { get: (path: string) => of(path.endsWith('count') ? { count: 0 } : []) } },
         { provide: LiveService, useValue: live },
       ],
     });
@@ -76,7 +76,8 @@ describe('ShellComponent', () => {
     const { element, session } = render('ready');
     expect(element.textContent).toContain('Demo Student');
     expect(element.textContent).toContain('TEK-UP University');
-    expect(element.querySelectorAll('nav a').length).toBe(2);
+    expect(element.querySelectorAll('.edu-nav a').length).toBe(2);
+    expect(element.querySelector('.edu-breadcrumb')?.textContent).toContain('Accueil');
     expect(element.querySelector('#content')?.textContent).toBe('Bonjour');
 
     (
@@ -104,5 +105,34 @@ describe('ShellComponent', () => {
 
     expect(element.querySelector('.edu-toast')?.textContent).toContain('Notes publiées');
     expect(element.querySelector('.edu-bell-count')?.textContent?.trim()).toBe('1');
+  });
+});
+
+describe('groupOfUrl', () => {
+  const groups: NavGroup[] = [
+    { label: 'Accueil', icon: 'home', items: [{ label: 'Tableau de bord', link: '/' }] },
+    { label: 'Scolarité', icon: 'users', items: [{ label: 'Apprenants', link: '/apprenants' }] },
+    { label: 'Pédagogie', icon: 'book', items: [{ label: 'Emplois du temps', link: '/emplois' }] },
+  ];
+
+  it('finds the module of a page and of its sub-pages, ignoring the query', () => {
+    expect(groupOfUrl(groups, '/apprenants')?.label).toBe('Scolarité');
+    expect(groupOfUrl(groups, '/apprenants/42?tab=notes')?.label).toBe('Scolarité');
+    expect(groupOfUrl(groups, '/?iss=x')?.label).toBe('Accueil');
+  });
+
+  it('does not take a page for another one that starts the same way', () => {
+    expect(groupOfUrl(groups, '/emplois-du-temps')).toBeNull();
+  });
+});
+
+describe('timeAgo', () => {
+  const now = new Date(2026, 10, 22, 18, 0);
+
+  it('says how long ago, then the date after a day', () => {
+    expect(timeAgo(new Date(2026, 10, 22, 17, 59, 40).toISOString(), now)).toBe("à l'instant");
+    expect(timeAgo(new Date(2026, 10, 22, 17, 55).toISOString(), now)).toBe('il y a 5 min');
+    expect(timeAgo(new Date(2026, 10, 22, 15, 0).toISOString(), now)).toBe('il y a 3 h');
+    expect(timeAgo(new Date(2026, 10, 12, 9, 0).toISOString(), now)).toBe('12/11');
   });
 });

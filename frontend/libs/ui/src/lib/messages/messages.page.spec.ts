@@ -45,7 +45,7 @@ describe('messages page', () => {
     backend.expectOne('/api/me/contacts').flush([{ userId: 't1', name: 'TEACHER Demo', kind: 'TEACHER' }]);
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('.pick-list button') as HTMLButtonElement).click();
+    (fixture.nativeElement.querySelector('.msg-item') as HTMLButtonElement).click();
     fixture.detectChanges();
     backend.expectOne('/api/me/conversations/c1/messages').flush([
       { id: 'm1', senderUserId: 'me', content: 'Bonjour Madame', sentAt: '2026-11-21T09:00:00Z' },
@@ -57,7 +57,7 @@ describe('messages page', () => {
     const mine = fixture.nativeElement.querySelectorAll('.bubble-mine');
     expect(mine.length).toBe(1);
     expect(mine[0].textContent).toContain('Bonjour Madame');
-    expect(fixture.nativeElement.textContent).toContain('TEACHER Demo (Enseignant)');
+    expect(fixture.nativeElement.querySelector('.msg-pane-head').textContent).toContain('Enseignant');
     backend.verify();
   });
 });

@@ -61,6 +61,9 @@ docs/       design documents
 4. Sign in with the local test accounts defined in `infra/keycloak/unitek-realm.json`
    (`superadmin`, `scolarite.agent`, `teacher.demo`, `student.demo`). Their passwords are in that file and are
    for local development only. `superadmin` becomes Super Admin automatically on first sign-in.
+   The Super Admin can create more accounts in Utilisateurs → Nouvel utilisateur: the backend creates the Keycloak
+   sign-in with the `unitek-admin` client of the realm file. If your Keycloak was created before that client was
+   added, re-import the realm (or add the client by hand) and give it the `kc-admin-api` scope.
    You can open any portal: after sign-in each person is sent to their own (students to 4200, teachers to 4201,
    staff to 4202), so all three portals must be running.
 
@@ -89,7 +92,7 @@ rules and the main workflows over real HTTP calls with simulated Keycloak tokens
 - Keycloak only signs users in. What a user may do is decided by the backend's roles (module visibility, default
   policy, per-entity rights, menus, denied actions) and checked on every endpoint with `@PreAuthorize`. Portal
   endpoints (`/api/student/...`, `/api/teacher/...`, `/api/me/...`) only ever return the signed-in person's data.
-- Nobody can change their own roles, and giving admin rights needs the approval of a second Super Admin.
+- Nobody can change their own roles, and giving admin rights needs a Super Admin: a Super Admin applies it at once, a delegated role only files a request.
 
 ## Modules
 
@@ -113,7 +116,14 @@ teacher (`teacher.demo`) who teaches two subjects of that class, and a published
 ## Status
 
 Every module above is built, with its back-office screens and the matching student and teacher portal screens.
-Tests: 37 backend tests (on embedded PostgreSQL) and 38 frontend tests.
+Tests: 51 backend tests (on embedded PostgreSQL) and 92 frontend tests.
+
+The back office has one side menu grouped by module, a screen search (Ctrl K), messages and notifications menus
+in the top bar, a filter bar above every table, actions as icons and every form in a pop-up. Its home lists the
+points to handle (critical, to watch, for information). It also has the university calendar (holidays and vacations
+get no session), the slot control (sessions overlapping in a room, for a teacher or a class) and the absence
+overview. Each subject has its hour volume (cours, TD, TP, projet) in the study plan, compared with the hours
+scheduled and taught. Gaps with Educated 7.0 and the order of work are in `docs/ecarts-educated.md`.
 
 Not done yet:
 
@@ -121,4 +131,5 @@ Not done yet:
 - Report card PDFs, the attention points of the dashboard, and skipping public holidays when a timetable creates
   its sessions.
 - Answers to anonymous surveys cannot be limited to one per person, because nothing links an answer to its author.
-- The whole stack has not been run end to end in a browser yet: that needs Docker for PostgreSQL and Keycloak.
+- The student and teacher portals do not use the back office's list layout yet.
+- Deactivating an account does not disable its Keycloak sign-in.

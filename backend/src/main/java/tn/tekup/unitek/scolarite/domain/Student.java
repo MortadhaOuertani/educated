@@ -9,6 +9,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.SQLRestriction;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** A learner (apprenant). */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "student", schema = "scolarite")
 public class Student extends TenantEntity {
 

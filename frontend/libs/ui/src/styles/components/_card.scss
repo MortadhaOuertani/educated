@@ -2,7 +2,7 @@
 
 .card {
   margin-block-end: var(--edu-space-4);
-  padding: var(--edu-space-5);
+  padding: var(--edu-space-5) var(--edu-space-6);
   border: 1px solid var(--edu-border);
   border-radius: var(--edu-radius-lg);
   background: var(--edu-surface);
@@ -34,8 +34,8 @@
 
 // A card that needs attention (unread, waiting for a decision): full tinted frame.
 .card-unread {
-  border-color: var(--edu-primary);
-  background: var(--edu-primary-soft);
+  border-color: var(--edu-banner-border);
+  background: var(--edu-banner);
 }
 
 // Label / value pairs: <dl class="facts"><dt>Matricule</dt><dd>DEMO-0001</dd></dl>.
@@ -52,5 +52,5 @@
 
 .facts dd {
   margin: 0;
-  font-weight: 600;
+  font-weight: 500;
 }

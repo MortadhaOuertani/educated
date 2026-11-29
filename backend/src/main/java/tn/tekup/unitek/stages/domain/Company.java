@@ -1,5 +1,7 @@
 package tn.tekup.unitek.stages.domain;
 
+import tn.tekup.unitek.shared.domain.Activable;
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -13,8 +15,9 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** Entreprise d'accueil. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "company", schema = "stages")
-public class Company extends TenantEntity {
+public class Company extends TenantEntity implements Activable {
 
     @Column(nullable = false)
     private String name;

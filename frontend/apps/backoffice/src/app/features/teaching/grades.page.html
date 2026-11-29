@@ -1,0 +1,150 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>Grades des enseignants</h1>
+    <p>Quand vous créez un enseignant, son grade remplit ses tarifs, ses étudiants à encadrer et sa charge horaire.</p>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<section class="list-panel" aria-label="Grades des enseignants">
+  <edu-record-views
+    name="grades"
+    emptyText="Aucun grade"
+    emptyIcon="cap"
+    [loading]="!grades()"
+    [rows]="shown()"
+    [card]="card"
+    [views]="['ladder', 'table']"
+  >
+    <edu-filter-bar
+      [fields]="fields"
+      [values]="filters()"
+      (valuesChange)="filters.set($event)"
+      placeholder="Rechercher"
+    >
+      @if (session.can('TeacherGrade', 'CREATE')) {
+        <button type="button" class="btn btn-sm" (click)="open()"><edu-icon name="plus" /> Nouveau grade</button>
+      }
+    </edu-filter-bar>
+
+    <div class="table-scroll" recordTable>
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col" class="num">#</th>
+            <th scope="col">Code</th>
+            <th scope="col">Grade</th>
+            <th scope="col" class="num">Tarif jour</th>
+            <th scope="col" class="num">Tarif soir</th>
+            <th scope="col" class="num">Encadrement / étudiant</th>
+            <th scope="col" class="num">Étudiants à encadrer</th>
+            <th scope="col" class="num">Charge / semestre</th>
+            <th scope="col" class="num">Enseignants</th>
+            <th scope="col">État</th>
+            <th scope="col" class="row-actions-cell">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (g of shown(); track g.id; let i = $index) {
+            <tr>
+              <td class="num">{{ i + 1 }}</td>
+              <td>
+                <strong>{{ g.code }}</strong>
+              </td>
+              <td>{{ g.label.fr }}</td>
+              <td class="num">{{ g.hourlyRate !== null ? (g.hourlyRate | number: '1.0-3') + ' TND' : '—' }}</td>
+              <td class="num">
+                {{ g.eveningHourlyRate !== null ? (g.eveningHourlyRate | number: '1.0-3') + ' TND' : '—' }}
+              </td>
+              <td class="num">
+                {{ g.supervisionRate !== null ? (g.supervisionRate | number: '1.0-3') + ' TND' : '—' }}
+              </td>
+              <td class="num">{{ g.studentsToSupervise ?? '—' }}</td>
+              <td class="num">{{ g.semesterHours !== null ? g.semesterHours + ' h' : '—' }}</td>
+              <td class="num">{{ teacherCount()[g.code] ?? 0 }}</td>
+              <td>
+                <span class="badge" [class.badge-success]="g.active">{{ g.active ? 'Actif' : 'Inactif' }}</span>
+              </td>
+              <td class="row-actions-cell">
+                <ng-container *ngTemplateOutlet="gradesActions; context: { $implicit: g }" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <ng-template eduRecordActions let-g #gradesActions>
+      <edu-row-actions [actions]="gradeActions(g)" [of]="g.code" />
+    </ng-template>
+  </edu-record-views>
+</section>
+
+<edu-modal
+  [icon]="isEditing() ? 'edit' : 'plus'"
+  [title]="isEditing() ? 'Modifier le grade' : 'Nouveau grade'"
+  [open]="!!editing()"
+  (openChange)="close($event)"
+>
+  <form id="grade-form" class="form" (ngSubmit)="save()">
+    <div class="field">
+      <label for="grade-code">Code *</label
+      ><input id="grade-code" name="code" maxlength="20" [(ngModel)]="form.code" required />
+    </div>
+    <div class="field field-wide">
+      <label for="grade-label">Grade *</label
+      ><input id="grade-label" name="label" [(ngModel)]="form.label" required placeholder="Maître technologue" />
+    </div>
+    <div class="field">
+      <label for="grade-rate">Tarif horaire jour (TND)</label
+      ><input id="grade-rate" name="rate" type="number" min="0" step="0.5" [(ngModel)]="form.hourlyRate" />
+    </div>
+    <div class="field">
+      <label for="grade-evening">Tarif horaire soir (TND)</label
+      ><input id="grade-evening" name="evening" type="number" min="0" step="0.5" [(ngModel)]="form.eveningHourlyRate" />
+    </div>
+    <div class="field">
+      <label for="grade-supervision">Tarif encadrement par étudiant (TND)</label
+      ><input
+        id="grade-supervision"
+        name="supervision"
+        type="number"
+        min="0"
+        step="0.5"
+        [(ngModel)]="form.supervisionRate"
+      />
+    </div>
+    <div class="field">
+      <label for="grade-students">Nombre d'étudiants à encadrer</label
+      ><input
+        id="grade-students"
+        name="students"
+        type="number"
+        min="0"
+        [(ngModel)]="form.studentsToSupervise"
+        placeholder="12"
+      />
+    </div>
+    <div class="field">
+      <label for="grade-hours">Charge horaire par semestre (h)</label
+      ><input id="grade-hours" name="hours" type="number" min="0" [(ngModel)]="form.semesterHours" placeholder="294" />
+    </div>
+    @if (isEditing()) {
+      <p class="modal-note field-wide">
+        <edu-icon name="info" /> Ces valeurs vaudront pour les enseignants que vous créerez ensuite ; ceux qui existent
+        gardent les leurs.
+      </p>
+    }
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="editing.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="grade-form" [disabled]="!form.code.trim() || !form.label.trim()">
+      {{ isEditing() ? 'Enregistrer' : 'Ajouter le grade' }}
+    </button>
+  </div>
+</edu-modal>

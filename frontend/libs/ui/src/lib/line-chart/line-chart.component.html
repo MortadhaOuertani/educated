@@ -1,0 +1,85 @@
+<figure class="line-chart">
+  <ul class="chart-legend" aria-hidden="true">
+    @for (line of lines(); track line.name) {
+      <li><span class="chart-swatch" [style.background]="line.color"></span>{{ line.name }}</li>
+    }
+  </ul>
+  <svg
+    [attr.viewBox]="'0 0 ' + width + ' ' + height"
+    role="img"
+    [attr.aria-label]="caption()"
+    (mouseleave)="hovered.set(null)"
+  >
+    @for (g of grid; track g) {
+      <line class="chart-grid" [attr.x1]="pad.left" [attr.x2]="width - pad.right" [attr.y1]="y(g)" [attr.y2]="y(g)" />
+      <text class="chart-axis" [attr.x]="pad.left - 8" [attr.y]="y(g) + 4" text-anchor="end">{{ g }}</text>
+    }
+    @for (label of labels(); track $index) {
+      <text class="chart-axis" [attr.x]="x($index)" [attr.y]="height - 6" text-anchor="middle">{{ label }}</text>
+    }
+    @if (hovered() !== null) {
+      <line
+        class="chart-crosshair"
+        [attr.x1]="x(hovered()!)"
+        [attr.x2]="x(hovered()!)"
+        [attr.y1]="pad.top"
+        [attr.y2]="height - pad.bottom"
+      />
+    }
+    @for (line of lines(); track line.name) {
+      <path class="chart-line" [attr.d]="line.path" [attr.stroke]="line.color" />
+      @for (p of line.points; track p.index) {
+        <circle class="chart-point" [attr.cx]="p.x" [attr.cy]="p.y" r="4" [attr.fill]="line.color" />
+      }
+      @if (line.last; as last) {
+        <text class="chart-end-label" [attr.x]="last.x + 8" [attr.y]="last.y + 4">{{ last.v }} %</text>
+      }
+    }
+    @for (label of labels(); track $index) {
+      <rect
+        class="chart-hit"
+        [attr.x]="x($index) - columnWidth() / 2"
+        [attr.y]="0"
+        [attr.width]="columnWidth()"
+        [attr.height]="height"
+        (mouseenter)="hovered.set($index)"
+      />
+    }
+  </svg>
+  @if (hovered() !== null) {
+    <div class="chart-tooltip" [style.left.%]="(x(hovered()!) / width) * 100">
+      <strong>{{ labels()[hovered()!] }}</strong>
+      @for (line of lines(); track line.name) {
+        <span
+          ><span class="chart-swatch" [style.background]="line.color"></span>{{ line.name }} :
+          {{ series()[$index].values[hovered()!] ?? '—' }} %</span
+        >
+      }
+    </div>
+  }
+  <table class="visually-hidden">
+    <caption>
+      {{
+        caption()
+      }}
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col">Période</th>
+        @for (s of series(); track s.name) {
+          <th scope="col">{{ s.name }}</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (label of labels(); track $index; let i = $index) {
+        <tr>
+          <th scope="row">{{ label }}</th>
+          @for (s of series(); track s.name) {
+            <td>{{ s.values[i] ?? '—' }} %</td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+</figure>

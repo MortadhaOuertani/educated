@@ -1,0 +1,129 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>
+      Calendrier universitaire
+      @if (closures(); as list) {
+        <span class="page-count">{{ list.length }}</span>
+      }
+    </h1>
+    <p>Jours fériés et vacances : les emplois du temps publiés ensuite ne créent pas de séance ces jours-là.</p>
+  </div>
+  @if (canCreate) {
+    <div class="page-actions">
+      <button type="button" class="btn" (click)="startCreate()"><edu-icon name="plus" /> Ajouter des jours</button>
+    </div>
+  }
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<section class="list-panel" aria-label="Jours sans cours">
+  <edu-filter-bar [fields]="filterFields" [(values)]="filters" placeholder="Rechercher">
+    @if (closures()) {
+      <span class="filter-result">{{ totalDays() }} jour(s) sans cours</span>
+    }
+  </edu-filter-bar>
+  <div class="table-scroll">
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col">Libellé</th>
+          <th scope="col">Type</th>
+          <th scope="col">Période</th>
+          <th scope="col" class="num">Jours</th>
+          <th scope="col" class="row-actions-cell">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (closures()) {
+          @for (c of shown(); track c.id) {
+            <tr>
+              <td>
+                <strong>{{ c.label }}</strong>
+              </td>
+              <td>
+                <span
+                  class="badge"
+                  [class.badge-info]="c.closureType === 'PUBLIC_HOLIDAY'"
+                  [class.badge-success]="c.closureType === 'VACATION'"
+                  >{{ types[c.closureType] }}</span
+                >
+              </td>
+              <td>
+                @if (c.startDate === c.endDate) {
+                  {{ c.startDate | date: 'EEEE d MMMM y' }}
+                } @else {
+                  {{ c.startDate | date: 'd MMM' }} → {{ c.endDate | date: 'd MMM y' }}
+                }
+              </td>
+              <td class="num">{{ days(c) }}</td>
+              <td class="row-actions-cell">
+                <edu-row-actions [actions]="closureActions(c)" [of]="c.label" />
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="list-empty">
+                <edu-empty-state icon="calendar" title="Aucun jour férié ni vacances" />
+              </td>
+            </tr>
+          }
+        } @else {
+          @for (row of [1, 2, 3]; track row) {
+            <tr class="skeleton-row" aria-hidden="true">
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  <footer class="list-foot">
+    <span>Les séances déjà créées ne bougent pas : annulez-les depuis l'emploi du temps si besoin.</span>
+  </footer>
+</section>
+
+<edu-modal icon="calendar" [title]="editId ? 'Modifier les jours' : 'Ajouter des jours'" [(open)]="creating">
+  <form id="closure-form" class="form" (ngSubmit)="create()">
+    <div class="field field-wide">
+      <label for="closure-label">Libellé</label>
+      <input id="closure-label" name="label" [(ngModel)]="draft.label" placeholder="Fête de l'indépendance" required />
+    </div>
+    <div class="field field-wide">
+      <label for="closure-type">Type</label>
+      <select id="closure-type" name="type" [(ngModel)]="draft.closureType">
+        <option value="PUBLIC_HOLIDAY">Jour férié</option>
+        <option value="VACATION">Vacances</option>
+        <option value="OTHER">Autre fermeture</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="closure-start">Premier jour</label>
+      <input id="closure-start" name="start" type="date" [(ngModel)]="draft.startDate" (change)="onStart()" required />
+    </div>
+    <div class="field">
+      <label for="closure-end">Dernier jour</label>
+      <input id="closure-end" name="end" type="date" [min]="draft.startDate" [(ngModel)]="draft.endDate" required />
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="creating.set(false)">Annuler</button>
+    <button
+      type="submit"
+      class="btn"
+      form="closure-form"
+      [disabled]="!draft.label.trim() || !draft.startDate || !draft.endDate || draft.endDate < draft.startDate"
+    >
+      {{ editId ? 'Enregistrer' : 'Ajouter' }}
+    </button>
+  </div>
+</edu-modal>

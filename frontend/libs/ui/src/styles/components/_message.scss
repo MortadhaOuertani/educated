@@ -17,9 +17,9 @@ p.edu-error,
 p.edu-success {
   max-width: none;
   padding: var(--edu-space-3) var(--edu-space-4);
-  border: 1px solid currentColor;
+  border: 1px solid color-mix(in oklch, currentColor 30%, transparent);
   border-radius: var(--edu-radius);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 p.edu-error {
@@ -34,4 +34,57 @@ p.edu-success {
 .lead {
   margin: calc(-1 * var(--edu-space-3)) 0 var(--edu-space-5);
   color: var(--edu-muted);
+}
+
+// Page alerts (<p class="edu-error" role="alert"> / <p class="edu-success" role="status"> at the top of a page) float
+// at the top right, under the top bar, like a notification. A success fades out after a few seconds; an error stays
+// until the next action replaces it. Messages inside forms and pop-ups keep their place.
+.edu-main > * > p.edu-error[role='alert'],
+.edu-main > * > p.edu-success[role='status'] {
+  position: fixed;
+  top: calc(var(--edu-topbar-height) + var(--edu-space-3));
+  inset-inline-end: var(--edu-space-5);
+  z-index: var(--edu-z-toast);
+  width: min(26rem, calc(100vw - 2 * var(--edu-space-4)));
+  margin: 0;
+  border-color: color-mix(in oklch, currentColor 35%, var(--edu-border));
+  background: var(--edu-surface);
+  box-shadow: var(--edu-shadow-2);
+  animation: edu-alert-in var(--edu-duration) var(--edu-ease);
+}
+
+.edu-main > * > p.edu-success[role='status'] {
+  animation:
+    edu-alert-in var(--edu-duration) var(--edu-ease),
+    edu-alert-out 400ms var(--edu-ease) 5s forwards;
+}
+
+// An error and a success at the same time: the success goes under the error.
+.edu-main > * > p.edu-error[role='alert'] + p.edu-success[role='status'] {
+  top: calc(var(--edu-topbar-height) + var(--edu-space-3) + 4.5rem);
+}
+
+@keyframes edu-alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+@keyframes edu-alert-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edu-main > * > p.edu-error[role='alert'],
+  .edu-main > * > p.edu-success[role='status'] {
+    animation: none;
+  }
+
+  .edu-main > * > p.edu-success[role='status'] {
+    animation: edu-alert-out 1ms linear 5s forwards;
+  }
 }

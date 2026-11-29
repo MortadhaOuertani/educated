@@ -6,7 +6,7 @@
   position: fixed;
   inset-inline-end: var(--edu-space-5);
   bottom: var(--edu-space-5);
-  z-index: 20;
+  z-index: var(--edu-z-toast);
   display: flex;
   flex-direction: column;
   gap: var(--edu-space-2);
@@ -17,9 +17,9 @@
   display: flex;
   align-items: flex-start;
   gap: var(--edu-space-2);
-  padding: var(--edu-space-3) var(--edu-space-3) var(--edu-space-3) var(--edu-space-4);
-  border: 1px solid var(--edu-border);
-  border-inline-start: 4px solid var(--edu-primary);
+  padding: var(--edu-space-3);
+  // A whole frame in the primary colour marks it as new (no coloured side bar).
+  border: 1px solid color-mix(in srgb, var(--edu-primary) 35%, var(--edu-border));
   border-radius: var(--edu-radius);
   background: var(--edu-surface);
   box-shadow: var(--edu-shadow-2);

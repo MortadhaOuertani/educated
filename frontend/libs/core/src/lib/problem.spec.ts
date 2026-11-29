@@ -19,3 +19,18 @@ describe('errorMessage', () => {
     expect(errorMessage(new Error('x'))).toBe('Une erreur inattendue est survenue.');
   });
 });
+
+describe('errorMessage for generic backend errors', () => {
+  it('translates them and keeps the specific ones', () => {
+    const generic = new HttpErrorResponse({
+      status: 409,
+      error: { code: 'duplicateOrInvalidReference', detail: 'This would create a duplicate.' },
+    });
+    expect(errorMessage(generic)).toContain('existe déjà');
+    const specific = new HttpErrorResponse({
+      status: 422,
+      error: { code: 'some.specificCode', detail: 'This username is already used.' },
+    });
+    expect(errorMessage(specific)).toBe('This username is already used.');
+  });
+});

@@ -1,95 +1,234 @@
-<h1>Stages</h1>
-<div class="actions">
-  <label for="status">Statut</label>
-  <select id="status" name="status" [(ngModel)]="status" (ngModelChange)="load()">
-    <option value="">Tous</option>
-    <option value="PENDING_APPROVAL">En attente de validation</option>
-    <option value="AUTHORIZED_BY_SUPERVISOR">Autorisés par l'encadrant</option>
-    <option value="VALIDATED">Validés</option>
-  </select>
-</div>
-@if (error()) {
-  <p class="edu-error">{{ error() }}</p>
-}
-<table class="data">
-  <thead>
-    <tr>
-      <th>Apprenant</th>
-      <th>Sujet</th>
-      <th>Période</th>
-      <th>Statut</th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-    @for (i of internships(); track i.id) {
-      <tr>
-        <td>
-          {{ i.studentName }} <span class="edu-muted">{{ i.matricule }}</span>
-        </td>
-        <td>
-          {{ i.title }}
-          <div class="edu-muted">{{ i.companyName }} · {{ i.referenceNumber }}</div>
-        </td>
-        <td>{{ i.startDate | date: 'dd/MM/yyyy' }} → {{ i.endDate | date: 'dd/MM/yyyy' }}</td>
-        <td>
-          {{ statuses[i.status] ?? i.status }}
-          <div class="edu-muted">{{ i.academicSupervisorName }}</div>
-        </td>
-        <td>
-          @if (canWrite && i.status === 'PENDING_APPROVAL') {
-            <select [(ngModel)]="supervisorId" [name]="'supervisor-' + i.id" aria-label="Encadrant académique">
-              <option value="">Encadrant…</option>
-              @for (t of teachers(); track t.id) {
-                <option [value]="t.id">{{ t.person.lastName }} {{ t.person.firstName }}</option>
-              }
-            </select>
-            <button type="button" class="btn" [disabled]="!supervisorId" (click)="approve(i)">Valider</button>
-            <button type="button" class="btn btn-danger" (click)="refuse(i)">Refuser</button>
-          }
-          @if (canWrite && i.status === 'AUTHORIZED_BY_SUPERVISOR') {
-            <button type="button" class="btn" (click)="authorize(i)">Autoriser à soutenir</button>
-          }
-        </td>
-      </tr>
-    } @empty {
-      <tr>
-        <td class="edu-muted">Aucun stage.</td>
-      </tr>
-    }
-  </tbody>
-</table>
-@if (canWrite) {
-  <div class="field">
-    <label for="refusal">Motif de refus</label>
-    <input id="refusal" name="refusal" [(ngModel)]="refusalReason" placeholder="Utilisé par le bouton Refuser" />
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>
+      Stages
+      @if (internships(); as list) {
+        <span class="page-count">{{ list.length }}</span>
+      }
+    </h1>
   </div>
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
 }
 
-@if (natures().length > 0) {
-  <section class="panel" aria-labelledby="natures-title">
+<section class="list-panel" aria-label="Liste des stages">
+  <edu-record-views
+    name="stages"
+    emptyText="Aucun stage"
+    emptyIcon="briefcase"
+    [loading]="!internships()"
+    [rows]="shown()"
+    [card]="card"
+    [views]="['table']"
+  >
+    <edu-filter-bar [fields]="filterFields" [(values)]="filters" placeholder="Rechercher un stage">
+      <label class="filter-inline" for="internships-status">
+        Statut
+        <select id="internships-status" [value]="status" (change)="show($any($event.target).value)">
+          @for (tab of tabs; track tab.value) {
+            <option [value]="tab.value">{{ tab.label }}</option>
+          }
+        </select>
+      </label>
+      @if (internships()) {
+        <span class="filter-result">{{ shown().length }} sur {{ internships()?.length }}</span>
+      }
+    </edu-filter-bar>
+
+    <div class="table-scroll" recordTable>
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Apprenant</th>
+            <th scope="col">Sujet</th>
+            <th scope="col" class="hide-phone">Période</th>
+            <th scope="col">Statut</th>
+            <th scope="col" class="row-actions-cell">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (internships(); as list) {
+            @for (i of shown(); track i.id) {
+              <tr>
+                <td>
+                  <span class="cell-person">
+                    <span class="initials {{ tone(i.id) }}" aria-hidden="true">{{
+                      initials(i.studentName ?? '')
+                    }}</span>
+                    <span class="cell-person-text">
+                      <span>{{ i.studentName ?? '—' }}</span>
+                      <span class="cell-person-detail">{{ i.matricule }}</span>
+                    </span>
+                  </span>
+                </td>
+                <td>
+                  {{ i.title }}
+                  <div class="cell-person-detail">{{ i.companyName }} · {{ i.referenceNumber }}</div>
+                </td>
+                <td class="hide-phone">
+                  {{ i.startDate | date: 'dd/MM/yyyy' }} → {{ i.endDate | date: 'dd/MM/yyyy' }}
+                </td>
+                <td>
+                  <span class="badge {{ tones[i.status] ?? '' }}">{{ statuses[i.status] ?? i.status }}</span>
+                  @if (i.academicSupervisorName) {
+                    <div class="cell-person-detail">{{ i.academicSupervisorName }}</div>
+                  }
+                </td>
+                <td class="row-actions-cell">
+                  <ng-container *ngTemplateOutlet="stagesActions; context: { $implicit: i }" />
+                </td>
+              </tr>
+            }
+          } @else {
+            @for (row of [1, 2, 3, 4, 5]; track row) {
+              <tr class="skeleton-row" aria-hidden="true">
+                <td></td>
+                <td></td>
+                <td class="hide-phone"></td>
+                <td></td>
+                <td></td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    <ng-template eduRecordActions let-i #stagesActions>
+      <edu-row-actions [actions]="internshipActions(i)" [of]="i.studentName" />
+    </ng-template>
+  </edu-record-views>
+</section>
+
+@if (session.can('InternshipNature', 'READ')) {
+  <section class="list-panel" aria-labelledby="natures-title">
     <div class="panel-head">
       <h2 id="natures-title">Natures de stage</h2>
+      @if (session.can('InternshipNature', 'CREATE')) {
+        <button type="button" class="btn btn-sm" (click)="openNature()">
+          <edu-icon name="plus" /> Nouvelle nature
+        </button>
+      }
     </div>
-    <table class="data">
-      <thead>
-        <tr>
-          <th scope="col">Nature</th>
-          <th scope="col">Soutenance</th>
-          <th scope="col" class="num">Durée minimale</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (n of natures(); track n.id) {
-          <tr>
-            <td>
-              {{ n.label.fr ?? n.code }} <code class="edu-muted">{{ n.code }}</code>
-            </td>
-            <td>{{ n.requiresDefense ? 'Oui' : 'Non' }}</td>
-            <td class="num">{{ n.minWeeks ? n.minWeeks + ' semaines' : '—' }}</td>
-          </tr>
-        }
-      </tbody>
-    </table>
+    <edu-record-views
+      name="natures-stage"
+      emptyText="Aucune nature de stage"
+      emptyIcon="briefcase"
+      [rows]="shownNatures()"
+      [card]="natureCard"
+      [views]="['ladder', 'table']"
+    >
+      <edu-filter-bar [fields]="natureFields" [(values)]="natureFilters" placeholder="Rechercher une nature" />
+      <div class="table-scroll" recordTable>
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">Nature</th>
+              <th scope="col">Soutenance</th>
+              <th scope="col" class="num">Durée minimale</th>
+              <th scope="col" class="row-actions-cell">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (n of shownNatures(); track n.id) {
+              <tr>
+                <td>
+                  {{ n.label.fr ?? n.code }} <code class="edu-muted">{{ n.code }}</code>
+                </td>
+                <td>{{ n.requiresDefense ? 'Oui' : 'Non' }}</td>
+                <td class="num">{{ n.minWeeks ? n.minWeeks + ' semaines' : '—' }}</td>
+                <td class="row-actions-cell">
+                  <ng-container *ngTemplateOutlet="naturesActions; context: { $implicit: n }" />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <ng-template eduRecordActions let-n #naturesActions>
+        <edu-row-actions [actions]="natureActions(n)" [of]="n.code" />
+      </ng-template>
+    </edu-record-views>
   </section>
 }
+
+<edu-modal icon="approve" title="Valider le stage" [(open)]="approveOpen">
+  @if (current(); as i) {
+    <p>
+      <strong>{{ i.title }}</strong> · {{ i.studentName }} ({{ i.matricule }}), {{ i.companyName }}.
+    </p>
+    <form id="approve-internship-form" (ngSubmit)="approve()">
+      <div class="field">
+        <label for="supervisor">Encadrant académique</label>
+        <edu-combobox inputId="supervisor" name="supervisor" [(ngModel)]="supervisorId" required>
+          <option value="">Choisir…</option>
+          @for (t of teachers(); track t.id) {
+            <option [value]="t.id">{{ t.person.lastName }} {{ t.person.firstName }}</option>
+          }
+        </edu-combobox>
+      </div>
+    </form>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="approveOpen.set(false)">Annuler</button>
+    <button type="submit" class="btn" form="approve-internship-form" [disabled]="!supervisorId">
+      Valider le stage
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal icon="refuse" title="Refuser le stage" [(open)]="refuseOpen">
+  @if (current(); as i) {
+    <p>
+      <strong>{{ i.title }}</strong> · {{ i.studentName }} ({{ i.matricule }}). L'apprenant verra ce motif.
+    </p>
+    <form id="refuse-internship-form" (ngSubmit)="refuse()">
+      <div class="field">
+        <label for="refusal">Motif du refus</label>
+        <textarea id="refusal" name="refusal" rows="3" [(ngModel)]="refusalReason" required></textarea>
+      </div>
+    </form>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="refuseOpen.set(false)">Annuler</button>
+    <button type="submit" class="btn btn-danger" form="refuse-internship-form" [disabled]="!refusalReason.trim()">
+      Refuser le stage
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal
+  [icon]="natureId ? 'edit' : 'plus'"
+  [title]="natureId ? 'Modifier la nature de stage' : 'Nouvelle nature de stage'"
+  [(open)]="natureOpen"
+>
+  <form id="nature-form" class="form" (ngSubmit)="saveNature()">
+    <div class="field">
+      <label for="nature-code">Code</label>
+      <input id="nature-code" name="code" [(ngModel)]="natureForm.code" required maxlength="40" />
+    </div>
+    <div class="field">
+      <label for="nature-weeks">Durée minimale (semaines)</label>
+      <input id="nature-weeks" name="weeks" type="number" min="1" [(ngModel)]="natureForm.minWeeks" />
+    </div>
+    <div class="field field-wide">
+      <label for="nature-label">Nature</label>
+      <input id="nature-label" name="label" [(ngModel)]="natureForm.label" required />
+    </div>
+    <label class="choice field-wide">
+      <input type="checkbox" name="defense" [(ngModel)]="natureForm.requiresDefense" /> Se termine par une soutenance
+    </label>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="natureOpen.set(false)">Annuler</button>
+    <button
+      type="submit"
+      class="btn"
+      form="nature-form"
+      [disabled]="!natureForm.code.trim() || !natureForm.label.trim()"
+    >
+      {{ natureId ? 'Enregistrer' : 'Ajouter la nature' }}
+    </button>
+  </div>
+</edu-modal>

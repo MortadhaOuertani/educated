@@ -3,8 +3,9 @@ package tn.tekup.unitek.stages.domain;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-public interface InternshipRepository extends JpaRepository<Internship, UUID> {
+public interface InternshipRepository extends JpaRepository<Internship, UUID>, JpaSpecificationExecutor<Internship> {
 
     List<Internship> findAllByStudentIdOrderByCreatedAtDesc(UUID studentId);
 
@@ -18,4 +19,6 @@ public interface InternshipRepository extends JpaRepository<Internship, UUID> {
             UUID natureId);
 
     long countByAcademicYearId(UUID academicYearId);
+
+    boolean existsByNature_Id(UUID natureId);
 }

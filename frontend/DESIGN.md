@@ -2,29 +2,29 @@
 name: Unitek
 description: Tekup's school platform; three portals (student, teacher, back office) built from one shared library of tokens and classes.
 colors:
-  primary: "#1d5fd6"
-  primary-hover: "#1449ad"
-  primary-text: "#ffffff"
-  primary-soft: "#eaf1fd"
-  bg: "#f5f7fb"
-  surface: "#ffffff"
-  surface-2: "#f8fafd"
-  text: "#1f2a44"
-  muted: "#6b7690"
-  border: "#e6eaf2"
-  banner: "#eef4fe"
-  success: "#1a8a4a"
-  warning: "#a86400"
-  danger: "#d1303d"
-  info: "#0b7d9c"
-  violet: "#6d3fd0"
+  primary: '#1d5fd6'
+  primary-hover: '#1449ad'
+  primary-text: '#ffffff'
+  primary-soft: '#eaf1fd'
+  bg: '#f5f7fb'
+  surface: '#ffffff'
+  surface-2: '#f8fafd'
+  text: '#1f2a44'
+  muted: '#6b7690'
+  border: '#e6eaf2'
+  banner: '#eef4fe'
+  success: '#1a8a4a'
+  warning: '#a86400'
+  danger: '#d1303d'
+  info: '#0b7d9c'
+  violet: '#6d3fd0'
 typography:
   body:
-    fontFamily: "Poppins, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
-    fontSize: "0.875rem"
+    fontFamily: 'Poppins, system-ui, -apple-system, Segoe UI, Roboto, sans-serif'
+    fontSize: '0.875rem'
     fontWeight: 400
   heading:
-    fontFamily: "Poppins, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontFamily: 'Poppins, system-ui, -apple-system, Segoe UI, Roboto, sans-serif'
     fontWeight: 600
 ---
 
@@ -74,3 +74,10 @@ Every portal's home follows the same order: welcome banner (`.welcome` with `<ed
 - One main (blue filled) button per area; others are `.btn-secondary`.
 - Real data only: no invented figures, people or testimonials. Empty states say what is missing.
 - No emoji in the interface; icons come from `<edu-icon>`.
+
+## Back office: "Clair"
+
+The management space has its own theme (`apps/backoffice/src/styles.scss`), from the design artifact
+"Unitek, Design system Tekup": royal blue `#2c56d6` to act, sky 50 `#e2f0fc` for the menu, selection and banners, page
+`#f7fafe`, Figtree, radii 10 (fields, buttons), 16 (panels) and 20 (banners). One filled button per area, the others
+tonal. Every list offers the views that fit its records (`<edu-record-views>`), the most useful one first.

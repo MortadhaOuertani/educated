@@ -1,5 +1,7 @@
 package tn.tekup.unitek.finances.domain;
 
+import tn.tekup.unitek.shared.domain.Activable;
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -12,8 +14,9 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** Tarification: a fee of a study level for an academic year. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "fee_schedule", schema = "finances")
-public class FeeSchedule extends TenantEntity {
+public class FeeSchedule extends TenantEntity implements Activable {
 
     @Column(nullable = false)
     private UUID academicYearId;

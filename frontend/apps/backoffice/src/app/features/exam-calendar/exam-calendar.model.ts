@@ -18,6 +18,10 @@ export interface Exam {
   classCodes: string[];
   roomCodes: string[];
   invigilators: string[];
+  studyPlanSubjectId: string;
+  classIds: string[];
+  roomIds: string[];
+  invigilatorIds: string[];
 }
 
 export interface SubjectOption {

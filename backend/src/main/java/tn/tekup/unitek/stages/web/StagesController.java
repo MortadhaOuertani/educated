@@ -1,5 +1,7 @@
 package tn.tekup.unitek.stages.web;
 
+import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Min;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -9,6 +11,14 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
+import org.springframework.data.domain.Sort;
+import tn.tekup.unitek.shared.web.ListQuery;
+import tn.tekup.unitek.stages.domain.CompanyRepository;
+import tn.tekup.unitek.stages.domain.DefenseSessionRepository;
+import tn.tekup.unitek.stages.domain.InternshipNatureRepository;
+import tn.tekup.unitek.stages.domain.InternshipRepository;
+import tn.tekup.unitek.stages.domain.JuryRepository;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,6 +27,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -71,26 +82,88 @@ class StagesController {
     record GradeRequest(@NotNull BigDecimal grade) {
     }
 
+    record NatureRequest(@NotBlank @Size(max = 40) String code, @NotBlank String label, boolean requiresDefense,
+            @Min(1) Integer minWeeks) {
+    }
+
     private final InternshipService internships;
     private final DefenseService defenses;
     private final StagesViews views;
 
-    StagesController(InternshipService internships, DefenseService defenses, StagesViews views) {
+    private final InternshipNatureRepository natureRepository;
+    private final CompanyRepository companyRepository;
+    private final InternshipRepository internshipRepository;
+    private final DefenseSessionRepository sessionRepository;
+    private final JuryRepository juryRepository;
+
+    // What each list can be filtered and sorted on (query key -> entity field); q searches the listed fields.
+    private static final ListQuery.Shape NATURES = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "code", "code", "label", "label.fr", "studyLevelId", "studyLevelId",
+                    "minWeeks", "minWeeks"),
+            List.of("code", "label.fr"), Sort.by("code"));
+    private static final ListQuery.Shape COMPANIES = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "name", "name", "sector", "sector", "taxNumber", "taxNumber",
+                    "email", "email", "phone", "phone", "active", "active", "city", "address.city"),
+            List.of("name", "sector", "taxNumber", "email", "service"), Sort.by("name"));
+    private static final ListQuery.Shape INTERNSHIPS = new ListQuery.Shape(
+            Map.ofEntries(Map.entry("recordNumber", "recordNumber"), Map.entry("status", "status"),
+                    Map.entry("natureId", "nature.id"), Map.entry("studentId", "studentId"),
+                    Map.entry("academicYearId", "academicYearId"),
+                    Map.entry("academicSupervisorId", "academicSupervisorId"),
+                    Map.entry("referenceNumber", "referenceNumber"), Map.entry("title", "title"),
+                    Map.entry("startDate", "startDate"), Map.entry("endDate", "endDate")),
+            List.of("referenceNumber", "title"), Sort.by(Sort.Direction.DESC, "createdAt"));
+    private static final ListQuery.Shape DEFENSE_SESSIONS = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "name", "name", "academicYearId", "academicYearId",
+                    "startDate", "startDate", "endDate", "endDate"),
+            List.of("name"), Sort.by(Sort.Direction.DESC, "startDate"));
+    private static final ListQuery.Shape JURIES = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "code", "code", "juryDate", "juryDate", "roomId", "roomId",
+                    "defenseSessionId", "defenseSession.id"),
+            List.of("code"), Sort.by("juryDate", "code"));
+
+    StagesController(InternshipService internships, DefenseService defenses, StagesViews views,
+            InternshipNatureRepository natureRepository, CompanyRepository companyRepository,
+            InternshipRepository internshipRepository, DefenseSessionRepository sessionRepository,
+            JuryRepository juryRepository) {
+        this.natureRepository = natureRepository;
+        this.companyRepository = companyRepository;
+        this.internshipRepository = internshipRepository;
+        this.sessionRepository = sessionRepository;
+        this.juryRepository = juryRepository;
         this.internships = internships;
         this.defenses = defenses;
         this.views = views;
     }
 
+    @PostMapping("/natures")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@perm.can('InternshipNature', 'CREATE')")
+    NatureDto createNature(@Valid @RequestBody NatureRequest r) {
+        return NatureDto.from(internships.saveNature(null, r.code().trim(), r.label().trim(), r.requiresDefense(),
+                r.minWeeks()));
+    }
+
+    @PutMapping("/natures/{id}")
+    @PreAuthorize("@perm.can('InternshipNature', 'WRITE')")
+    NatureDto updateNature(@PathVariable UUID id, @Valid @RequestBody NatureRequest r) {
+        return NatureDto.from(internships.saveNature(id, r.code().trim(), r.label().trim(), r.requiresDefense(),
+                r.minWeeks()));
+    }
+
     @GetMapping("/natures")
     @PreAuthorize("@perm.can('InternshipNature', 'READ')")
-    List<NatureDto> natures() {
-        return internships.natures().stream().map(NatureDto::from).toList();
+    Object natures(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(natureRepository, NATURES, NatureDto::from);
     }
 
     @GetMapping("/companies")
     @PreAuthorize("@perm.can('Company', 'READ')")
-    List<CompanyDto> companies() {
-        return internships.companies().stream().map(CompanyDto::from).toList();
+    @Transactional(readOnly = true)
+    Object companies(@RequestParam Map<String, String> params) {
+        // The back office lists the deactivated companies too; the choices offered elsewhere do not.
+        ListQuery query = params.containsKey("all") ? ListQuery.of(params) : ListQuery.of(params).with("active", "true");
+        return query.answer(companyRepository, COMPANIES, CompanyDto::from);
     }
 
     @PostMapping("/companies")
@@ -101,11 +174,19 @@ class StagesController {
                 new CompanyData(r.name(), r.sector(), r.email(), r.phone(), r.address()), r.partner()));
     }
 
+    @PutMapping("/companies/{id}")
+    @PreAuthorize("@perm.can('Company', 'WRITE')")
+    @Transactional
+    CompanyDto updateCompany(@PathVariable UUID id, @Valid @RequestBody CompanyRequest r) {
+        return CompanyDto.from(internships.updateCompany(id,
+                new CompanyData(r.name(), r.sector(), r.email(), r.phone(), r.address()), r.partner()));
+    }
+
     @GetMapping("/internships")
     @PreAuthorize("@perm.can('Internship', 'READ')")
     @Transactional(readOnly = true)
-    List<InternshipDto> internships(@RequestParam(required = false) InternshipStatus status) {
-        return internships.list(status).stream().map(i -> views.internship(i, false)).toList();
+    Object internships(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(internshipRepository, INTERNSHIPS, i -> views.internship(i, false));
     }
 
     @GetMapping("/internships/{id}")
@@ -138,8 +219,8 @@ class StagesController {
 
     @GetMapping("/defense-sessions")
     @PreAuthorize("@perm.can('DefenseSession', 'READ')")
-    List<SessionDto> sessions() {
-        return defenses.sessions().stream().map(SessionDto::from).toList();
+    Object sessions(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(sessionRepository, DEFENSE_SESSIONS, SessionDto::from);
     }
 
     @PostMapping("/defense-sessions")
@@ -150,11 +231,19 @@ class StagesController {
                 r.endDate(), r.requestsOpenFrom(), r.requestsOpenTo())));
     }
 
+    @PutMapping("/defense-sessions/{id}")
+    @PreAuthorize("@perm.can('DefenseSession', 'WRITE')")
+    @Transactional
+    SessionDto updateSession(@PathVariable UUID id, @Valid @RequestBody SessionRequest r) {
+        return SessionDto.from(defenses.updateSession(id, new SessionData(r.name(), r.academicYearId(), r.startDate(),
+                r.endDate(), r.requestsOpenFrom(), r.requestsOpenTo())));
+    }
+
     @GetMapping("/juries")
     @PreAuthorize("@perm.can('Jury', 'READ')")
     @Transactional(readOnly = true)
-    List<JuryDto> juries(@RequestParam UUID defenseSessionId) {
-        return defenses.juriesOf(defenseSessionId).stream().map(views::jury).toList();
+    Object juries(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(juryRepository, JURIES, views::jury);
     }
 
     @PostMapping("/juries")
@@ -166,6 +255,23 @@ class StagesController {
                 .map(m -> new MemberData(m.teacherId(), m.externalName(), m.role()))
                 .toList();
         return views.jury(defenses.createJury(r.defenseSessionId(), r.code(), r.juryDate(), r.roomId(), members));
+    }
+
+    @PutMapping("/juries/{id}")
+    @PreAuthorize("@perm.can('Jury', 'WRITE')")
+    @Transactional
+    JuryDto updateJury(@PathVariable UUID id, @Valid @RequestBody JuryRequest r) {
+        List<MemberData> members = r.members().stream()
+                .map(m -> new MemberData(m.teacherId(), m.externalName(), m.role()))
+                .toList();
+        return views.jury(defenses.updateJury(id, r.defenseSessionId(), r.code(), r.juryDate(), r.roomId(), members));
+    }
+
+    @PutMapping("/defenses/{id}")
+    @PreAuthorize("@perm.can('Defense', 'WRITE')")
+    @Transactional
+    DefenseDto reschedule(@PathVariable UUID id, @Valid @RequestBody DefenseRequest r) {
+        return views.defense(defenses.reschedule(id, r.juryId(), r.startTime(), r.endTime()), false);
     }
 
     @PostMapping("/defenses")

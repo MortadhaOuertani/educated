@@ -1,4 +1,9 @@
-<h1>Plans d'étude et affectations</h1>
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>Plans d'étude et affectations</h1>
+  </div>
+</header>
+
 @if (error()) {
   <p class="edu-error" role="alert">{{ error() }}</p>
 }
@@ -6,64 +11,179 @@
   <p class="edu-success" role="status">{{ notice() }}</p>
 }
 
-<div class="tabs" role="tablist">
-  @if (canPlans) {
-    <button
-      type="button"
-      role="tab"
-      class="tab"
-      [class.active]="tab() === 'plans'"
-      [attr.aria-selected]="tab() === 'plans'"
-      (click)="tab.set('plans')"
-    >
-      Plans d'étude
-    </button>
-  }
-  @if (canSubjects) {
-    <button
-      type="button"
-      role="tab"
-      class="tab"
-      [class.active]="tab() === 'subjects'"
-      [attr.aria-selected]="tab() === 'subjects'"
-      (click)="tab.set('subjects')"
-    >
-      Matières
-    </button>
-  }
-  @if (canAssignments) {
-    <button
-      type="button"
-      role="tab"
-      class="tab"
-      [class.active]="tab() === 'assignments'"
-      [attr.aria-selected]="tab() === 'assignments'"
-      (click)="tab.set('assignments')"
-    >
-      Affectations
-    </button>
-  }
-</div>
+<section class="list-panel" aria-label="Plans d'étude et affectations">
+  <div class="tabs" role="tablist">
+    @if (canPlans) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.active]="tab() === 'plans'"
+        [attr.aria-selected]="tab() === 'plans'"
+        (click)="tab.set('plans')"
+      >
+        Plans d'étude
+      </button>
+    }
+    @if (canSubjects) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.active]="tab() === 'subjects'"
+        [attr.aria-selected]="tab() === 'subjects'"
+        (click)="tab.set('subjects')"
+      >
+        Matières
+      </button>
+    }
+    @if (canAssignments) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.active]="tab() === 'assignments'"
+        [attr.aria-selected]="tab() === 'assignments'"
+        (click)="tab.set('assignments')"
+      >
+        Affectations
+      </button>
+    }
+  </div>
 
-@switch (tab()) {
-  @case ('plans') {
-    @for (plan of plans(); track plan.id) {
-      <section class="card">
-        <header class="card-header">
-          <strong>{{ plan.code }}</strong>
-          <span>
-            <span class="edu-muted">{{ levelCode()[plan.studyLevelId] }} · semestre {{ plan.semesterNumber }}</span>
-            <span class="badge" [class]="planStatus[plan.status].badge">{{ planStatus[plan.status].label }}</span>
-          </span>
-        </header>
+  @switch (tab()) {
+    @case ('plans') {
+      <edu-filter-bar [fields]="planFields()" [(values)]="planFilters" placeholder="Rechercher un plan">
+        <span class="filter-result">{{ shownPlans().length }} sur {{ plans().length }}</span>
+        @if (session.can('StudyPlan', 'CREATE')) {
+          <button type="button" class="btn btn-sm" (click)="dialog.set('plan')">
+            <edu-icon name="plus" /> Nouveau plan
+          </button>
+        }
+      </edu-filter-bar>
+      <div class="line-list">
+        @for (plan of shownPlans(); track plan.id; let i = $index) {
+          <edu-line-row
+            [lead]="i + 1"
+            [name]="plan.code"
+            [detail]="(levelCode()[plan.studyLevelId] ?? '—') + ' · Semestre ' + plan.semesterNumber"
+            [cells]="[['Matières', subjectCount(plan)]]"
+          >
+            <span lineExtra class="badge {{ planStatus[plan.status].badge }}">{{ planStatus[plan.status].label }}</span>
+            <edu-row-actions [actions]="planActions(plan)" [of]="plan.code" />
+          </edu-line-row>
+        } @empty {
+          <edu-empty-state icon="book" title="Aucun plan d'étude" />
+        }
+      </div>
+    }
+
+    @case ('subjects') {
+      <edu-filter-bar [fields]="subjectFields" [(values)]="subjectFilters" placeholder="Rechercher une matière">
+        <span class="filter-result">{{ shownSubjects().length }} sur {{ subjects().length }}</span>
+        @if (session.can('Subject', 'CREATE')) {
+          <button type="button" class="btn btn-sm" (click)="dialog.set('subject')">
+            <edu-icon name="plus" /> Nouvelle matière
+          </button>
+        }
+      </edu-filter-bar>
+      <div class="line-list">
+        @for (s of shownSubjects(); track s.id; let i = $index) {
+          <edu-line-row
+            [lead]="i + 1"
+            [name]="s.name.fr ?? s.code"
+            [detail]="s.code"
+            [cells]="[
+              ['Coef. par défaut', s.defaultCoefficient],
+              ['Crédits par défaut', s.defaultCredits],
+            ]"
+          >
+            <edu-row-actions [actions]="subjectActions(s)" [of]="s.code" />
+          </edu-line-row>
+        } @empty {
+          <edu-empty-state icon="book" title="Aucune matière" />
+        }
+      </div>
+    }
+
+    @case ('assignments') {
+      <edu-filter-bar [fields]="assignmentFields" [(values)]="assignmentFilters" placeholder="Rechercher une matière">
+        <label class="visually-hidden" for="assign-class">Classe</label>
+        <edu-combobox inputId="assign-class" [ngModel]="classId()" (ngModelChange)="selectClass($event)">
+          <option value="">Choisir une classe…</option>
+          @for (c of year.classes(); track c.id) {
+            <option [value]="c.id">{{ c.code }}</option>
+          }
+        </edu-combobox>
+        @if (classId() && session.can('TeachingAssignment', 'CREATE')) {
+          <button type="button" class="btn btn-sm" (click)="dialog.set('assignment')">
+            <edu-icon name="plus" /> Affecter une matière
+          </button>
+        }
+      </edu-filter-bar>
+      <div class="line-list">
+        @for (a of shownAssignments(); track a.id; let i = $index) {
+          <edu-line-row
+            [lead]="i + 1"
+            [name]="a.subjectName.fr ?? a.subjectCode"
+            [detail]="a.subjectCode + ' · ' + (sessionTypes[a.sessionType] ?? a.sessionType)"
+            [cells]="assignmentCells(a)"
+            [bar]="doneBar(a)"
+          >
+            <div lineExtra class="line-row-field">
+              @if (session.can('TeachingAssignment', 'WRITE')) {
+                <edu-combobox
+                  [ariaLabel]="'Enseignant de ' + a.subjectName.fr"
+                  [ngModel]="a.teacherId ?? ''"
+                  (ngModelChange)="changeTeacher(a, $event)"
+                >
+                  <option value="">Non affecté</option>
+                  @for (t of teachers(); track t.id) {
+                    <option [value]="t.id">{{ teacherLabel(t) }}</option>
+                  }
+                </edu-combobox>
+              } @else {
+                {{ a.teacherName ?? 'Non affecté' }}
+              }
+            </div>
+            <edu-row-actions [actions]="assignmentActions(a)" [of]="a.subjectCode" />
+          </edu-line-row>
+        } @empty {
+          <edu-empty-state icon="clipboard" [title]="classId() ? 'Aucune affectation' : 'Choisissez une classe'" />
+        }
+      </div>
+    }
+  }
+</section>
+
+<edu-modal
+  icon="book"
+  [title]="'Plan d’étude ' + (viewedPlan()?.code ?? '')"
+  size="wide"
+  [open]="isOpen('viewPlan')"
+  (openChange)="closeDialog($event)"
+>
+  @if (viewedPlan(); as plan) {
+    <div class="modal-subhead">
+      <span>{{ levelCode()[plan.studyLevelId] }} · semestre {{ plan.semesterNumber }}</span>
+      <span class="badge {{ planStatus[plan.status].badge }}">{{ planStatus[plan.status].label }}</span>
+    </div>
+    <div class="list-panel">
+      <div class="table-scroll">
         <table class="data">
           <thead>
             <tr>
               <th scope="col">Unité</th>
               <th scope="col">Matière</th>
-              <th scope="col">Coef.</th>
-              <th scope="col">Crédits</th>
+              <th scope="col" class="num">Coef.</th>
+              <th scope="col" class="num">Crédits</th>
+              <th scope="col" class="num">Cours</th>
+              <th scope="col" class="num">TD</th>
+              <th scope="col" class="num">TP</th>
+              <th scope="col" class="num">Projet</th>
+              <th scope="col" class="num">Total</th>
               <th scope="col">Évaluation</th>
+              <th scope="col" class="row-actions-cell">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -76,254 +196,249 @@
                     }
                   </td>
                   <td>
-                    {{ s.subjectName.fr }} <span class="edu-muted">{{ s.subjectCode }}</span>
+                    <span class="cell-person-text">
+                      <span>{{ s.subjectName.fr }}</span>
+                      <span class="cell-person-detail">{{ s.subjectCode }}</span>
+                    </span>
                   </td>
                   <td class="num">{{ s.coefficient }}</td>
                   <td class="num">{{ s.credits }}</td>
+                  <td class="num">{{ s.lectureHours ?? '—' }}</td>
+                  <td class="num">{{ s.tutorialHours ?? '—' }}</td>
+                  <td class="num">{{ s.labHours ?? '—' }}</td>
+                  <td class="num">{{ s.projectHours ?? '—' }}</td>
+                  <td class="num">
+                    <strong>{{ total(s) }} h</strong>
+                  </td>
                   <td>{{ weights(s.assessments) }}</td>
+                  <td class="row-actions-cell">
+                    @if (canEditPlans) {
+                      <button
+                        type="button"
+                        class="icon-btn icon-btn-primary"
+                        (click)="startHours(s)"
+                        [attr.aria-label]="'Volume horaire de ' + s.subjectName.fr"
+                        title="Volume horaire"
+                      >
+                        <edu-icon name="edit" />
+                      </button>
+                    }
+                  </td>
                 </tr>
               }
             }
           </tbody>
         </table>
-        @if (session.can('StudyPlan', 'WRITE')) {
-          <div class="actions">
-            @if (plan.status !== 'ACTIVE') {
-              <button type="button" class="btn btn-secondary" (click)="setStatus(plan, 'ACTIVE')">Activer</button>
-            }
-            @if (plan.status === 'ACTIVE') {
-              <button type="button" class="btn btn-secondary" (click)="setStatus(plan, 'ARCHIVED')">Archiver</button>
-            }
-          </div>
-        }
-      </section>
-    } @empty {
-      <p class="edu-muted">Aucun plan d'étude.</p>
-    }
-
-    @if (session.can('StudyPlan', 'CREATE')) {
-      <form class="card" (ngSubmit)="createPlan()">
-        <h2>Nouveau plan d'étude</h2>
-        <p class="edu-muted">
-          Une unité d'enseignement pour commencer ; chaque matière reçoit les mêmes poids d'évaluation.
-        </p>
-        <div class="form">
-          <div class="field">
-            <label for="plan-code">Code</label><input id="plan-code" name="code" [(ngModel)]="newPlan.code" required />
-          </div>
-          <div class="field">
-            <label for="plan-level">Niveau</label>
-            <select id="plan-level" name="level" [(ngModel)]="newPlan.studyLevelId" required>
-              <option value="">Choisir…</option>
-              @for (l of levels(); track l.id) {
-                <option [value]="l.id">{{ l.code }}</option>
-              }
-            </select>
-          </div>
-          <div class="field">
-            <label for="plan-semester">Semestre</label>
-            <select id="plan-semester" name="semester" [(ngModel)]="newPlan.semesterNumber">
-              <option [ngValue]="1">1</option>
-              <option [ngValue]="2">2</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="unit-code">Code de l'unité</label
-            ><input id="unit-code" name="unitCode" [(ngModel)]="newPlan.unitCode" required />
-          </div>
-          <div class="field">
-            <label for="unit-name">Nom de l'unité</label
-            ><input id="unit-name" name="unitName" [(ngModel)]="newPlan.unitName" required />
-          </div>
-          <div class="field">
-            <label for="w-exam">Poids de l'examen (%)</label
-            ><input id="w-exam" name="exam" type="number" min="0" max="100" [(ngModel)]="newPlan.examWeight" />
-          </div>
-          <div class="field">
-            <label for="w-test">Poids du contrôle continu (%)</label
-            ><input id="w-test" name="test" type="number" min="0" max="100" [(ngModel)]="newPlan.testWeight" />
-          </div>
-        </div>
-        <fieldset class="question">
-          <legend>Matières de l'unité</legend>
-          <div class="check-grid">
-            @for (s of subjects(); track s.id) {
-              <label class="choice">
-                <input
-                  type="checkbox"
-                  [checked]="newPlan.subjectIds.includes(s.id)"
-                  (change)="toggleSubject(s.id, $any($event.target).checked)"
-                />
-                {{ s.name.fr }}
-              </label>
-            }
-          </div>
-        </fieldset>
-        <button
-          class="btn"
-          type="submit"
-          [disabled]="!newPlan.code || !newPlan.studyLevelId || !newPlan.unitCode || newPlan.subjectIds.length === 0"
-        >
-          Créer le plan
-        </button>
-      </form>
-    }
-  }
-
-  @case ('subjects') {
-    <table class="data">
-      <thead>
-        <tr>
-          <th scope="col">Code</th>
-          <th scope="col">Matière</th>
-          <th scope="col">Coef. par défaut</th>
-          <th scope="col">Crédits par défaut</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (s of subjects(); track s.id) {
-          <tr>
-            <td>
-              <strong>{{ s.code }}</strong>
-            </td>
-            <td>{{ s.name.fr }}</td>
-            <td class="num">{{ s.defaultCoefficient }}</td>
-            <td class="num">{{ s.defaultCredits }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="4" class="edu-muted">Aucune matière.</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-    @if (session.can('Subject', 'CREATE')) {
-      <form class="card" (ngSubmit)="createSubject()">
-        <h2>Nouvelle matière</h2>
-        <div class="form">
-          <div class="field">
-            <label for="subject-code">Code</label
-            ><input id="subject-code" name="code" [(ngModel)]="newSubject.code" required />
-          </div>
-          <div class="field">
-            <label for="subject-name">Nom</label
-            ><input id="subject-name" name="name" [(ngModel)]="newSubject.name" required />
-          </div>
-          <div class="field">
-            <label for="subject-coef">Coefficient</label
-            ><input
-              id="subject-coef"
-              name="coef"
-              type="number"
-              min="0"
-              step="0.5"
-              [(ngModel)]="newSubject.defaultCoefficient"
-            />
-          </div>
-          <div class="field">
-            <label for="subject-credits">Crédits</label
-            ><input id="subject-credits" name="credits" type="number" min="0" [(ngModel)]="newSubject.defaultCredits" />
-          </div>
-          <button class="btn" type="submit" [disabled]="!newSubject.code || !newSubject.name">Ajouter</button>
-        </div>
-      </form>
-    }
-  }
-
-  @case ('assignments') {
-    <div class="actions">
-      <div class="field">
-        <label for="assign-class">Classe</label>
-        <select id="assign-class" [ngModel]="classId()" (ngModelChange)="selectClass($event)">
-          <option value="">Choisir une classe…</option>
-          @for (c of year.classes(); track c.id) {
-            <option [value]="c.id">{{ c.code }}</option>
-          }
-        </select>
       </div>
     </div>
-    @if (classId()) {
-      <table class="data">
-        <thead>
-          <tr>
-            <th scope="col">Matière</th>
-            <th scope="col">Type</th>
-            <th scope="col">Heures</th>
-            <th scope="col">Enseignant</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (a of assignments(); track a.id) {
-            <tr>
-              <td>
-                {{ a.subjectName.fr }} <span class="edu-muted">{{ a.subjectCode }}</span>
-              </td>
-              <td>{{ sessionTypes[a.sessionType] ?? a.sessionType }}</td>
-              <td class="num">{{ a.plannedHours }}</td>
-              <td>
-                @if (session.can('TeachingAssignment', 'WRITE')) {
-                  <select
-                    [attr.aria-label]="'Enseignant de ' + a.subjectName.fr"
-                    [ngModel]="a.teacherId ?? ''"
-                    (ngModelChange)="changeTeacher(a, $event)"
-                  >
-                    <option value="">Non affecté</option>
-                    @for (t of teachers(); track t.id) {
-                      <option [value]="t.id">{{ teacherLabel(t) }}</option>
-                    }
-                  </select>
-                } @else {
-                  {{ a.teacherName ?? 'Non affecté' }}
-                }
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="4" class="edu-muted">Aucune matière affectée à cette classe.</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-
-      @if (session.can('TeachingAssignment', 'CREATE')) {
-        <form class="card" (ngSubmit)="createAssignment()">
-          <h2>Affecter une matière</h2>
-          <div class="form">
-            <div class="field">
-              <label for="new-plan-subject">Matière du plan</label>
-              <select id="new-plan-subject" name="planSubject" [(ngModel)]="newAssignment.studyPlanSubjectId" required>
-                <option value="">Choisir…</option>
-                @for (item of classPlanSubjects(); track item.subject.id) {
-                  <option [value]="item.subject.id">{{ item.subject.subjectName.fr }} ({{ item.plan.code }})</option>
-                }
-              </select>
-            </div>
-            <div class="field">
-              <label for="new-type">Type</label>
-              <select id="new-type" name="type" [(ngModel)]="newAssignment.sessionType">
-                <option value="LECTURE">Cours</option>
-                <option value="TUTORIAL">TD</option>
-                <option value="LAB">TP</option>
-                <option value="PROJECT">Projet</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="new-hours">Heures prévues</label
-              ><input id="new-hours" name="hours" type="number" min="1" [(ngModel)]="newAssignment.plannedHours" />
-            </div>
-            <div class="field">
-              <label for="new-teacher">Enseignant</label>
-              <select id="new-teacher" name="teacher" [(ngModel)]="newAssignment.teacherId">
-                <option value="">Plus tard</option>
-                @for (t of teachers(); track t.id) {
-                  <option [value]="t.id">{{ teacherLabel(t) }}</option>
-                }
-              </select>
-            </div>
-            <button class="btn" type="submit" [disabled]="!newAssignment.studyPlanSubjectId">Affecter</button>
-          </div>
-        </form>
-      }
-    }
   }
-}
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Fermer</button>
+  </div>
+</edu-modal>
+
+<edu-modal
+  icon="plus"
+  title="Nouveau plan d'étude"
+  size="wide"
+  [open]="isOpen('plan')"
+  (openChange)="closeDialog($event)"
+>
+  <form id="plan-form" (ngSubmit)="createPlan()">
+    <p class="edu-muted">
+      Une unité d'enseignement pour commencer ; chaque matière reçoit les mêmes poids d'évaluation et le même volume
+      horaire, que vous ajustez ensuite matière par matière depuis le plan.
+    </p>
+    <div class="form">
+      <div class="field">
+        <label for="plan-code">Code</label><input id="plan-code" name="code" [(ngModel)]="newPlan.code" required />
+      </div>
+      <div class="field">
+        <label for="plan-level">Niveau</label>
+        <edu-combobox inputId="plan-level" name="level" [(ngModel)]="newPlan.studyLevelId" required>
+          <option value="">Choisir…</option>
+          @for (l of levels(); track l.id) {
+            <option [value]="l.id">{{ l.code }}</option>
+          }
+        </edu-combobox>
+      </div>
+      <div class="field">
+        <label for="plan-semester">Semestre</label>
+        <select id="plan-semester" name="semester" [(ngModel)]="newPlan.semesterNumber">
+          <option [ngValue]="1">1</option>
+          <option [ngValue]="2">2</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="unit-code">Code de l'unité</label
+        ><input id="unit-code" name="unitCode" [(ngModel)]="newPlan.unitCode" required />
+      </div>
+      <div class="field">
+        <label for="unit-name">Nom de l'unité</label
+        ><input id="unit-name" name="unitName" [(ngModel)]="newPlan.unitName" required />
+      </div>
+      <div class="field">
+        <label for="w-exam">Poids de l'examen (%)</label
+        ><input id="w-exam" name="exam" type="number" min="0" max="100" [(ngModel)]="newPlan.examWeight" />
+      </div>
+      <div class="field">
+        <label for="w-test">Poids du contrôle continu (%)</label
+        ><input id="w-test" name="test" type="number" min="0" max="100" [(ngModel)]="newPlan.testWeight" />
+      </div>
+      <div class="field">
+        <label for="h-lecture">Heures de cours par matière</label
+        ><input id="h-lecture" name="hLecture" type="number" min="0" step="0.5" [(ngModel)]="newPlan.lectureHours" />
+      </div>
+      <div class="field">
+        <label for="h-tutorial">Heures de TD par matière</label
+        ><input id="h-tutorial" name="hTutorial" type="number" min="0" step="0.5" [(ngModel)]="newPlan.tutorialHours" />
+      </div>
+      <div class="field">
+        <label for="h-lab">Heures de TP par matière</label
+        ><input id="h-lab" name="hLab" type="number" min="0" step="0.5" [(ngModel)]="newPlan.labHours" />
+      </div>
+    </div>
+    <fieldset class="question">
+      <legend>Matières de l'unité</legend>
+      <div class="check-grid">
+        @for (s of subjects(); track s.id) {
+          <label class="choice">
+            <input
+              type="checkbox"
+              [checked]="newPlan.subjectIds.includes(s.id)"
+              (change)="toggleSubject(s.id, $any($event.target).checked)"
+            />
+            {{ s.name.fr }}
+          </label>
+        }
+      </div>
+    </fieldset>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button
+      type="submit"
+      class="btn"
+      form="plan-form"
+      [disabled]="!newPlan.code || !newPlan.studyLevelId || !newPlan.unitCode || newPlan.subjectIds.length === 0"
+    >
+      Créer le plan
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal icon="plus" title="Nouvelle matière" [open]="isOpen('subject')" (openChange)="closeDialog($event)">
+  <form id="subject-form" class="form" (ngSubmit)="createSubject()">
+    <div class="field">
+      <label for="subject-code">Code</label
+      ><input id="subject-code" name="code" [(ngModel)]="newSubject.code" required />
+    </div>
+    <div class="field">
+      <label for="subject-name">Nom</label
+      ><input id="subject-name" name="name" [(ngModel)]="newSubject.name" required />
+    </div>
+    <div class="field">
+      <label for="subject-coef">Coefficient</label
+      ><input
+        id="subject-coef"
+        name="coef"
+        type="number"
+        min="0"
+        step="0.5"
+        [(ngModel)]="newSubject.defaultCoefficient"
+      />
+    </div>
+    <div class="field">
+      <label for="subject-credits">Crédits</label
+      ><input id="subject-credits" name="credits" type="number" min="0" [(ngModel)]="newSubject.defaultCredits" />
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="subject-form" [disabled]="!newSubject.code || !newSubject.name">
+      Ajouter la matière
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal icon="user" title="Affecter une matière" [open]="isOpen('assignment')" (openChange)="closeDialog($event)">
+  <form id="assignment-form" class="form" (ngSubmit)="createAssignment()">
+    <div class="field field-wide">
+      <label for="new-plan-subject">Matière du plan</label>
+      <select
+        id="new-plan-subject"
+        name="planSubject"
+        [(ngModel)]="newAssignment.studyPlanSubjectId"
+        (ngModelChange)="suggestHours()"
+        required
+      >
+        <option value="">Choisir…</option>
+        @for (item of classPlanSubjects(); track item.subject.id) {
+          <option [value]="item.subject.id">{{ item.subject.subjectName.fr }} ({{ item.plan.code }})</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="new-type">Type</label>
+      <select id="new-type" name="type" [(ngModel)]="newAssignment.sessionType" (ngModelChange)="suggestHours()">
+        <option value="LECTURE">Cours</option>
+        <option value="TUTORIAL">TD</option>
+        <option value="LAB">TP</option>
+        <option value="PROJECT">Projet</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="new-hours">Heures prévues</label
+      ><input id="new-hours" name="hours" type="number" min="1" [(ngModel)]="newAssignment.plannedHours" />
+    </div>
+    <div class="field field-wide">
+      <label for="new-teacher">Enseignant</label>
+      <edu-combobox inputId="new-teacher" name="teacher" [(ngModel)]="newAssignment.teacherId">
+        <option value="">Plus tard</option>
+        @for (t of teachers(); track t.id) {
+          <option [value]="t.id">{{ teacherLabel(t) }}</option>
+        }
+      </edu-combobox>
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="assignment-form" [disabled]="!newAssignment.studyPlanSubjectId">
+      Affecter
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal
+  icon="clock"
+  [title]="'Volume horaire · ' + (editingHours()?.subjectName?.fr ?? '')"
+  [open]="isOpen('hours')"
+  (openChange)="$event ? null : dialog.set('viewPlan')"
+>
+  <form id="hours-form" class="form" (ngSubmit)="saveHours()">
+    <div class="field">
+      <label for="vh-lecture">Cours (h)</label
+      ><input id="vh-lecture" name="lecture" type="number" min="0" step="0.5" [(ngModel)]="hours.lectureHours" />
+    </div>
+    <div class="field">
+      <label for="vh-tutorial">TD (h)</label
+      ><input id="vh-tutorial" name="tutorial" type="number" min="0" step="0.5" [(ngModel)]="hours.tutorialHours" />
+    </div>
+    <div class="field">
+      <label for="vh-lab">TP (h)</label
+      ><input id="vh-lab" name="lab" type="number" min="0" step="0.5" [(ngModel)]="hours.labHours" />
+    </div>
+    <div class="field">
+      <label for="vh-project">Projet (h)</label
+      ><input id="vh-project" name="project" type="number" min="0" step="0.5" [(ngModel)]="hours.projectHours" />
+    </div>
+    <p class="edu-muted field-wide">
+      Total : <strong>{{ total(hours) }} h</strong>. Les affectations de cette matière reprennent ces heures comme
+      heures prévues quand on les crée.
+    </p>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set('viewPlan')">Annuler</button>
+    <button type="submit" class="btn" form="hours-form">Enregistrer</button>
+  </div>
+</edu-modal>

@@ -14,6 +14,17 @@ export interface CalendarEvent {
   startTime: string;
   endTime: string;
   tone: CalendarTone;
+  /** A planned (not yet published) event: drawn dashed. */
+  draft?: boolean;
+  /** A zone behind the events (a standard time slot to aim at), not a session: tinted, not clickable. */
+  background?: boolean;
+}
+
+/** A time range drawn with the mouse in the week view: one day, local times "09:00". */
+export interface CalendarSelection {
+  date: string;
+  startTime: string;
+  endTime: string;
 }
 
 /** The days shown by the calendar, both included, as ISO dates. */
@@ -35,7 +46,7 @@ const TONE_COLOUR: Record<CalendarTone, string> = {
 
 /**
  * The event as FullCalendar reads it: start and end as "2026-11-23T08:30:00", the colour (the Breezy theme tints
- * the event from it) and the tone as a CSS class (used to strike cancelled sessions through).
+ * the event from it) and the tone as a CSS class (FullCalendar 7 reads "className"; used to strike cancelled sessions through).
  */
 export function toFullCalendarEvent(event: CalendarEvent): {
   id: string;
@@ -43,7 +54,8 @@ export function toFullCalendarEvent(event: CalendarEvent): {
   start: string;
   end: string;
   color: string;
-  classNames: string[];
+  className: string;
+  display?: 'background';
 } {
   return {
     id: event.id,
@@ -51,6 +63,18 @@ export function toFullCalendarEvent(event: CalendarEvent): {
     start: `${event.date}T${event.startTime}`,
     end: `${event.date}T${event.endTime}`,
     color: TONE_COLOUR[event.tone],
-    classNames: [`edu-event-${event.tone}`],
+    className: event.background
+      ? `edu-slot-zone edu-slot-zone-${event.tone}`
+      : event.draft
+        ? `edu-event-${event.tone} edu-event-draft`
+        : `edu-event-${event.tone}`,
+    ...(event.background ? { display: 'background' as const } : {}),
   };
+}
+
+/** An item dropped on the calendar (dragSource): its data-drop-id, the day and the start time ("09:15"). */
+export interface CalendarDrop {
+  id: string;
+  date: string;
+  startTime: string;
 }

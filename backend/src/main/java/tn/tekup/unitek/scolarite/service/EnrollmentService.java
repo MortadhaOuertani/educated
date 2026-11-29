@@ -1,6 +1,7 @@
 package tn.tekup.unitek.scolarite.service;
 
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -86,6 +87,45 @@ public class EnrollmentService {
         assignments.flush();
         enrollment.getAssignments().add(assignment(enrollment, newSchoolClassId, date, enrollment.isRepeating()));
         return enrollment;
+    }
+
+    /** The student leaves the class from today; the enrollment stays in the history. */
+    public Enrollment cancel(UUID enrollmentId) {
+        Enrollment enrollment = find(enrollmentId);
+        if (enrollment.getStatus() == EnrollmentStatus.CANCELLED) {
+            throw new BusinessRuleException("enrollment.cancelled", "This enrollment is already cancelled.");
+        }
+        enrollment.setStatus(EnrollmentStatus.CANCELLED);
+        enrollment.getAssignments().stream().filter(a -> a.getEndDate() == null)
+                .forEach(a -> a.setEndDate(LocalDate.now()));
+        return enrollment;
+    }
+
+    /** Puts a cancelled enrollment back, in the class the student was in last. */
+    public Enrollment restore(UUID enrollmentId) {
+        Enrollment enrollment = find(enrollmentId);
+        if (enrollment.getStatus() != EnrollmentStatus.CANCELLED) {
+            throw new BusinessRuleException("enrollment.notCancelled", "This enrollment is not cancelled.");
+        }
+        if (enrollments.existsByStudent_IdAndAcademicYearIdAndStatusNot(enrollment.getStudent().getId(),
+                enrollment.getAcademicYearId(), EnrollmentStatus.CANCELLED)) {
+            throw new BusinessRuleException("enrollment.duplicate",
+                    "The student is already enrolled for this academic year.");
+        }
+        enrollment.setStatus(EnrollmentStatus.ENROLLED);
+        enrollment.getAssignments().stream().max(Comparator.comparing(ClassAssignment::getStartDate)
+                .thenComparing(ClassAssignment::getEndDate)).ifPresent(a -> a.setEndDate(null));
+        return enrollment;
+    }
+
+    private Enrollment find(UUID id) {
+        return enrollments.findById(id).orElseThrow(() -> new NotFoundException("Enrollment", id));
+    }
+
+    /** Every enrollment of an academic year. shortcut: no paging, fine for a few thousand students a year. */
+    @Transactional(readOnly = true)
+    public List<Enrollment> enrollmentsOfYear(UUID academicYearId) {
+        return enrollments.findAllByAcademicYearId(academicYearId);
     }
 
     @Transactional(readOnly = true)

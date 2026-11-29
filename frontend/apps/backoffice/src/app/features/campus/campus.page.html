@@ -1,86 +1,181 @@
-<h1>Vie de l'établissement</h1>
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>Vie de l'établissement</h1>
+  </div>
+</header>
+
 @if (error()) {
-  <p class="edu-error">{{ error() }}</p>
+  <p class="edu-error" role="alert">{{ error() }}</p>
 }
-<h2>Cantine · 7 prochains jours</h2>
-<table class="data">
-  <tbody>
-    @for (m of menus(); track m.id) {
-      <tr>
-        <td>{{ m.menuDate | date: 'EEEE dd/MM' }}</td>
-        <td>{{ m.mealType }}</td>
-        <td>{{ m.items }}</td>
-        <td>{{ m.reserved }} réservation(s)</td>
-      </tr>
-    } @empty {
-      <tr>
-        <td class="edu-muted">Aucun menu.</td>
-      </tr>
+
+<section class="list-panel" aria-labelledby="menus-title">
+  <div class="panel-head">
+    <h2 id="menus-title">Cantine · 7 prochains jours</h2>
+    @if (canWriteMenus) {
+      <button type="button" class="btn btn-sm" (click)="openMenu()"><edu-icon name="plus" /> Ajouter un menu</button>
     }
-  </tbody>
-</table>
-@if (canWriteMenus) {
-  <form class="card" (ngSubmit)="createMenu()">
-    <h3>Ajouter un menu</h3>
-    <div class="form">
-      <div class="field">
-        <label for="menu-date">Date</label>
-        <input id="menu-date" name="menuDate" type="date" [(ngModel)]="menuDate" required />
+  </div>
+  <edu-record-views
+    name="cantine"
+    emptyText="Aucun menu"
+    emptyIcon="coffee"
+    [rows]="shownMenus()"
+    [card]="menuCard"
+    [views]="['ladder', 'table']"
+  >
+    <edu-filter-bar [fields]="menuFields" [(values)]="menuFilters" placeholder="Rechercher un menu">
+      <span class="filter-result">{{ shownMenus().length }} sur {{ menus().length }}</span>
+    </edu-filter-bar>
+    <div class="table-scroll" recordTable>
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Repas</th>
+            <th scope="col">Plats</th>
+            <th scope="col" class="num">Réservations</th>
+            <th scope="col" class="row-actions-cell">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of shownMenus(); track m.id) {
+            <tr>
+              <td>{{ m.menuDate | date: 'EEEE dd/MM' }}</td>
+              <td>{{ meals[m.mealType] ?? m.mealType }}</td>
+              <td>{{ m.items }}</td>
+              <td class="num">{{ m.reserved }}</td>
+              <td class="row-actions-cell">
+                <ng-container *ngTemplateOutlet="cantineActions; context: { $implicit: m }" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <ng-template eduRecordActions let-m #cantineActions>
+      <edu-row-actions [actions]="menuActions(m)" [of]="m.items" />
+    </ng-template>
+  </edu-record-views>
+</section>
+
+@if (canSurveys) {
+  <section class="list-panel" aria-labelledby="surveys-title">
+    <div class="panel-head">
+      <h2 id="surveys-title">Sondages</h2>
+      <button type="button" class="btn btn-sm" (click)="openSurvey()"><edu-icon name="plus" /> Nouveau sondage</button>
+    </div>
+    <edu-record-views
+      name="sondages"
+      emptyText="Aucun sondage"
+      emptyIcon="chart"
+      [rows]="shownSurveys()"
+      [card]="surveyCard"
+      [views]="['ladder', 'table']"
+    >
+      <edu-filter-bar [fields]="surveyFields" [(values)]="surveyFilters" placeholder="Rechercher un sondage">
+        <span class="filter-result">{{ shownSurveys().length }} sur {{ surveys().length }}</span>
+      </edu-filter-bar>
+      <div class="table-scroll" recordTable>
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">Titre</th>
+              <th scope="col">Pour</th>
+              <th scope="col">État</th>
+              <th scope="col" class="num">Réponses</th>
+              <th scope="col" class="row-actions-cell">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of shownSurveys(); track s.id) {
+              <tr>
+                <td>
+                  <strong>{{ s.title }}</strong>
+                  @if (s.anonymous) {
+                    <span class="badge">Anonyme</span>
+                  }
+                </td>
+                <td>{{ audienceLabels[s.audience] ?? s.audience }}</td>
+                <td>
+                  @if (closed(s)) {
+                    <span class="badge">Clôturé</span>
+                  } @else {
+                    <span class="badge badge-success">Ouvert</span>
+                  }
+                </td>
+                <td class="num">{{ s.responseCount }}</td>
+                <td class="row-actions-cell">
+                  <ng-container *ngTemplateOutlet="sondagesActions; context: { $implicit: s }" />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </div>
-      <div class="field">
-        <label for="meal">Repas</label>
-        <select id="meal" name="meal" [(ngModel)]="mealType">
-          <option value="BREAKFAST">Petit-déjeuner</option>
-          <option value="LUNCH">Déjeuner</option>
-          <option value="DINNER">Dîner</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="items">Plats</label>
-        <input id="items" name="items" [(ngModel)]="items" />
-      </div>
-      <button class="btn" type="submit" [disabled]="!menuDate">Ajouter</button>
+      <ng-template eduRecordActions let-s #sondagesActions>
+        <edu-row-actions [actions]="surveyActions(s)" [of]="s.title" />
+      </ng-template>
+    </edu-record-views>
+  </section>
+}
+
+<edu-modal icon="coffee" [title]="editId ? 'Modifier le menu' : 'Ajouter un menu'" [(open)]="menuOpen">
+  <form id="menu-form" class="form" (ngSubmit)="createMenu()">
+    <div class="field">
+      <label for="menu-date">Date</label>
+      <input id="menu-date" name="menuDate" type="date" [(ngModel)]="menuDate" required />
+    </div>
+    <div class="field">
+      <label for="meal">Repas</label>
+      <select id="meal" name="meal" [(ngModel)]="mealType">
+        <option value="BREAKFAST">Petit-déjeuner</option>
+        <option value="LUNCH">Déjeuner</option>
+        <option value="DINNER">Dîner</option>
+      </select>
+    </div>
+    <div class="field field-wide">
+      <label for="items">Plats</label>
+      <input id="items" name="items" [(ngModel)]="items" />
+    </div>
+    <div class="field">
+      <label for="menu-price">Prix (TND)</label>
+      <input id="menu-price" name="price" type="number" min="0" step="0.1" [(ngModel)]="price" />
     </div>
   </form>
-}
-@if (canSurveys) {
-  <h2>Sondages</h2>
-  <table class="data">
-    <tbody>
-      @for (s of surveys(); track s.id) {
-        <tr>
-          <td>{{ s.title }}</td>
-          <td>{{ s.audience }}{{ s.anonymous ? ' · anonyme' : '' }}</td>
-          <td>{{ s.responseCount }} réponse(s)</td>
-        </tr>
-      } @empty {
-        <tr>
-          <td class="edu-muted">Aucun sondage.</td>
-        </tr>
-      }
-    </tbody>
-  </table>
-  <form class="card" (ngSubmit)="createSurvey()">
-    <h3>Nouveau sondage</h3>
-    <div class="form">
-      <div class="field">
-        <label for="survey-title">Titre</label>
-        <input id="survey-title" name="surveyTitle" [(ngModel)]="surveyTitle" required />
-      </div>
-      <div class="field">
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="menuOpen.set(false)">Annuler</button>
+    <button type="submit" class="btn" form="menu-form" [disabled]="!menuDate">
+      {{ editId ? 'Enregistrer' : 'Ajouter le menu' }}
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal icon="chart" [title]="editId ? 'Modifier le sondage' : 'Nouveau sondage'" [(open)]="surveyOpen">
+  <form id="survey-form" class="form" (ngSubmit)="createSurvey()">
+    <div class="field field-wide">
+      <label for="survey-title">Titre</label>
+      <input id="survey-title" name="surveyTitle" [(ngModel)]="surveyTitle" required />
+    </div>
+    @if (!editId) {
+      <div class="field field-wide">
         <label for="question">Question (note de 1 à 5)</label>
         <input id="question" name="question" [(ngModel)]="question" required />
       </div>
-      <div class="field">
-        <label for="survey-audience">Pour</label>
-        <select id="survey-audience" name="surveyAudience" [(ngModel)]="surveyAudience">
-          @for (a of audiences; track a.value) {
-            <option [value]="a.value">{{ a.label }}</option>
-          }
-        </select>
-      </div>
-      <label><input type="checkbox" name="anonymous" [(ngModel)]="anonymous" /> Anonyme</label>
-      <button class="btn" type="submit" [disabled]="!surveyTitle || !question">Créer</button>
+    }
+    <div class="field">
+      <label for="survey-audience">Pour</label>
+      <select id="survey-audience" name="surveyAudience" [(ngModel)]="surveyAudience">
+        @for (a of audiences; track a.value) {
+          <option [value]="a.value">{{ a.label }}</option>
+        }
+      </select>
     </div>
+    <label class="choice"><input type="checkbox" name="anonymous" [(ngModel)]="anonymous" /> Anonyme</label>
   </form>
-}
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="surveyOpen.set(false)">Annuler</button>
+    <button type="submit" class="btn" form="survey-form" [disabled]="!surveyTitle || (!editId && !question)">
+      {{ editId ? 'Enregistrer' : 'Créer le sondage' }}
+    </button>
+  </div>
+</edu-modal>

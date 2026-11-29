@@ -16,7 +16,7 @@ describe('calendar events', () => {
       start: '2026-11-23T08:30:00',
       end: '2026-11-23T10:00:00',
       color: 'var(--edu-success)',
-      classNames: ['edu-event-green'],
+      className: 'edu-event-green',
     });
   });
 });

@@ -2,8 +2,10 @@ package tn.tekup.unitek;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -83,28 +85,95 @@ class AccessControlIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void grantingAnAdminRoleNeedsASecondSuperAdmin() throws Exception {
+    void aSuperAdminGivesAnAdminRoleWithoutASecondApproval() throws Exception {
         String candidateId = signIn("candidate.admin");
         signIn("superadmin");
 
-        String request = body(mvc.perform(post("/api/administration/users/" + candidateId + "/roles")
+        mvc.perform(post("/api/administration/users/" + candidateId + "/roles")
                         .with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"roleId\":\"" + roleId("Super Admin") + "\"}"))
-                .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.status").value("PENDING")));
-
-        mvc.perform(post("/api/administration/role-change-requests/" + read(request, "$.id") + "/approve")
-                        .with(as("superadmin")))
-                .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.code").value("roleChange.sameUser"));
+                .andExpect(status().isOk());
 
         mvc.perform(get("/api/me").with(as("candidate.admin")))
-                .andExpect(jsonPath("$.administrative").value(false));
+                .andExpect(jsonPath("$.administrative").value(true));
+        mvc.perform(get("/api/administration/role-change-requests").with(as("superadmin")))
+                .andExpect(jsonPath("$.length()").value(0));
     }
 
     private String roleId(String name) throws Exception {
         String roles = body(mvc.perform(get("/api/administration/roles").with(as("superadmin"))));
         List<String> ids = read(roles, "$[?(@.name == '" + name + "')].id");
         return ids.getFirst();
+    }
+
+    @Test
+    void aSuperAdminCreatesAUserWithItsKeycloakSignInAndARole() throws Exception {
+        java.util.UUID keycloakId = java.util.UUID.randomUUID();
+        org.mockito.Mockito.when(keycloakAccounts.create(
+                        org.mockito.ArgumentMatchers.eq("nouvel.agent"), org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(keycloakId);
+        signIn("superadmin");
+        String scolariteRoleId = roleId("Scolarité");
+        String request = """
+                {"username":"nouvel.agent","email":"nouvel.agent@tekup.local","firstName":"Nadia","lastName":"Agent",
+                 "personType":"STAFF","roleId":"%s"}""".formatted(scolariteRoleId);
+
+        mvc.perform(post("/api/administration/users").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.user.username").value("nouvel.agent"))
+                .andExpect(jsonPath("$.temporaryPassword").isString())
+                .andExpect(jsonPath("$.pendingRole").doesNotExist());
+
+        // The person signs in with the Keycloak account just created: same account, with its role.
+        String userId = read(body(mvc.perform(get("/api/me").with(jwt().jwt(token -> token
+                .subject(keycloakId.toString()).claim("preferred_username", "nouvel.agent"))))), "$.userId");
+        mvc.perform(get("/api/administration/users/" + userId).with(as("superadmin")))
+                .andExpect(jsonPath("$.roles[0].name").value("Scolarité"));
+
+        mvc.perform(post("/api/administration/users").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void anAgentWithoutTheRightCannotCreateUsers() throws Exception {
+        mvc.perform(post("/api/administration/users").with(as("nobody"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"x\",\"email\":\"x@x.tn\",\"firstName\":\"X\",\"lastName\":\"Y\",\"personType\":\"STAFF\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aRoleCanBeSavedAgainWithTheModulesAndRightsItAlreadyHas() throws Exception {
+        signIn("superadmin");
+        String roleId = read(body(mvc.perform(post("/api/administration/roles").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Caisse\", \"permissionPolicy\": \"DENY_ALL_BY_DEFAULT\"}"))
+                .andExpect(status().isCreated())), "$.id");
+        String layers = """
+                {"description": "Encaissements", "visibleModules": ["FINANCES"%s],
+                 "typePermissions": [
+                   {"targetType": "Installment", "read": "ALLOW", "write": "INHERIT", "create": "INHERIT",
+                    "delete": "INHERIT", "navigate": "ALLOW"}%s],
+                 "navigationPermissions": [], "deniedActions": ["Payer"]}""";
+        String first = layers.formatted("", "");
+        String path = "/api/administration/roles/" + roleId + "/layers";
+        mvc.perform(put(path).with(as("superadmin")).contentType(MediaType.APPLICATION_JSON).content(first))
+                .andExpect(status().isOk());
+        // Saved again unchanged: the rows already there are kept, not added a second time.
+        mvc.perform(put(path).with(as("superadmin")).contentType(MediaType.APPLICATION_JSON).content(first))
+                .andExpect(status().isOk());
+        // Then with one more module and right: added next to the kept ones.
+        String second = layers.formatted(", \"COMMUNICATION\"", """
+                , {"targetType": "Payment", "read": "ALLOW", "write": "ALLOW", "create": "ALLOW",
+                   "delete": "INHERIT", "navigate": "ALLOW"}""");
+        mvc.perform(put(path).with(as("superadmin")).contentType(MediaType.APPLICATION_JSON).content(second))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/administration/roles/" + roleId).with(as("superadmin")))
+                .andExpect(jsonPath("$.visibleModules.length()").value(2))
+                .andExpect(jsonPath("$.typePermissions.length()").value(2));
     }
 }

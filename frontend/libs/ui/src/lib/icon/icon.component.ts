@@ -4,6 +4,9 @@ import { Component, input } from '@angular/core';
 export type IconName =
   | 'home'
   | 'calendar'
+  | 'clock'
+  | 'info'
+  | 'pin'
   | 'book'
   | 'check'
   | 'chart'
@@ -29,7 +32,32 @@ export type IconName =
   | 'megaphone'
   | 'upload'
   | 'cap'
-  | 'trend';
+  | 'trend'
+  | 'search'
+  | 'sidebar'
+  | 'chevron-down'
+  | 'plus'
+  | 'filter'
+  | 'edit'
+  | 'trash'
+  | 'eye'
+  | 'approve'
+  | 'refuse'
+  | 'send'
+  | 'copy'
+  | 'download'
+  | 'key'
+  | 'refresh'
+  | 'power'
+  | 'ban'
+  | 'more'
+  | 'eye-off'
+  | 'lock'
+  | 'unlock'
+  | 'star'
+  | 'undo'
+  | 'shield'
+  | 'inbox';
 
 /**
  * A line icon on a 24px grid, 1.75 stroke, drawn in the current text colour. Decorative by default

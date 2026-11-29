@@ -1,5 +1,6 @@
 package tn.tekup.unitek.stages.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -20,6 +21,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** A defense (soutenance) and its grade. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "defense", schema = "stages")
 public class Defense extends TenantEntity {
 

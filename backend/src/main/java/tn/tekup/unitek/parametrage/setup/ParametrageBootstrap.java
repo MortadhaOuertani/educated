@@ -89,7 +89,8 @@ class ParametrageBootstrap implements ApplicationRunner {
         academicYearService.open(year.getId());
 
         var engineering = structureService.createCycle("ING", "Cycle d'Ingénieur", 3);
-        var computing = structureService.createProgram("INFO", "Informatique", "Diplôme d'ingénieur en informatique");
+        var computing = structureService.createProgram("INFO", "Informatique",
+                structureService.createDiploma("ING", "Diplôme National d'Ingénieur en Informatique").getId());
         var glsi = structureService.createSpecialization("GLSI", "Génie Logiciel et Système d'Information",
                 computing.getId());
         var level = structureService.createStudyLevel("ING-5-S-GLSI",

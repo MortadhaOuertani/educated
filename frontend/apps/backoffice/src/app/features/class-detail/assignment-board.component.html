@@ -1,0 +1,196 @@
+<edu-modal
+  icon="users"
+  title="Affectation enseignants"
+  [subtitle]="schoolClass().code"
+  size="xl"
+  [open]="open()"
+  (openChange)="open.set($event)"
+>
+  <div class="board-filters" role="group" aria-label="Filtres">
+    <div class="tt-field">
+      <label for="board-semester">Période</label>
+      <select id="board-semester" [value]="semester()" (change)="semester.set($any($event.target).value)">
+        <option value="">Toutes</option>
+        @for (s of semesters(); track s) {
+          <option [value]="s">Semestre {{ s }}</option>
+        }
+      </select>
+    </div>
+    <div class="tt-field">
+      <label for="board-deferral">Période de report</label>
+      <select id="board-deferral" [value]="deferral()" (change)="deferral.set($any($event.target).value)">
+        <option value="">Toutes</option>
+        <option value="yes">Reportées</option>
+        <option value="no">Non reportées</option>
+      </select>
+    </div>
+    <div class="tt-field">
+      <label for="board-subject">Matière</label>
+      <edu-combobox
+        inputId="board-subject"
+        [options]="subjectOptions()"
+        [value]="subjectCode()"
+        (valueChange)="subjectCode.set($event)"
+        allLabel="Toutes"
+      />
+    </div>
+    <div class="tt-field">
+      <label for="board-type">Type séance</label>
+      <select id="board-type" [value]="sessionType()" (change)="sessionType.set($any($event.target).value)">
+        <option value="">Tous</option>
+        @for (t of sessionTypeKeys; track t) {
+          <option [value]="t">{{ sessionTypes[t] }}</option>
+        }
+      </select>
+    </div>
+    <div class="tt-field">
+      <label for="board-teacher">Enseignant</label>
+      <edu-combobox
+        inputId="board-teacher"
+        [options]="teacherOptions()"
+        [value]="teacherId()"
+        (valueChange)="teacherId.set($event)"
+        allLabel="Tous"
+      />
+    </div>
+    <div class="tt-field">
+      <span class="board-label">Attribuée</span>
+      <div class="segmented" role="group" aria-label="Attribuée">
+        <button type="button" [class.on]="given() === 'yes'" (click)="given.set('yes')">Oui</button>
+        <button type="button" [class.on]="given() === 'no'" (click)="given.set('no')">Non</button>
+        <button type="button" [class.on]="given() === 'all'" (click)="given.set('all')">Tous</button>
+      </div>
+    </div>
+    <button
+      type="button"
+      class="icon-btn"
+      (click)="resetFilters()"
+      aria-label="Effacer les filtres"
+      title="Effacer les filtres"
+    >
+      <edu-icon name="refresh" />
+    </button>
+  </div>
+
+  @if (error() && !card()) {
+    <p class="edu-error" role="alert">{{ error() }}</p>
+  }
+
+  <div class="board-cards">
+    @for (c of shown(); track c.key) {
+      <article class="board-card" [class.board-card-empty]="!c.assignment?.teacherId">
+        <button
+          type="button"
+          class="icon-btn board-card-add"
+          (click)="add(c)"
+          [attr.aria-label]="'Affecter un enseignant à ' + c.subject"
+          title="Affecter un enseignant"
+        >
+          <edu-icon name="plus" />
+        </button>
+        <p class="board-card-type">{{ sessionTypes[c.sessionType] ?? c.sessionType }}</p>
+        <h3 class="board-card-title">{{ c.subject }}</h3>
+        <p class="board-card-hours">
+          {{ c.perWeek }} h/Semaine · {{ c.hours }} h/Période · Semestre {{ c.semester }}
+          @if (c.deferred) {
+            (report)
+          }
+        </p>
+        @if (assigned(c); as a) {
+          <div class="board-card-teacher">
+            <span>
+              <strong>{{ a.teacherName }}</strong>
+              <span class="board-card-dates">
+                {{ a.teacherFrom ?? period(c)?.startDate | date: 'dd/MM' }} –
+                {{ a.teacherTo ?? period(c)?.endDate | date: 'dd/MM' }}
+                @if (a.groupCode) {
+                  · {{ a.groupCode }}
+                }
+              </span>
+            </span>
+            <button
+              type="button"
+              class="icon-btn icon-btn-danger"
+              (click)="unassign(c)"
+              aria-label="Retirer l'enseignant"
+              title="Retirer l'enseignant"
+            >
+              <edu-icon name="trash" />
+            </button>
+          </div>
+        } @else {
+          <p class="board-card-none"><edu-icon name="info" /> Aucun enseignant affecté</p>
+        }
+      </article>
+    } @empty {
+      <edu-empty-state icon="book" title="Aucune matière" />
+    }
+  </div>
+</edu-modal>
+
+<edu-modal
+  icon="user"
+  title="Ajouter enseignant"
+  [subtitle]="schoolClass().code"
+  [open]="!!card()"
+  (openChange)="closeAdd($event)"
+>
+  @if (card(); as c) {
+    <div class="board-chips">
+      <span class="tt-chip">{{ c.subject }}</span>
+      <span class="tt-chip">{{ sessionTypes[c.sessionType] ?? c.sessionType }}</span>
+      <span class="tt-chip">{{ c.hours }} heures</span>
+    </div>
+    <form id="board-add-form" class="form" (ngSubmit)="apply()">
+      <div class="field field-wide">
+        <label for="board-add-teacher">Enseignant *</label>
+        <edu-combobox
+          inputId="board-add-teacher"
+          [options]="teacherChoices()"
+          [value]="form.teacherId"
+          (valueChange)="form.teacherId = $event; formTeacher.set($event)"
+          allLabel="Aucun enseignant"
+        />
+        @if (takenBy(); as name) {
+          <p class="field-warning"><edu-icon name="info" /> Cette matière est déjà affectée à {{ name }}.</p>
+        }
+        @if (overload(); as o) {
+          <p class="field-warning">
+            <edu-icon name="info" /> {{ o.load }} h par semaine avec cette matière, au-delà de son maximum ({{ o.max }}
+            h).
+          </p>
+        }
+      </div>
+      <div class="field">
+        <label for="board-add-from">Date début</label
+        ><input id="board-add-from" name="from" type="date" [(ngModel)]="form.startDate" [max]="form.endDate" />
+      </div>
+      <div class="field">
+        <label for="board-add-to">Date fin</label
+        ><input id="board-add-to" name="to" type="date" [(ngModel)]="form.endDate" [min]="form.startDate" />
+      </div>
+      <div class="field field-wide">
+        <label for="board-add-group">Groupe</label>
+        <select id="board-add-group" name="group" [(ngModel)]="form.groupCode">
+          <option value="">Classe entière</option>
+          @for (g of groups(); track g) {
+            <option [value]="g">{{ g }}</option>
+          }
+        </select>
+      </div>
+      @if (c.assignment) {
+        <label class="choice field-wide"
+          ><input type="checkbox" name="all" [(ngModel)]="form.allSessions" /> Affecter l'enseignant à toutes les
+          séances</label
+        >
+      }
+    </form>
+    @if (error()) {
+      <p class="edu-error" role="alert">{{ error() }}</p>
+    }
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="card.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="board-add-form"><edu-icon name="check" /> Appliquer</button>
+  </div>
+</edu-modal>

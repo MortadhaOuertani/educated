@@ -1,5 +1,6 @@
 package tn.tekup.unitek.emploidutemps.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -16,6 +17,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** The weekly timetable of a class for a period. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "timetable", schema = "emploidutemps")
 public class Timetable extends TenantEntity {
 

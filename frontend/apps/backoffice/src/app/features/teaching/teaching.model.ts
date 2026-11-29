@@ -4,9 +4,17 @@ export interface Teacher {
   id: string;
   employeeNumber: string | null;
   person: PersonInfo;
+  gradeCode: string;
   grade: LocalizedText;
   employmentType: string;
   statutoryHours: number | null;
+  maxWeeklyHours: number | null;
+  hireDate: string | null;
+  hourlyRate: { amount: number | null; currency: string } | null;
+  eveningHourlyRate: number | null;
+  supervisionRate: number | null;
+  studentsToSupervise: number | null;
+  semesterHours: number | null;
   active: boolean;
 }
 
@@ -25,6 +33,15 @@ export interface TeacherGrade {
   id: string;
   code: string;
   label: LocalizedText;
+  /** Day hourly rate in TND; it and the values below fill the form of a new teacher with this grade. */
+  hourlyRate: number | null;
+  eveningHourlyRate: number | null;
+  /** Pay for supervising one student (encadrement), TND. */
+  supervisionRate: number | null;
+  studentsToSupervise: number | null;
+  /** Teaching hours due per semester. */
+  semesterHours: number | null;
+  active: boolean;
 }
 
 /** Hours assigned to a teacher in the year, compared to the statutory hours. */

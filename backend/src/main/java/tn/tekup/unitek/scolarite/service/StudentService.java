@@ -118,6 +118,39 @@ public class StudentService {
         return studentGuardians.save(link);
     }
 
+    /** Changes a guardian of the student and their link (kinship, primary contact, who pays). */
+    /** The guardian is no longer linked to this student (they stay with their other children). */
+    public void removeGuardian(UUID studentId, UUID guardianId) {
+        boolean removed = get(studentId).getGuardians().removeIf(l -> l.getGuardian().getId().equals(guardianId));
+        if (!removed) {
+            throw new NotFoundException("Guardian", guardianId);
+        }
+    }
+
+    public StudentGuardian updateGuardian(UUID studentId, UUID guardianId, GuardianData data, String kinshipCode,
+            boolean primaryContact, boolean financialResponsible) {
+        StudentGuardian link = studentGuardians.findAllByStudent_Id(studentId).stream()
+                .filter(l -> l.getGuardian().getId().equals(guardianId)).findFirst()
+                .orElseThrow(() -> new NotFoundException("Guardian", guardianId));
+        Kinship kinship = kinships.findByCode(kinshipCode)
+                .orElseThrow(() -> new NotFoundException("Kinship", kinshipCode));
+        Guardian guardian = link.getGuardian();
+        guardian.setPerson(data.person());
+        guardian.setProfession(data.profession());
+        guardian.setEmployer(data.employer());
+        guardian.setWorkPhone(data.workPhone());
+        guardian.setPreferredLanguage(data.preferredLanguage());
+        guardian.setSmsOptIn(data.smsOptIn());
+        if (primaryContact) {
+            studentGuardians.findAllByStudent_Id(studentId).forEach(l -> l.setPrimaryContact(false));
+        }
+        link.setKinship(kinship);
+        link.setPrimaryContact(primaryContact);
+        link.setFinancialResponsible(financialResponsible);
+        link.setNotifySms(data.smsOptIn());
+        return link;
+    }
+
     @Transactional(readOnly = true)
     public List<Kinship> kinships() {
         return kinships.findAllByOrderByCode();

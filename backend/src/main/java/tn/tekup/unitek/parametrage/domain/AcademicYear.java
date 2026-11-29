@@ -1,5 +1,6 @@
 package tn.tekup.unitek.parametrage.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,6 +16,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** An academic year such as 2026-2027. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "academic_year", schema = "parametrage")
 public class AcademicYear extends TenantEntity {
 

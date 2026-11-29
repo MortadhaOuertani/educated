@@ -2,7 +2,9 @@ package tn.tekup.unitek.administration.service;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.tekup.unitek.administration.domain.Role;
@@ -44,6 +46,11 @@ public class RoleAssignments {
                 .forEach(userRoles::delete);
     }
 
+    /** Takes every role away, in every establishment (the account is being deleted). */
+    public void removeAll(UUID userAccountId) {
+        userRoles.deleteAllOfUser(userAccountId);
+    }
+
     /** Roles of the user in the current establishment that are valid today. */
     @Transactional(readOnly = true)
     public List<Role> activeRoles(UUID userAccountId) {
@@ -52,6 +59,15 @@ public class RoleAssignments {
                 .filter(userRole -> isValidOn(userRole, today))
                 .map(UserRole::getRole)
                 .toList();
+    }
+
+    /** The roles valid today, by account; for the lists, which show them for every account. */
+    @Transactional(readOnly = true)
+    public Map<UUID, List<Role>> activeRolesByUser() {
+        LocalDate today = LocalDate.now();
+        return userRoles.findAllBy().stream().filter(userRole -> isValidOn(userRole, today))
+                .collect(Collectors.groupingBy(userRole -> userRole.getUserAccount().getId(),
+                        Collectors.mapping(UserRole::getRole, Collectors.toList())));
     }
 
     public static boolean isValidOn(UserRole userRole, LocalDate day) {

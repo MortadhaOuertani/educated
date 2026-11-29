@@ -41,6 +41,9 @@ class ExamPortalController {
     }
 
     record GradesRequest(@NotNull List<@Valid GradeRequest> grades) {
+        List<GradeData> data() {
+            return grades.stream().map(g -> new GradeData(g.studentId(), g.score(), g.reason(), g.comment())).toList();
+        }
     }
 
     private final CurrentUserProvider currentUserProvider;
@@ -83,10 +86,7 @@ class ExamPortalController {
     @PutMapping("/api/teacher/grade-grids/{id}/grades")
     @Transactional
     GridDto saveGrades(@PathVariable UUID id, @Valid @RequestBody GradesRequest r) {
-        List<GradeData> data = r.grades().stream()
-                .map(g -> new GradeData(g.studentId(), g.score(), g.reason(), g.comment()))
-                .toList();
-        return views.grid(grades.saveGrades(id, teacherId(), data));
+        return views.grid(grades.saveGrades(id, teacherId(), r.data()));
     }
 
     @PostMapping("/api/teacher/grade-grids/{id}/confirm")

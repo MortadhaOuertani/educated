@@ -1,117 +1,244 @@
-<h1>Messages</h1>
 @if (error()) {
   <p class="edu-error" role="alert">{{ error() }}</p>
 }
 
-<div class="tabs" role="tablist">
-  <button
-    type="button"
-    role="tab"
-    class="tab"
-    [class.active]="tab() === 'discussions'"
-    [attr.aria-selected]="tab() === 'discussions'"
-    (click)="tab.set('discussions')"
-  >
-    Discussions
-  </button>
-  <button
-    type="button"
-    role="tab"
-    class="tab"
-    [class.active]="tab() === 'inbox'"
-    [attr.aria-selected]="tab() === 'inbox'"
-    (click)="tab.set('inbox')"
-  >
-    Messages de l'établissement
-    @if (unreadInbox() > 0) {
-      <span class="badge badge-info">{{ unreadInbox() }}</span>
-    }
-  </button>
-</div>
-
-@if (tab() === 'discussions') {
-  <div class="split">
-    <section class="split-list" aria-label="Mes discussions">
-      <div class="card">
-        <div class="field">
-          <label for="new-contact">Nouvelle discussion</label>
-          <select id="new-contact" [(ngModel)]="newContactId">
-            <option value="">Choisir une personne…</option>
-            @for (c of contacts(); track c.userId) {
-              <option [value]="c.userId">{{ c.name }} ({{ kindLabel[c.kind] }})</option>
+<div class="msg-app" [class.msg-app-open]="selected() || reading()">
+  <aside class="msg-list" aria-label="Boîte de réception">
+    <header class="msg-list-head">
+      <h1>Messages</h1>
+      <button
+        type="button"
+        class="icon-btn icon-btn-primary"
+        (click)="startCompose()"
+        aria-label="Nouvelle discussion"
+        title="Nouvelle discussion"
+      >
+        <edu-icon name="edit" />
+      </button>
+    </header>
+    <div class="msg-list-tools">
+      <div class="search-input">
+        <edu-icon name="search" />
+        <input
+          type="search"
+          placeholder="Rechercher"
+          aria-label="Rechercher dans les messages"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </div>
+      <div class="msg-chips" role="radiogroup" aria-label="Afficher">
+        @for (f of filters; track f.value) {
+          <button
+            type="button"
+            class="msg-chip"
+            role="radio"
+            [attr.aria-checked]="filter() === f.value"
+            [class.on]="filter() === f.value"
+            (click)="filter.set(f.value)"
+          >
+            {{ f.label }}
+            @if (counts()[f.value] > 0) {
+              <span class="msg-chip-count">{{ counts()[f.value] }}</span>
             }
-          </select>
-        </div>
-        <div class="actions">
-          <button type="button" class="btn" (click)="startConversation()" [disabled]="!newContactId">Écrire</button>
-        </div>
+          </button>
+        }
+      </div>
+    </div>
+
+    <ul class="msg-items">
+      @if (loading()) {
+        @for (row of [1, 2, 3, 4, 5]; track row) {
+          <li class="msg-skeleton" aria-hidden="true"><span></span><span></span></li>
+        }
+      } @else {
+        @for (i of shownItems(); track i.kind + i.id) {
+          <li>
+            <button
+              type="button"
+              class="msg-item"
+              [class.active]="isOpen(i)"
+              [class.unread]="i.unread"
+              (click)="openItem(i)"
+            >
+              @if (i.kind === 'discussion') {
+                <span class="msg-avatar {{ tone(i.id) }}" aria-hidden="true">{{ initials(i.title) }}</span>
+              } @else {
+                <span class="msg-avatar msg-avatar-school" aria-hidden="true"><edu-icon name="megaphone" /></span>
+              }
+              <span class="msg-item-text">
+                <span class="msg-item-top">
+                  <span class="msg-item-title">{{ i.title }}</span>
+                  @if (i.at) {
+                    <span class="msg-item-time">{{ ago(i.at) }}</span>
+                  }
+                </span>
+                <span class="msg-item-detail">
+                  {{ i.detail }}
+                  @if (i.unread) {
+                    <span class="msg-dot" aria-label="Non lu"></span>
+                  }
+                </span>
+              </span>
+            </button>
+          </li>
+        } @empty {
+          <li class="msg-empty">
+            @if (search() || filter() !== 'all') {
+              Rien ne correspond.
+            } @else {
+              Aucun message pour le moment.
+              <button type="button" class="btn btn-sm" (click)="startCompose()">Écrire à quelqu'un</button>
+            }
+          </li>
+        }
+      }
+    </ul>
+  </aside>
+
+  <section class="msg-pane" aria-live="polite">
+    @if (selected(); as conversation) {
+      <header class="msg-pane-head">
+        <button
+          type="button"
+          class="icon-btn msg-back"
+          (click)="closeItem()"
+          aria-label="Retour à la liste"
+          title="Retour"
+        >
+          <edu-icon name="chevron-left" />
+        </button>
+        <span class="msg-avatar {{ tone(conversation.id) }}" aria-hidden="true">{{
+          initials(conversation.otherName ?? '?')
+        }}</span>
+        <span class="msg-pane-title">
+          <strong>{{ conversation.otherName }}</strong>
+          <span class="msg-item-detail">{{
+            kindLabel[kindOf()[conversation.otherUserId ?? ''] ?? ''] ?? 'Discussion'
+          }}</span>
+        </span>
+      </header>
+
+      <div class="msg-thread" #thread>
+        @if (chatLoading()) {
+          <div class="msg-thread-skeleton" aria-hidden="true"><span></span><span class="mine"></span><span></span></div>
+        } @else if (chat().length === 0) {
+          <div class="msg-start">
+            <span class="msg-avatar msg-avatar-lg {{ tone(conversation.id) }}" aria-hidden="true">{{
+              initials(conversation.otherName ?? '?')
+            }}</span>
+            <p>
+              Début de votre discussion avec <strong>{{ conversation.otherName }}</strong
+              >.
+            </p>
+          </div>
+        }
+        @for (day of days(); track day.key) {
+          <div class="msg-day" role="separator">
+            <span>{{ day.label }}</span>
+          </div>
+          @for (group of day.groups; track group.messages[0].id) {
+            <div class="msg-group" [class.mine]="group.mine">
+              <ol class="msg-bubbles">
+                @for (m of group.messages; track m.id) {
+                  <li class="bubble" [class.bubble-mine]="group.mine" [title]="m.sentAt | date: 'EEEE d MMMM, HH:mm'">
+                    {{ m.content }}
+                  </li>
+                }
+              </ol>
+              <span class="msg-time">
+                {{ group.mine ? 'Vous' : conversation.otherName }} ·
+                {{ group.messages[group.messages.length - 1].sentAt | date: 'HH:mm' }}
+              </span>
+            </div>
+          }
+        }
       </div>
 
-      @if (loading()) {
-        <p class="edu-muted">Chargement…</p>
-      } @else if (sortedConversations().length === 0) {
-        <p class="edu-muted">Aucune discussion pour le moment.</p>
-      } @else {
-        <ul class="pick-list">
-          @for (c of sortedConversations(); track c.id) {
-            <li>
-              <button type="button" [class.active]="selected()?.id === c.id" (click)="open(c)">
-                <strong>
-                  {{ c.otherName }}
-                  @if (unreadConversations().includes(c.id)) {
-                    <span class="badge badge-info">Nouveau</span>
-                  }
-                </strong>
-                @if (c.lastMessageAt) {
-                  <span class="edu-muted">{{ c.lastMessageAt | date: 'd MMM, HH:mm' }}</span>
-                }
-              </button>
-            </li>
-          }
-        </ul>
-      }
-    </section>
-
-    <section class="split-detail" aria-live="polite">
-      @if (selected(); as conversation) {
-        <h2>{{ conversation.otherName }}</h2>
-        @if (chat().length === 0) {
-          <p class="edu-muted">Pas encore de message. Écrivez le premier.</p>
-        }
-        <ol class="chat">
-          @for (m of chat(); track m.id) {
-            <li class="bubble" [class.bubble-mine]="m.senderUserId === myUserId()">
-              <p>{{ m.content }}</p>
-              <span class="edu-muted">{{ m.sentAt | date: 'd MMM, HH:mm' }}</span>
-            </li>
-          }
-        </ol>
-        <form class="chat-form" (ngSubmit)="send()">
-          <label class="visually-hidden" for="chat-draft">Votre message</label>
-          <textarea id="chat-draft" name="draft" rows="2" [(ngModel)]="draft" placeholder="Votre message"></textarea>
-          <button type="submit" class="btn" [disabled]="sending() || !draft.trim()">Envoyer</button>
-        </form>
-      } @else {
-        <p class="edu-muted">Choisissez une discussion pour la lire.</p>
-      }
-    </section>
-  </div>
-} @else {
-  @if (inbox().length === 0) {
-    <p class="edu-muted">Aucun message de l'établissement.</p>
-  }
-  @for (m of inbox(); track m.id) {
-    <article class="card" [class.card-unread]="!m.readAt">
-      <header class="card-header">
-        <strong>{{ m.subject }}</strong>
-        <span class="edu-muted"
-          >{{ categoryLabel[m.category] ?? m.category }} · {{ m.sentAt | date: 'd MMM y, HH:mm' }}</span
+      <form class="msg-composer" (ngSubmit)="send()">
+        <label class="visually-hidden" for="chat-draft">Votre message</label>
+        <textarea
+          #composer
+          id="chat-draft"
+          name="draft"
+          rows="1"
+          [(ngModel)]="draft"
+          (input)="autoSize(composer)"
+          (keydown)="onComposerKey($event)"
+          [placeholder]="'Écrire à ' + conversation.otherName + '…'"
+        ></textarea>
+        <button
+          type="submit"
+          class="msg-send"
+          [disabled]="sending() || !draft.trim()"
+          aria-label="Envoyer"
+          title="Envoyer (Entrée)"
         >
+          <edu-icon name="send" />
+        </button>
+      </form>
+      <p class="msg-hint">Entrée pour envoyer · Maj + Entrée pour aller à la ligne</p>
+    } @else if (reading(); as m) {
+      <header class="msg-pane-head">
+        <button
+          type="button"
+          class="icon-btn msg-back"
+          (click)="closeItem()"
+          aria-label="Retour à la liste"
+          title="Retour"
+        >
+          <edu-icon name="chevron-left" />
+        </button>
+        <span class="msg-avatar msg-avatar-school" aria-hidden="true"><edu-icon name="megaphone" /></span>
+        <span class="msg-pane-title">
+          <strong>{{ m.subject }}</strong>
+          <span class="msg-item-detail"
+            >{{ categoryLabel[m.category] ?? m.category }} · {{ m.sentAt | date: 'EEEE d MMMM y, HH:mm' }}</span
+          >
+        </span>
       </header>
-      <p>{{ m.body }}</p>
-      @if (!m.readAt) {
-        <button type="button" class="btn btn-secondary" (click)="markRead(m)">Marquer comme lu</button>
-      }
-    </article>
-  }
-}
+      <article class="msg-letter">
+        <p>{{ m.body }}</p>
+        <footer class="msg-item-detail">Message de l'établissement · vous ne pouvez pas y répondre ici.</footer>
+      </article>
+    } @else {
+      <div class="msg-placeholder">
+        <span class="msg-placeholder-icon" aria-hidden="true"><edu-icon name="message" /></span>
+        <h2>Vos messages</h2>
+        <p>
+          Choisissez une discussion ou un message de l'établissement, ou écrivez à un enseignant, un apprenant ou à
+          l'administration.
+        </p>
+        <button type="button" class="btn" (click)="startCompose()"><edu-icon name="edit" /> Nouvelle discussion</button>
+      </div>
+    }
+  </section>
+</div>
+
+<edu-modal title="Nouvelle discussion" [(open)]="composing">
+  <div class="search-input msg-contact-search">
+    <edu-icon name="search" />
+    <input
+      type="search"
+      placeholder="Nom, enseignant, apprenant…"
+      aria-label="Rechercher une personne"
+      [value]="contactSearch()"
+      (input)="contactSearch.set($any($event.target).value)"
+    />
+  </div>
+  <ul class="msg-contacts">
+    @for (c of shownContacts(); track c.userId) {
+      <li>
+        <button type="button" class="msg-item" (click)="startConversation(c)">
+          <span class="msg-avatar {{ tone(c.userId) }}" aria-hidden="true">{{ initials(c.name) }}</span>
+          <span class="msg-item-text">
+            <span class="msg-item-title">{{ c.name }}</span>
+            <span class="msg-item-detail">{{ kindLabel[c.kind] }}</span>
+          </span>
+        </button>
+      </li>
+    } @empty {
+      <li class="msg-empty">Personne ne correspond.</li>
+    }
+  </ul>
+</edu-modal>

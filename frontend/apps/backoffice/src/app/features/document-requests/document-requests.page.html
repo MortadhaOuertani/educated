@@ -1,64 +1,121 @@
-<h1>Demandes de documents</h1>
-<div class="actions">
-  <label for="status">Statut</label>
-  <select id="status" name="status" [(ngModel)]="status" (change)="load()">
-    <option value="">Toutes</option>
-    <option value="SUBMITTED">Déposées</option>
-    <option value="IN_PROGRESS">En traitement</option>
-    <option value="DONE">Traitées</option>
-    <option value="REJECTED">Refusées</option>
-  </select>
-</div>
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>
+      Demandes de documents
+      @if (requests(); as list) {
+        <span class="page-count">{{ list.length }}</span>
+      }
+    </h1>
+  </div>
+</header>
+
 @if (error()) {
-  <p class="edu-error">{{ error() }}</p>
+  <p class="edu-error" role="alert">{{ error() }}</p>
 }
-<table class="data">
-  <thead>
-    <tr>
-      <th>Apprenant</th>
-      <th>Document</th>
-      <th>Motif</th>
-      <th>Date</th>
-      <th>Statut</th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-    @for (r of requests(); track r.id) {
-      <tr>
-        <td>
-          {{ r.studentName }}
-          <div class="edu-muted">{{ r.matricule }}</div>
-        </td>
-        <td>
-          {{ r.documentType.label.fr }}
-          <div class="edu-muted">{{ languages[r.documentType.language] }}</div>
-        </td>
-        <td>{{ r.reason }}</td>
-        <td>{{ r.requestedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
-        <td>
-          <span [class]="'badge ' + statuses[r.status].badge">{{ statuses[r.status].label }}</span>
-        </td>
-        <td>
-          @if (canProcess) {
-            <div class="actions">
-              @for (next of next(r.status); track next) {
-                <button
-                  type="button"
-                  [class]="next === 'REJECTED' ? 'btn btn-danger' : 'btn'"
-                  (click)="change(r, next)"
-                >
-                  {{ actionLabels[next] }}
-                </button>
-              }
-            </div>
+
+<section class="list-panel" aria-label="Liste des demandes">
+  <edu-record-views
+    name="demandes"
+    [emptyText]="emptyLabel()"
+    emptyIcon="file"
+    [loading]="!requests()"
+    [rows]="shown()"
+    [card]="card"
+    [views]="['table']"
+  >
+    <edu-filter-bar [fields]="filterFields" [(values)]="filters" placeholder="Rechercher une demande">
+      <label class="filter-inline" for="document-requests-status">
+        Statut
+        <select id="document-requests-status" [value]="status" (change)="show($any($event.target).value)">
+          @for (tab of tabs; track tab.value) {
+            <option [value]="tab.value">{{ tab.label }}</option>
           }
-        </td>
-      </tr>
-    } @empty {
-      <tr>
-        <td colspan="6" class="edu-muted">Aucune demande.</td>
-      </tr>
-    }
-  </tbody>
-</table>
+        </select>
+      </label>
+      @if (requests()) {
+        <span class="filter-result">{{ shown().length }} sur {{ requests()?.length }}</span>
+      }
+    </edu-filter-bar>
+
+    <div class="table-scroll" recordTable>
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Apprenant</th>
+            <th scope="col">Document</th>
+            <th scope="col" class="hide-phone">Motif</th>
+            <th scope="col">Date</th>
+            <th scope="col">Statut</th>
+            <th scope="col" class="row-actions-cell">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (requests(); as list) {
+            @for (r of shown(); track r.id) {
+              <tr>
+                <td>
+                  <span class="cell-person">
+                    <span class="initials {{ tone(r.id) }}" aria-hidden="true">{{
+                      initials(r.studentName ?? '')
+                    }}</span>
+                    <span class="cell-person-text">
+                      <span>{{ r.studentName }}</span>
+                      <span class="cell-person-detail">{{ r.matricule }}</span>
+                    </span>
+                  </span>
+                </td>
+                <td>
+                  {{ r.documentType.label.fr }}
+                  <div class="cell-person-detail">{{ languages[r.documentType.language] }}</div>
+                </td>
+                <td class="hide-phone">{{ r.reason || '—' }}</td>
+                <td>{{ r.requestedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td>
+                  <span class="badge {{ statuses[r.status].badge }}">{{ statuses[r.status].label }}</span>
+                </td>
+                <td class="row-actions-cell">
+                  <ng-container *ngTemplateOutlet="demandesActions; context: { $implicit: r }" />
+                </td>
+              </tr>
+            }
+          } @else {
+            @for (row of [1, 2, 3, 4, 5]; track row) {
+              <tr class="skeleton-row" aria-hidden="true">
+                <td></td>
+                <td></td>
+                <td class="hide-phone"></td>
+                <td></td>
+                <td></td>
+                <td></td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    <ng-template eduRecordActions let-r #demandesActions>
+      <edu-row-actions [actions]="requestActions(r)" [of]="r.studentName" />
+    </ng-template>
+  </edu-record-views>
+</section>
+
+<edu-modal icon="refuse" title="Refuser la demande" [(open)]="refuseOpen">
+  @if (refusing(); as r) {
+    <p>
+      {{ r.documentType.label.fr }} demandé par <strong>{{ r.studentName }}</strong> ({{ r.matricule }}). L'apprenant
+      verra ce motif.
+    </p>
+    <form id="refuse-request-form" (ngSubmit)="confirmRefusal()">
+      <div class="field">
+        <label for="rejection-reason">Motif du refus</label>
+        <textarea id="rejection-reason" name="reason" rows="3" [(ngModel)]="rejectionReason" required></textarea>
+      </div>
+    </form>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="refuseOpen.set(false)">Annuler</button>
+    <button type="submit" class="btn btn-danger" form="refuse-request-form" [disabled]="!rejectionReason.trim()">
+      Refuser la demande
+    </button>
+  </div>
+</edu-modal>

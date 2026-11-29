@@ -39,6 +39,13 @@ public class ScheduleDirectory {
                 .stream().map(ScheduleDirectory::toInfo).toList();
     }
 
+    /** Every session not cancelled between two dates, all classes (absence overview, calls to do). */
+    public List<SessionInfo> scheduledBetween(LocalDate from, LocalDate to) {
+        return sessions.findAllByStatusAndSessionDateBetweenOrderBySessionDateAscStartTimeAsc(
+                tn.tekup.unitek.emploidutemps.domain.OccurrenceStatus.SCHEDULED, from, to)
+                .stream().map(ScheduleDirectory::toInfo).toList();
+    }
+
     private static SessionInfo toInfo(SessionOccurrence s) {
         return new SessionInfo(s.getId(), s.getTeachingAssignmentId(), s.getTeacherId(), s.getSubjectId(),
                 s.getSchoolClassId(), s.getRoomId(), s.getSessionDate(), s.getStartTime(), s.getEndTime(),

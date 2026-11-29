@@ -404,7 +404,7 @@ classDiagram
 - `UserAccount` extends **`BaseEntity`** (not `TenantEntity`), because one account can work in several establishments. `UserRole` is per establishment (it inherits `establishmentId`), so the same person can hold different roles in different establishments.
 - `UserAccount` reaches its person only through `personType` + `personId`. The line to `StaffMember` is solid only because it's in the same module. It uses the same `personId`, not a separate foreign key.
 - **Keycloak** handles passwords, 2FA codes, lockouts and sign-in history. `twoFactorRequired` and `forcePasswordChange` are mirrored to Keycloak "required actions".
-- `RoleChangeRequest` implements the "second Super Admin approval" for sensitive changes from the architecture (§9.6). An example is turning a role administrative.
+- `RoleChangeRequest` implements the Super Admin approval of sensitive changes made by delegated roles (a Super Admin's own change is applied at once) from the architecture (§9.6). An example is turning a role administrative.
 - Only `administration` writes these tables. Other modules check permissions through an interface declared in `shared` and implemented here, which avoids a dependency loop.
 
 ---
@@ -1761,7 +1761,7 @@ Every unique rule below also includes `establishmentId`, except for `UserAccount
 - `Role.name` is unique.
 - `(role, module)` in `RoleModuleAccess`, `(role, targetType)` in `TypePermission`, `(role, itemPath)` in `NavigationPermission` and `(role, actionKey)` in `DeniedAction` are unique.
 - `(userAccount, role)` in `UserRole` is unique per establishment.
-- Changing `Role.administrative`, `Role.canEditModel` or `Role.permissionPolicy` goes through a `RoleChangeRequest`, approved by a second Super Admin.
+- Changing `Role.administrative`, `Role.canEditModel` or `Role.permissionPolicy` goes through a `RoleChangeRequest`, approved by a Super Admin (applied at once when a Super Admin makes it).
 
 **Learners**
 - `Student.matricule` is unique.

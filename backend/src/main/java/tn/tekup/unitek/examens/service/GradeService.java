@@ -167,6 +167,42 @@ public class GradeService {
         return grid;
     }
 
+    /** Students no longer see the grades; the grid stays confirmed. */
+    public GradeGrid unpublish(UUID gridId) {
+        GradeGrid grid = grid(gridId, null);
+        if (grid.getStatus() != GradeGridStatus.PUBLISHED) {
+            throw new BusinessRuleException("grades.notPublished", "This grid is not published.");
+        }
+        grid.setStatus(GradeGridStatus.CONFIRMED);
+        grid.setPublishedAt(null);
+        return grid;
+    }
+
+    /** Unlocks a confirmed grid so that its grades can be corrected. */
+    public GradeGrid reopen(UUID gridId) {
+        GradeGrid grid = grid(gridId, null);
+        if (grid.getStatus() != GradeGridStatus.CONFIRMED) {
+            throw new BusinessRuleException("grades.notConfirmed", "Only a confirmed grid can be reopened.");
+        }
+        grid.setStatus(GradeGridStatus.IN_PROGRESS);
+        grid.setConfirmedAt(null);
+        return grid;
+    }
+
+    /** Removes a grid still being filled, with its grades. */
+    public void delete(UUID gridId) {
+        GradeGrid grid = grid(gridId, null);
+        if (grid.getStatus() == GradeGridStatus.CONFIRMED || grid.getStatus() == GradeGridStatus.PUBLISHED) {
+            throw new BusinessRuleException("grades.locked", "This grid is confirmed and can no longer be changed.");
+        }
+        grids.delete(grid);
+    }
+
+    @Transactional(readOnly = true)
+    public List<GradeGrid> gridsOfPeriods(List<UUID> academicPeriodIds) {
+        return grids.findAllByAcademicPeriodIdIn(academicPeriodIds);
+    }
+
     @Transactional(readOnly = true)
     public List<GradeEntry> publishedGradesOf(UUID studentId) {
         return entries.findAllByStudentIdAndGrid_StatusOrderByGrid_PublishedAtDesc(studentId, GradeGridStatus.PUBLISHED);

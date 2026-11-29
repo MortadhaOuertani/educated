@@ -1,5 +1,6 @@
 package tn.tekup.unitek.pedagogie.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -8,12 +9,14 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.LocalDate;
 import java.util.UUID;
 import tn.tekup.unitek.shared.domain.SessionType;
 import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** Who teaches which subject to which class, and for how many hours. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "teaching_assignment", schema = "pedagogie")
 public class TeachingAssignment extends TenantEntity {
 
@@ -28,6 +31,39 @@ public class TeachingAssignment extends TenantEntity {
     private SessionType sessionType;
 
     private Integer plannedHours;
+
+    /** When the teacher teaches it (empty = the whole semester). */
+    private LocalDate teacherFrom;
+
+    private LocalDate teacherTo;
+
+    /** The group of the class it is for (empty = the whole class). */
+    @Column(length = 20)
+    private String groupCode;
+
+    public LocalDate getTeacherFrom() {
+        return teacherFrom;
+    }
+
+    public void setTeacherFrom(LocalDate teacherFrom) {
+        this.teacherFrom = teacherFrom;
+    }
+
+    public LocalDate getTeacherTo() {
+        return teacherTo;
+    }
+
+    public void setTeacherTo(LocalDate teacherTo) {
+        this.teacherTo = teacherTo;
+    }
+
+    public String getGroupCode() {
+        return groupCode;
+    }
+
+    public void setGroupCode(String groupCode) {
+        this.groupCode = groupCode;
+    }
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "study_plan_subject_id", nullable = false)

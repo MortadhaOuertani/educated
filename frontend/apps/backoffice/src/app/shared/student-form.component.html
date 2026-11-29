@@ -1,0 +1,144 @@
+<form [id]="formId()" class="form" (ngSubmit)="submitted.emit()">
+  <h3 class="form-section field-wide">Identité</h3>
+  <div class="field">
+    <label [for]="formId() + '-last'">Nom</label>
+    <input
+      [id]="formId() + '-last'"
+      name="lastName"
+      [(ngModel)]="draft().lastName"
+      required
+      autocomplete="family-name"
+    />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-first'">Prénom</label>
+    <input
+      [id]="formId() + '-first'"
+      name="firstName"
+      [(ngModel)]="draft().firstName"
+      required
+      autocomplete="given-name"
+    />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-last-ar'">Nom (arabe)</label>
+    <input [id]="formId() + '-last-ar'" name="lastNameAr" dir="rtl" lang="ar" [(ngModel)]="draft().lastNameAr" />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-first-ar'">Prénom (arabe)</label>
+    <input [id]="formId() + '-first-ar'" name="firstNameAr" dir="rtl" lang="ar" [(ngModel)]="draft().firstNameAr" />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-gender'">Sexe</label>
+    <select [id]="formId() + '-gender'" name="gender" [(ngModel)]="draft().gender">
+      <option value="">Non renseigné</option>
+      <option value="FEMALE">Femme</option>
+      <option value="MALE">Homme</option>
+    </select>
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-birth'">Date de naissance</label>
+    <input [id]="formId() + '-birth'" name="birthDate" type="date" [(ngModel)]="draft().birthDate" />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-birth-place'">Lieu de naissance</label>
+    <input [id]="formId() + '-birth-place'" name="birthPlace" [(ngModel)]="draft().birthPlace" />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-nationality'">Nationalité</label>
+    <input [id]="formId() + '-nationality'" name="nationality" [(ngModel)]="draft().nationality" />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-cin'">N° CIN</label>
+    <input
+      [id]="formId() + '-cin'"
+      name="nationalIdNumber"
+      inputmode="numeric"
+      [(ngModel)]="draft().nationalIdNumber"
+    />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-passport'">N° passeport</label>
+    <input [id]="formId() + '-passport'" name="passportNumber" [(ngModel)]="draft().passportNumber" />
+  </div>
+
+  <h3 class="form-section field-wide">Contact et adresse</h3>
+  <div class="field">
+    <label [for]="formId() + '-email'">E-mail</label>
+    <input [id]="formId() + '-email'" name="email" type="email" [(ngModel)]="draft().email" autocomplete="email" />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-mobile'">Mobile</label>
+    <input [id]="formId() + '-mobile'" name="mobile" type="tel" [(ngModel)]="draft().mobile" autocomplete="tel" />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-phone'">Téléphone fixe</label>
+    <input [id]="formId() + '-phone'" name="phone" type="tel" [(ngModel)]="draft().phone" />
+  </div>
+  <div class="field field-wide">
+    <label [for]="formId() + '-line1'">Adresse</label>
+    <input [id]="formId() + '-line1'" name="line1" [(ngModel)]="draft().line1" autocomplete="address-line1" />
+  </div>
+  <div class="field field-wide">
+    <label [for]="formId() + '-line2'">Complément d'adresse</label>
+    <input [id]="formId() + '-line2'" name="line2" [(ngModel)]="draft().line2" autocomplete="address-line2" />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-city'">Ville</label>
+    <input [id]="formId() + '-city'" name="city" [(ngModel)]="draft().city" autocomplete="address-level2" />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-postal'">Code postal</label>
+    <input [id]="formId() + '-postal'" name="postalCode" [(ngModel)]="draft().postalCode" autocomplete="postal-code" />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-governorate'">Gouvernorat</label>
+    <input [id]="formId() + '-governorate'" name="governorate" [(ngModel)]="draft().governorate" />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-country'">Pays</label>
+    <input [id]="formId() + '-country'" name="country" [(ngModel)]="draft().country" autocomplete="country-name" />
+  </div>
+
+  <h3 class="form-section field-wide">Scolarité</h3>
+  <div class="field">
+    <label [for]="formId() + '-matricule'">Matricule</label>
+    <input [id]="formId() + '-matricule'" name="matricule" [(ngModel)]="draft().matricule" required />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-admission'">Date d'admission</label>
+    <input [id]="formId() + '-admission'" name="admissionDate" type="date" [(ngModel)]="draft().admissionDate" />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-bac-section'">Section du bac</label>
+    <input [id]="formId() + '-bac-section'" name="baccalaureateSection" [(ngModel)]="draft().baccalaureateSection" />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-bac-average'">Moyenne du bac</label>
+    <input
+      [id]="formId() + '-bac-average'"
+      name="baccalaureateAverage"
+      type="number"
+      min="0"
+      max="20"
+      step="0.01"
+      [(ngModel)]="draft().baccalaureateAverage"
+    />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-bac-year'">Année du bac</label>
+    <input
+      [id]="formId() + '-bac-year'"
+      name="baccalaureateYear"
+      type="number"
+      min="1950"
+      max="2100"
+      [(ngModel)]="draft().baccalaureateYear"
+    />
+  </div>
+  <div class="field">
+    <label [for]="formId() + '-previous'">Établissement précédent</label>
+    <input [id]="formId() + '-previous'" name="previousInstitution" [(ngModel)]="draft().previousInstitution" />
+  </div>
+  <ng-content />
+</form>

@@ -1,0 +1,374 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>{{ title }}</h1>
+  </div>
+  <div class="page-actions">
+    @if (view === 'units' && shownUnits().length > 0) {
+      <button type="button" class="btn btn-secondary" (click)="toggleAll()">
+        {{ allOpen() ? 'Tout replier' : 'Tout déplier' }}
+      </button>
+    }
+    @if (session.can('StudyPlan', 'WRITE')) {
+      @if (view === 'units') {
+        <button type="button" class="btn" (click)="openUnit()"><edu-icon name="plus" /> Nouvelle unité</button>
+      } @else {
+        <button type="button" class="btn" (click)="openSubject()">
+          <edu-icon name="plus" /> Nouvelle matière d'unité
+        </button>
+      }
+    }
+  </div>
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<section class="list-panel" [attr.aria-label]="title">
+  <edu-filter-bar [fields]="fields()" [values]="filters()" (valuesChange)="filters.set($event)" placeholder="Rechercher"
+    ><span class="filter-result">{{
+      view === 'units'
+        ? shownUnits().length + ' sur ' + units().length
+        : shownSubjects().length + ' sur ' + unitSubjects().length
+    }}</span></edu-filter-bar
+  >
+
+  @if (view === 'units') {
+    @for (g of unitGroups(); track g.label) {
+      <section class="line-list" [attr.aria-label]="g.label">
+        <h2>
+          {{ g.label }} <span>{{ g.note }}</span>
+        </h2>
+        @for (u of g.rows; track u.id; let i = $index) {
+          <edu-line-row
+            [lead]="i + 1"
+            [name]="u.name"
+            [detail]="u.code"
+            [cells]="[
+              ['Coefficient', u.coefficient],
+              ['Crédits', u.credits],
+              ['Matières', u.subjectCount],
+            ]"
+            [bar]="unitHours(u)"
+            [expandable]="true"
+            [open]="opened().has(u.id)"
+            (openChange)="toggle(u.id)"
+          >
+            <edu-row-actions [actions]="unitActions(u)" [of]="u.name" />
+            @for (s of u.subjects; track s.id) {
+              <edu-line-row
+                ngProjectAs="edu-line-row"
+                [name]="s.subjectName.fr ?? s.subjectCode"
+                [detail]="subjectDetail(s)"
+                [cells]="[
+                  ['Coef.', s.coefficient],
+                  ['Crédits', s.credits],
+                  ['Éliminatoire', s.eliminatoryMark],
+                  ['Report', semesterLabel(s.deferredSemester) || u.semester],
+                ]"
+                [bar]="subjectHours(s)"
+              >
+                <edu-row-actions
+                  [actions]="subjectActions(s.id, s.subjectName.fr ?? s.subjectCode, u.id, s)"
+                  [of]="s.subjectName.fr"
+                />
+              </edu-line-row>
+            } @empty {
+              <p lineEmpty class="edu-muted">Aucune matière dans cette unité.</p>
+            }
+          </edu-line-row>
+        }
+      </section>
+    } @empty {
+      <edu-empty-state icon="grid" title="Aucune unité" />
+    }
+  } @else {
+    @for (g of subjectGroups(); track g.label) {
+      <section class="line-list" [attr.aria-label]="g.label">
+        <h2>
+          {{ g.label }} <span>{{ g.note }}</span>
+        </h2>
+        @for (s of g.rows; track s.id; let i = $index) {
+          <edu-line-row
+            [lead]="i + 1"
+            [name]="s.subjectName"
+            [detail]="
+              s.subjectCode +
+              (s.optional ? ' · optionnelle' : '') +
+              (s.deferredSemester !== s.semester ? ' · Période report : ' + s.deferredSemester : '')
+            "
+            [cells]="[
+              ['Coef.', s.coefficient],
+              ['Crédit', s.credits],
+            ]"
+            [bar]="regimeBar(s)"
+          >
+            <edu-row-actions [actions]="rowActions(s)" [of]="s.subjectName" />
+          </edu-line-row>
+        }
+      </section>
+    } @empty {
+      <edu-empty-state icon="book" title="Aucune matière" />
+    }
+  }
+</section>
+
+<edu-modal
+  [icon]="editId() ? 'edit' : 'plus'"
+  [title]="editId() ? 'Modifier l’unité' : 'Nouvelle unité'"
+  subtitle="Un panier de matières d'un niveau, pour un semestre"
+  [open]="isOpen('unit')"
+  (openChange)="closeDialog($event)"
+>
+  <form id="unit-form" class="form" (ngSubmit)="saveUnit()">
+    <div class="field field-wide">
+      <label for="unit-level">Niveau</label>
+      <edu-combobox inputId="unit-level" name="level" [(ngModel)]="unitForm.levelId" [disabled]="!!editId()" required>
+        <option value="">Choisir…</option>
+        @for (l of levels(); track l.id) {
+          <option [value]="l.id">{{ l.name.fr ?? l.code }}</option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field">
+      <label for="unit-semester">Période</label>
+      <select id="unit-semester" name="semester" [(ngModel)]="unitForm.semesterNumber" [disabled]="!!editId()">
+        @for (n of semesters; track n) {
+          <option [ngValue]="n">{{ semesterLabel(n) }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="unit-code">Code</label
+      ><input id="unit-code" name="code" maxlength="40" [(ngModel)]="unitForm.code" required />
+    </div>
+    <div class="field field-wide">
+      <label for="unit-name">Unité</label><input id="unit-name" name="name" [(ngModel)]="unitForm.name" required />
+    </div>
+    <div class="field">
+      <label for="unit-coef">Coefficient</label
+      ><input id="unit-coef" name="coef" type="number" min="0" step="0.5" [(ngModel)]="unitForm.coefficient" />
+    </div>
+    <div class="field">
+      <label for="unit-credits">Crédits</label
+      ><input id="unit-credits" name="credits" type="number" min="0" [(ngModel)]="unitForm.credits" />
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button
+      type="submit"
+      class="btn"
+      form="unit-form"
+      [disabled]="!unitForm.levelId || !unitForm.code || !unitForm.name"
+    >
+      {{ editId() ? 'Enregistrer' : 'Ajouter l’unité' }}
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal
+  [icon]="editId() ? 'edit' : 'plus'"
+  [title]="editId() ? 'Modifier la matière de l’unité' : 'Ajouter une matière à l’unité'"
+  size="wide"
+  [open]="isOpen('subject')"
+  (openChange)="closeDialog($event)"
+>
+  <form id="unit-subject-form" class="form" (ngSubmit)="saveSubject()">
+    <h3 class="form-section field-wide">Matière</h3>
+    <div class="field field-wide">
+      <label for="us-unit">Unité *</label>
+      <edu-combobox
+        inputId="us-unit"
+        name="unit"
+        [(ngModel)]="subjectForm.unitId"
+        [disabled]="unitFixed() || !!editId()"
+        required
+      >
+        <option value="">Choisir…</option>
+        @for (u of units(); track u.id) {
+          <option [value]="u.id">{{ u.name }} · {{ u.level }} · {{ u.semester }}</option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field field-wide">
+      <span class="field-label-row">
+        <label for="us-subject">Matière *</label>
+        @if (!editId() && session.can('Subject', 'CREATE')) {
+          <button type="button" class="btn btn-ghost btn-sm" (click)="quickOpen.set(!quickOpen())">
+            <edu-icon name="plus" /> Nouvelle matière
+          </button>
+        }
+      </span>
+      <edu-combobox
+        inputId="us-subject"
+        name="subject"
+        [ngModel]="subjectForm.subjectId"
+        (ngModelChange)="setSubject($event)"
+        [disabled]="!!editId()"
+        required
+      >
+        <option value="">Choisir…</option>
+        @for (s of subjects(); track s.id) {
+          <option [value]="s.id">{{ s.code }} · {{ s.name.fr }}</option>
+        }
+      </edu-combobox>
+    </div>
+    @if (quickOpen()) {
+      <div class="quick-create field-wide">
+        <input aria-label="Code de la nouvelle matière" placeholder="Code" name="quickCode" [(ngModel)]="quick.code" />
+        <input
+          aria-label="Libellé de la nouvelle matière"
+          placeholder="Libellé"
+          name="quickName"
+          [(ngModel)]="quick.name"
+        />
+        <button
+          type="button"
+          class="btn btn-sm"
+          (click)="createQuickSubject()"
+          [disabled]="!quick.code.trim() || !quick.name.trim()"
+        >
+          Créer
+        </button>
+      </div>
+    }
+    <div class="field field-wide">
+      <label for="us-report">Libellé bulletin de notes</label
+      ><input
+        id="us-report"
+        name="report"
+        maxlength="255"
+        [(ngModel)]="subjectForm.reportLabel"
+        [placeholder]="subjectReportLabel()"
+      />
+    </div>
+    <div class="field">
+      <label for="us-order">Ordre dans bulletin</label
+      ><input id="us-order" name="us-order" type="number" min="0" step="1" [(ngModel)]="subjectForm.reportOrder" />
+    </div>
+    <div class="field">
+      <label for="us-group">Groupe de matières optionnelles</label
+      ><input id="us-group" name="group" maxlength="80" [(ngModel)]="subjectForm.optionalGroup" />
+    </div>
+    <div class="field">
+      <label for="us-max">Nb. max. étudiants</label
+      ><input id="us-max" name="us-max" type="number" min="0" [(ngModel)]="subjectForm.maxStudents" />
+    </div>
+    <div class="field field-checks">
+      <label class="choice"
+        ><input type="checkbox" name="noGrade" [(ngModel)]="subjectForm.noGrade" /> Matière sans note</label
+      >
+      <label class="choice"
+        ><input type="checkbox" name="internship" [(ngModel)]="subjectForm.internship" /> Stage</label
+      >
+      <label class="choice"
+        ><input type="checkbox" name="optional" [(ngModel)]="subjectForm.optional" /> Matière optionnelle</label
+      >
+    </div>
+
+    <h3 class="form-section field-wide">Volume horaire</h3>
+    <div class="field">
+      <label for="us-lecture">Heures de cours</label
+      ><input id="us-lecture" name="us-lecture" type="number" min="0" [(ngModel)]="subjectForm.lectureHours" />
+    </div>
+    <div class="field">
+      <label for="us-tutorial">Heures de TD</label
+      ><input id="us-tutorial" name="us-tutorial" type="number" min="0" [(ngModel)]="subjectForm.tutorialHours" />
+    </div>
+    <div class="field">
+      <label for="us-lab">Heures de TP</label
+      ><input id="us-lab" name="us-lab" type="number" min="0" [(ngModel)]="subjectForm.labHours" />
+    </div>
+    <div class="field">
+      <label for="us-project">Heures de projet</label
+      ><input id="us-project" name="us-project" type="number" min="0" [(ngModel)]="subjectForm.projectHours" />
+    </div>
+
+    <h3 class="form-section field-wide">Évaluation</h3>
+    <div class="field">
+      <label for="us-exam">Examen (%)</label
+      ><input id="us-exam" name="us-exam" type="number" min="0" max="100" [(ngModel)]="subjectForm.examWeight" />
+    </div>
+    <div class="field">
+      <label for="us-test">Contrôle continu (%)</label
+      ><input id="us-test" name="us-test" type="number" min="0" max="100" [(ngModel)]="subjectForm.testWeight" />
+    </div>
+    <div class="field">
+      <label for="us-coef">Coefficient *</label
+      ><input id="us-coef" name="us-coef" type="number" min="0" step="0.5" [(ngModel)]="subjectForm.coefficient" />
+    </div>
+    <div class="field">
+      <label for="us-credits">Crédits</label
+      ><input id="us-credits" name="us-credits" type="number" min="0" [(ngModel)]="subjectForm.credits" />
+    </div>
+    <div class="field">
+      <label for="us-eliminatory">Note éliminatoire</label
+      ><input
+        id="us-eliminatory"
+        name="us-eliminatory"
+        type="number"
+        min="0"
+        max="20"
+        step="0.25"
+        [(ngModel)]="subjectForm.eliminatoryMark"
+      />
+    </div>
+    <div class="field field-checks field-wide">
+      <label class="choice"
+        ><input type="checkbox" name="excluded" [(ngModel)]="subjectForm.excludedBeforeInternship" /> Exclure de la
+        moyenne avant stage</label
+      >
+      <label class="choice"
+        ><input type="checkbox" name="ignore" [(ngModel)]="subjectForm.ignoreIfNoGrade" /> Ignorer si pas de note
+        saisie</label
+      >
+      <label class="choice"
+        ><input type="checkbox" name="hidden" [(ngModel)]="subjectForm.hiddenInReport" /> Masquée dans bulletin et
+        PV</label
+      >
+    </div>
+    @if (weightsInvalid()) {
+      <p class="edu-error field-wide">Les poids d'évaluation doivent faire 100 % au total.</p>
+    }
+
+    <h3 class="form-section field-wide">Période</h3>
+    <div class="field field-wide">
+      <label for="us-rhythm">Rythme</label>
+      <select id="us-rhythm" name="rhythm" [(ngModel)]="subjectForm.rhythm">
+        <option value="">Calculé d'après les heures</option>
+        @for (r of rhythmKeys; track r) {
+          <option [value]="r">{{ rhythms[r] }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="us-deferred">Période report</label>
+      <select id="us-deferred" name="deferredSemester" [(ngModel)]="subjectForm.deferredSemester">
+        <option [ngValue]="null">Celle de l'unité</option>
+        @for (n of semesters; track n) {
+          <option [ngValue]="n">{{ semesterLabel(n) }}</option>
+        }
+      </select>
+    </div>
+    <div class="field field-checks">
+      <label class="choice"
+        ><input type="checkbox" name="deferred" [(ngModel)]="subjectForm.deferred" /> Reportée</label
+      >
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button
+      type="submit"
+      class="btn"
+      form="unit-subject-form"
+      [disabled]="!subjectForm.unitId || !subjectForm.subjectId || weightsInvalid()"
+    >
+      {{ editId() ? 'Enregistrer' : 'Ajouter la matière' }}
+    </button>
+  </div>
+</edu-modal>

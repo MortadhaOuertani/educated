@@ -27,6 +27,7 @@ function fakeSession(administrative: boolean, permissions: Record<string, Operat
     otherPortals: computed(() => []),
     logout: vi.fn(),
     can: (type: string, op: Operation) => administrative || (permissions[type] ?? []).includes(op),
+    isModuleVisible: () => true,
   };
 }
 
@@ -34,7 +35,7 @@ describe('back-office', () => {
   it('shows only the screens the role allows', () => {
     const session = fakeSession(false, scolariteRights);
     const labels = buildNav(session.can).map((item) => item.label);
-    expect(labels).toEqual(['Tableau de bord', 'Apprenants', 'Demandes de documents', 'Messages', 'Notifications']);
+    expect(labels).toEqual(['Tableau de bord', 'Étudiants', 'Demandes de documents']);
   });
 
   it('shows the administration screens to a Super Admin', () => {
@@ -70,7 +71,7 @@ describe('back-office', () => {
       providers: [
         provideRouter([]),
         { provide: SessionService, useValue: fakeSession(false, {}) },
-        { provide: ApiService, useValue: { get: () => of({ count: 0 }) } },
+        { provide: ApiService, useValue: { get: (path: string) => of(path.endsWith('count') ? { count: 0 } : []) } },
         {
           provide: LiveService,
           useValue: {
@@ -90,9 +91,24 @@ describe('back-office', () => {
   it('shows a module screen only to roles allowed to read it', () => {
     const financeOnly = fakeSession(false, { Installment: ['READ'] });
     const labels = buildNav(financeOnly.can).map((item) => item.label);
-    expect(labels).toContain('Finances');
-    expect(labels).not.toContain('Examens et notes');
-    expect(labels).not.toContain('Apprenants');
+    expect(labels).toContain("Compte d'un apprenant");
+    expect(labels).toContain('Échéances en retard');
+    expect(labels).not.toContain('Frais par niveau');
+    expect(labels).not.toContain('Toutes les évaluations');
+    expect(labels).not.toContain('Étudiants');
+  });
+
+  it('hides the screens of the modules the role does not show, even with the right to read them', () => {
+    const financeOnly = fakeSession(false, { Installment: ['READ'], Student: ['READ'] });
+    const labels = buildNav(financeOnly.can, (module) => module === 'FINANCES').map((item) => item.label);
+    expect(labels).toContain("Compte d'un apprenant");
+    expect(labels).not.toContain('Étudiants');
+  });
+
+  it('shows only the finance lists a role reads (the fees and the teacher payments)', () => {
+    const feesOnly = fakeSession(false, { FeeSchedule: ['READ'], TeacherPayment: ['READ'] });
+    const labels = buildNav(feesOnly.can, (module) => module === 'FINANCES').map((item) => item.label);
+    expect(labels).toEqual(['Tableau de bord', 'Frais par niveau', 'Paiement des enseignants']);
   });
 
   it('computes what is left to pay on an installment in millimes', () => {
@@ -107,11 +123,11 @@ describe('back-office', () => {
     expect(slotProblem({ ...slot, endTime: '17:00' })).toBe('La fin doit être après le début.');
   });
 
-  it('opens the assignments screen to a teacher given only the assignments right', () => {
-    const can = (type: string, op: Operation) => type === 'TeachingAssignment' && op === 'READ';
+  it('opens a screen to a role given only one of the rights it lists (the student account with the payments right)', () => {
+    const can = (type: string, op: Operation) => type === 'Payment' && op === 'READ';
     const labels = buildNav(can).map((item) => item.label);
-    expect(labels).toContain("Plans d'étude et affectations");
-    expect(labels).not.toContain('Pédagogie');
-    expect(labels).not.toContain('Apprenants');
+    expect(labels).toContain("Compte d'un apprenant");
+    expect(labels).not.toContain('Enseignants');
+    expect(labels).not.toContain('Étudiants');
   });
 });

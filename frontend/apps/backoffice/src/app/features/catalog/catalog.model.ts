@@ -7,7 +7,20 @@ export interface Subject {
   defaultCoefficient: number | null;
   defaultCredits: number | null;
   active: boolean;
+  description?: string | null;
+  /** Its label on report cards (empty = its name). */
+  reportLabel?: string | null;
+  nature?: string | null;
+  defaultHours?: number | null;
 }
+
+/** The natures a subject can have. */
+export const SUBJECT_NATURE: Record<string, string> = {
+  Fondamentale: 'Fondamentale',
+  Transversale: 'Transversale',
+  Optionnelle: 'Optionnelle',
+  Pratique: 'Pratique',
+};
 
 export interface Assessment {
   assessmentType: string;
@@ -24,7 +37,63 @@ export interface PlanSubject {
   lectureHours: number | null;
   tutorialHours: number | null;
   labHours: number | null;
+  projectHours?: number | null;
   assessments: Assessment[];
+  /** Rules of the subject in its unit (absent in older answers). */
+  eliminatoryMark?: number | null;
+  deferred?: boolean;
+  deferredSemester?: number | null;
+  optional?: boolean;
+  reportOrder?: number | null;
+  reportLabel?: string | null;
+  optionalGroup?: string | null;
+  noGrade?: boolean;
+  internship?: boolean;
+  maxStudents?: number | null;
+  excludedBeforeInternship?: boolean;
+  ignoreIfNoGrade?: boolean;
+  hiddenInReport?: boolean;
+  /** WEEKLY, FORTNIGHTLY or WEEKLY_THEN_FORTNIGHTLY; empty = worked out from its hours. */
+  rhythm?: string | null;
+}
+
+/** How often a subject is taught over the semester. */
+export const SUBJECT_RHYTHM: Record<string, string> = {
+  WEEKLY: 'Hebdomadaire',
+  FORTNIGHTLY: 'Par quinzaine',
+  WEEKLY_THEN_FORTNIGHTLY: 'Hebdomadaire en P1, par quinzaine en P2',
+};
+
+/** Hour volume of a subject taught to a class (GET /api/emploidutemps/hour-volumes). */
+export interface HourVolume {
+  teachingAssignmentId: string;
+  plannedHours: number | null;
+  scheduledHours: number;
+  doneHours: number;
+  cancelledHours: number;
+  remainingHours: number | null;
+  donePercent: number | null;
+}
+
+/** Total hour volume of a subject in a plan: cours + TD + TP + projet. */
+export function totalHours(
+  s: Pick<PlanSubject, 'lectureHours' | 'tutorialHours' | 'labHours' | 'projectHours'>,
+): number {
+  return (s.lectureHours ?? 0) + (s.tutorialHours ?? 0) + (s.labHours ?? 0) + (s.projectHours ?? 0);
+}
+
+/** The planned hours of an assignment from its plan subject: cours for a lecture, TD for a tutorial, TP for a lab. */
+export function hoursFor(subject: PlanSubject, sessionType: string): number | null {
+  switch (sessionType) {
+    case 'LECTURE':
+      return subject.lectureHours;
+    case 'TUTORIAL':
+      return subject.tutorialHours;
+    case 'LAB':
+      return subject.labHours;
+    default:
+      return subject.projectHours ?? null;
+  }
 }
 
 export interface Unit {
@@ -97,4 +166,20 @@ export function planSubjectsOf(plans: StudyPlan[]): { plan: StudyPlan; subject: 
     }
   }
   return result;
+}
+
+const HOUR_KINDS = ['Cours', 'TD', 'TP', 'Projet'];
+
+/** A subject's hours in the order of HOUR_KINDS. */
+export function hourParts(
+  s: Pick<PlanSubject, 'lectureHours' | 'tutorialHours' | 'labHours' | 'projectHours'>,
+): number[] {
+  return [s.lectureHours ?? 0, s.tutorialHours ?? 0, s.labHours ?? 0, s.projectHours ?? 0];
+}
+
+/** "63 h : Cours 42, TD 21", with the bar that shows it. */
+export function hoursBar(parts: number[]): { parts: number[]; total: number; text: string } {
+  const total = parts.reduce((sum, p) => sum + p, 0);
+  const kinds = parts.map((p, i) => (p > 0 ? `${HOUR_KINDS[i]} ${p}` : '')).filter(Boolean);
+  return { parts, total: total || 1, text: total > 0 ? `${total} h : ${kinds.join(', ')}` : 'Aucune heure' };
 }

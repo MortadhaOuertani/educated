@@ -1,5 +1,6 @@
 package tn.tekup.unitek.pedagogie.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -17,6 +18,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** A teaching unit (UE) of a study plan. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "teaching_unit", schema = "pedagogie")
 public class TeachingUnit extends TenantEntity {
 

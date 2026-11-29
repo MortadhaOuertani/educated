@@ -16,6 +16,8 @@ import tn.tekup.unitek.pedagogie.domain.SubjectRepository;
 import tn.tekup.unitek.pedagogie.domain.TeacherGrade;
 import tn.tekup.unitek.pedagogie.domain.TeacherGradeRepository;
 import tn.tekup.unitek.pedagogie.domain.TeachingUnit;
+import tn.tekup.unitek.pedagogie.domain.TeachingUnitRepository;
+import tn.tekup.unitek.pedagogie.domain.StudyPlanSubjectRepository;
 import tn.tekup.unitek.shared.domain.AssessmentType;
 import tn.tekup.unitek.shared.domain.LocalizedText;
 import tn.tekup.unitek.shared.web.BusinessRuleException;
@@ -47,17 +49,32 @@ public class CatalogService {
             List<UnitData> units) {
     }
 
+    /** The rules of a subject inside its unit, and how it shows on report cards and counts in averages. */
+    public record SubjectRules(BigDecimal eliminatoryMark, boolean deferred, Integer deferredSemester,
+            boolean optional, Integer reportOrder, String reportLabel, String optionalGroup, boolean noGrade,
+            boolean internship, Integer maxStudents, boolean excludedBeforeInternship, boolean ignoreIfNoGrade,
+            boolean hiddenInReport, String rhythm) {
+    }
+
+    /** A subject's label on report cards, its nature and usual hours. */
+    public record SubjectDetails(String reportLabel, String nature, Integer defaultHours) {
+    }
+
     private final TeacherGradeRepository grades;
     private final SubjectRepository subjects;
     private final StudyPlanRepository studyPlans;
     private final ParametrageDirectory parametrage;
+    private final TeachingUnitRepository units;
+    private final StudyPlanSubjectRepository planSubjects;
 
     public CatalogService(TeacherGradeRepository grades, SubjectRepository subjects, StudyPlanRepository studyPlans,
-            ParametrageDirectory parametrage) {
+            ParametrageDirectory parametrage, TeachingUnitRepository units, StudyPlanSubjectRepository planSubjects) {
         this.grades = grades;
         this.subjects = subjects;
         this.studyPlans = studyPlans;
         this.parametrage = parametrage;
+        this.units = units;
+        this.planSubjects = planSubjects;
     }
 
     @Transactional(readOnly = true)
@@ -65,14 +82,43 @@ public class CatalogService {
         return grades.findAllByOrderByCode();
     }
 
+    /** What a grade sets for its teachers: day and evening rates, supervision pay, students and hours. */
+    public record GradeTerms(BigDecimal hourlyRate, BigDecimal eveningHourlyRate, BigDecimal supervisionRate,
+            Integer studentsToSupervise, Integer semesterHours) {
+    }
+
     public TeacherGrade createGrade(String code, LocalizedText label) {
+        return createGrade(code, label, new GradeTerms(null, null, null, null, null));
+    }
+
+    public TeacherGrade createGrade(String code, LocalizedText label, GradeTerms terms) {
         if (grades.findByCode(code).isPresent()) {
             throw new BusinessRuleException("teacherGrade.code", "Grade " + code + " already exists.");
         }
         TeacherGrade grade = new TeacherGrade();
         grade.setCode(code);
         grade.setLabel(label);
-        return grades.save(grade);
+        return grades.save(applyTerms(grade, terms));
+    }
+
+    /** Changes a grade; its new rate is for the teachers created from now on (the others keep theirs). */
+    public TeacherGrade updateGrade(UUID id, String code, LocalizedText label, GradeTerms terms) {
+        TeacherGrade grade = grades.findById(id).orElseThrow(() -> new NotFoundException("TeacherGrade", id));
+        if (grades.findByCode(code).filter(other -> !other.getId().equals(id)).isPresent()) {
+            throw new BusinessRuleException("teacherGrade.code", "Grade " + code + " already exists.");
+        }
+        grade.setCode(code);
+        grade.setLabel(label);
+        return applyTerms(grade, terms);
+    }
+
+    private static TeacherGrade applyTerms(TeacherGrade grade, GradeTerms terms) {
+        grade.setHourlyRate(terms.hourlyRate());
+        grade.setEveningHourlyRate(terms.eveningHourlyRate());
+        grade.setSupervisionRate(terms.supervisionRate());
+        grade.setStudentsToSupervise(terms.studentsToSupervise());
+        grade.setSemesterHours(terms.semesterHours());
+        return grade;
     }
 
     @Transactional(readOnly = true)
@@ -98,6 +144,33 @@ public class CatalogService {
         subject.setDefaultCredits(data.defaultCredits());
         subject.setActive(true);
         return subjects.save(subject);
+    }
+
+    /** Changes a subject: code (still unique), names, coefficient, credits, report label, nature and hours. */
+    public Subject updateSubject(UUID id, SubjectData data, SubjectDetails details, boolean active) {
+        Subject subject = subject(id);
+        if (subjects.findByCode(data.code()).filter(other -> !other.getId().equals(id)).isPresent()) {
+            throw new BusinessRuleException("subject.code", "Subject " + data.code() + " already exists.");
+        }
+        subject.setCode(data.code());
+        subject.setName(data.name());
+        subject.setDescription(data.description());
+        subject.setTeachingDomainId(data.teachingDomainId());
+        subject.setDefaultCoefficient(data.defaultCoefficient());
+        subject.setDefaultCredits(data.defaultCredits());
+        subject.setActive(active);
+        return setDetails(subject, details);
+    }
+
+    public Subject setDetails(Subject subject, SubjectDetails details) {
+        subject.setReportLabel(blankToNull(details.reportLabel()));
+        subject.setNature(blankToNull(details.nature()));
+        subject.setDefaultHours(details.defaultHours());
+        return subject;
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text.trim();
     }
 
     @Transactional(readOnly = true)
@@ -141,6 +214,31 @@ public class CatalogService {
         return studyPlans.save(plan);
     }
 
+    /**
+     * Adds an empty unit to the study plan of a level and a semester, making that plan (a draft named after the level,
+     * "ING-1-S1") when the level has none for the semester yet.
+     */
+    public StudyPlan addUnit(UUID studyLevelId, int semesterNumber, UnitData unitData) {
+        StudyPlan plan = studyPlans.findFirstByStudyLevelIdAndSemesterNumberOrderByCode(studyLevelId, semesterNumber)
+                .orElseGet(() -> newPlan(studyLevelId, semesterNumber));
+        return addUnit(plan.getId(), unitData);
+    }
+
+    private StudyPlan newPlan(UUID studyLevelId, int semesterNumber) {
+        String levelCode = parametrage.studyLevelCode(studyLevelId)
+                .orElseThrow(() -> new NotFoundException("StudyLevel", studyLevelId));
+        String code = levelCode + "-S" + semesterNumber;
+        for (int n = 2; studyPlans.findByCode(code).isPresent(); n++) {
+            code = levelCode + "-S" + semesterNumber + "-" + n;
+        }
+        StudyPlan plan = new StudyPlan();
+        plan.setCode(code);
+        plan.setStudyLevelId(studyLevelId);
+        plan.setSemesterNumber(semesterNumber);
+        plan.setStatus(StudyPlanStatus.DRAFT);
+        return studyPlans.save(plan);
+    }
+
     /** Adds a teaching unit (with its subjects) at the end of an existing study plan. */
     public StudyPlan addUnit(UUID planId, UnitData unitData) {
         StudyPlan plan = studyPlan(planId);
@@ -156,6 +254,81 @@ public class CatalogService {
         }
         plan.getUnits().add(unit);
         return studyPlans.save(plan);
+    }
+
+    /** Changes the code, name, coefficient and credits of a teaching unit. */
+    public StudyPlan updateUnit(UUID unitId, String code, LocalizedText name, BigDecimal coefficient, Integer credits) {
+        TeachingUnit unit = units.findById(unitId).orElseThrow(() -> new NotFoundException("TeachingUnit", unitId));
+        unit.setCode(code);
+        unit.setName(name);
+        unit.setCoefficient(coefficient);
+        unit.setCredits(credits);
+        return unit.getStudyPlan();
+    }
+
+    /** Puts a subject in a teaching unit, with its coefficient, hours, grade weights and rules. */
+    public StudyPlan addUnitSubject(UUID unitId, PlanSubjectData data, SubjectRules rules) {
+        TeachingUnit unit = units.findById(unitId).orElseThrow(() -> new NotFoundException("TeachingUnit", unitId));
+        if (unit.getSubjects().stream().anyMatch(s -> s.getSubject().getId().equals(data.subjectId()))) {
+            throw new BusinessRuleException("unit.subjectTaken", "This subject is already in the unit.");
+        }
+        StudyPlanSubject planSubject = planSubject(unit, data);
+        applyRules(planSubject, rules);
+        // Saved now so the answer carries its id.
+        unit.getSubjects().add(planSubjects.save(planSubject));
+        return unit.getStudyPlan();
+    }
+
+    /** Changes a subject of a unit: coefficient, credits, hours, grade weights and rules (the subject stays). */
+    public StudyPlan updateUnitSubject(UUID planSubjectId, PlanSubjectData data, SubjectRules rules) {
+        StudyPlanSubject current = planSubjects.findById(planSubjectId)
+                .orElseThrow(() -> new NotFoundException("StudyPlanSubject", planSubjectId));
+        // Built like a new one (same checks on the weights), then copied on the current row.
+        StudyPlanSubject updated = planSubject(current.getTeachingUnit(), data);
+        current.setCoefficient(updated.getCoefficient());
+        current.setCredits(updated.getCredits());
+        current.setLectureHours(updated.getLectureHours());
+        current.setTutorialHours(updated.getTutorialHours());
+        current.setLabHours(updated.getLabHours());
+        current.setProjectHours(updated.getProjectHours());
+        current.getAssessments().clear();
+        updated.getAssessments().forEach(a -> {
+            a.setStudyPlanSubject(current);
+            current.getAssessments().add(a);
+        });
+        applyRules(current, rules);
+        return current.getTeachingUnit().getStudyPlan();
+    }
+
+    private static void applyRules(StudyPlanSubject planSubject, SubjectRules rules) {
+        planSubject.setEliminatoryMark(rules.eliminatoryMark());
+        planSubject.setDeferred(rules.deferred());
+        planSubject.setDeferredSemester(rules.deferredSemester());
+        planSubject.setOptional(rules.optional());
+        planSubject.setReportOrder(rules.reportOrder());
+        planSubject.setReportLabel(blankToNull(rules.reportLabel()));
+        planSubject.setOptionalGroup(blankToNull(rules.optionalGroup()));
+        planSubject.setNoGrade(rules.noGrade());
+        planSubject.setInternship(rules.internship());
+        planSubject.setMaxStudents(rules.maxStudents());
+        planSubject.setExcludedBeforeInternship(rules.excludedBeforeInternship());
+        planSubject.setIgnoreIfNoGrade(rules.ignoreIfNoGrade());
+        planSubject.setHiddenInReport(rules.hiddenInReport());
+        planSubject.setRhythm(rules.rhythm() == null || rules.rhythm().isBlank() ? null : rules.rhythm());
+    }
+
+    /** Changes the hour volume of a subject of the plan: lecture (cours), tutorial (TD), lab (TP) and project hours. */
+    public StudyPlan changeHours(UUID planId, UUID planSubjectId, Integer lectureHours, Integer tutorialHours,
+            Integer labHours, Integer projectHours) {
+        StudyPlan plan = studyPlan(planId);
+        StudyPlanSubject subject = plan.getUnits().stream().flatMap(u -> u.getSubjects().stream())
+                .filter(s -> s.getId().equals(planSubjectId)).findFirst()
+                .orElseThrow(() -> new NotFoundException("StudyPlanSubject", planSubjectId));
+        subject.setLectureHours(lectureHours);
+        subject.setTutorialHours(tutorialHours);
+        subject.setLabHours(labHours);
+        subject.setProjectHours(projectHours);
+        return plan;
     }
 
     public StudyPlan changeStatus(UUID id, StudyPlanStatus status) {

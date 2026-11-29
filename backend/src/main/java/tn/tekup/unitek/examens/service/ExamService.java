@@ -73,19 +73,33 @@ public class ExamService {
 
     public ExamSession createSession(String name, ExamSessionType type, UUID academicPeriodId, LocalDate startDate,
             LocalDate endDate) {
+        return sessions.save(applySession(new ExamSession(), name, type, academicPeriodId, startDate, endDate));
+    }
+
+    /** Changes the session; its exams must stay within the new dates. */
+    public ExamSession updateSession(UUID id, String name, ExamSessionType type, UUID academicPeriodId,
+            LocalDate startDate, LocalDate endDate) {
+        ExamSession session = session(id);
+        if (session.getExams().stream().anyMatch(e -> e.getExamDate().isBefore(startDate) || e.getExamDate().isAfter(endDate))) {
+            throw new BusinessRuleException("exam.date", "The exam date must be within the session.");
+        }
+        return applySession(session, name, type, academicPeriodId, startDate, endDate);
+    }
+
+    private ExamSession applySession(ExamSession session, String name, ExamSessionType type, UUID academicPeriodId,
+            LocalDate startDate, LocalDate endDate) {
         if (parametrage.findAcademicPeriod(academicPeriodId).isEmpty()) {
             throw new NotFoundException("AcademicPeriod", academicPeriodId);
         }
         if (endDate.isBefore(startDate)) {
             throw new BusinessRuleException("examSession.dates", "The session must end after it starts.");
         }
-        ExamSession session = new ExamSession();
         session.setName(name);
         session.setSessionType(type);
         session.setAcademicPeriodId(academicPeriodId);
         session.setStartDate(startDate);
         session.setEndDate(endDate);
-        return sessions.save(session);
+        return session;
     }
 
     @Transactional(readOnly = true)
@@ -96,6 +110,21 @@ public class ExamService {
     /** Adds an exam. A room or an invigilator cannot be used by two exams at the same time. */
     public Exam createExam(UUID sessionId, ExamData data) {
         ExamSession session = session(sessionId);
+        Exam exam = fill(new Exam(), session, data);
+        return exam;
+    }
+
+    /** Changes an exam of a session not yet published, with the same checks as when it was added. */
+    public Exam updateExam(UUID examId, ExamData data) {
+        Exam exam = exams.findById(examId).orElseThrow(() -> new NotFoundException("Exam", examId));
+        exam.getClasses().clear();
+        exam.getRooms().clear();
+        exam.getInvigilations().clear();
+        exams.flush(); // the old classes, rooms and invigilators go before the new ones come
+        return fill(exam, exam.getExamSession(), data);
+    }
+
+    private Exam fill(Exam target, ExamSession session, ExamData data) {
         if (session.isPublished()) {
             throw new BusinessRuleException("examSession.published", "The calendar of this session is already published.");
         }
@@ -116,6 +145,9 @@ public class ExamService {
         List<RoomData> rooms = data.rooms() == null ? List.of() : data.rooms();
         List<InvigilatorData> invigilators = data.invigilators() == null ? List.of() : data.invigilators();
         for (Exam other : exams.findAllByExamDate(data.examDate())) {
+            if (other == target) {
+                continue;
+            }
             boolean overlaps = other.getStartTime().isBefore(data.endTime()) && other.getEndTime().isAfter(data.startTime());
             if (!overlaps) {
                 continue;
@@ -133,7 +165,7 @@ public class ExamService {
             }
         }
 
-        Exam exam = new Exam();
+        Exam exam = target;
         exam.setExamSession(session);
         exam.setStudyPlanSubjectId(data.studyPlanSubjectId());
         exam.setAssessmentType(data.assessmentType());
@@ -174,6 +206,21 @@ public class ExamService {
     }
 
     /** Publishes the calendar, the rooms and the invigilation duties of the whole session. */
+    /** Takes the calendar back: students and invigilators no longer see it, and its exams can be changed. */
+    public ExamSession unpublish(UUID sessionId) {
+        ExamSession session = session(sessionId);
+        if (!session.isPublished()) {
+            throw new BusinessRuleException("examSession.notPublished", "This calendar is not published.");
+        }
+        session.setPublished(false);
+        for (Exam exam : session.getExams()) {
+            exam.setPublished(false);
+            exam.setRoomsPublished(false);
+            exam.getInvigilations().forEach(i -> i.setPublished(false));
+        }
+        return session;
+    }
+
     public ExamSession publish(UUID sessionId) {
         ExamSession session = session(sessionId);
         if (session.isPublished()) {

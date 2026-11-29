@@ -19,6 +19,8 @@
 
 // A wide table scrolls sideways on its own instead of widening the page (phones).
 .table-scroll {
+  // Positioned, so the visually hidden header labels (absolute) stay inside it instead of widening the page.
+  position: relative;
   overflow-x: auto;
 }
 

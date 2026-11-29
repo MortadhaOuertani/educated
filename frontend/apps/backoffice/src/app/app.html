@@ -1,4 +1,55 @@
-<edu-shell title="Espace de gestion" [navItems]="navItems()">
+<edu-shell title="Espace de gestion" [navGroups]="navGroups()">
+  @if (year.year(); as chosen) {
+    <span eduTopbar class="edu-year">
+      <button
+        type="button"
+        class="edu-year-chip"
+        popovertarget="edu-year-menu"
+        aria-haspopup="true"
+        attr.aria-label="Année de travail : {{ chosen.code }}. Changer d'année"
+        title="Changer l'année de travail"
+      >
+        <span class="edu-year-label">Année</span>
+        <strong>{{ chosen.code }}</strong>
+        <edu-icon name="chevron-down" />
+      </button>
+      <div
+        #yearMenu
+        id="edu-year-menu"
+        class="edu-menu-pop edu-year-pop"
+        popover
+        role="dialog"
+        aria-label="Année de travail"
+      >
+        <div class="edu-pop-head">
+          <h2>Année de travail</h2>
+        </div>
+        <ul class="edu-pop-list">
+          @for (y of year.years(); track y.id) {
+            <li>
+              <button
+                type="button"
+                class="edu-pop-item"
+                [attr.aria-current]="y.id === chosen.id ? 'true' : null"
+                (click)="year.choose(y.id); yearMenu.hidePopover()"
+              >
+                <span class="edu-year-check">
+                  @if (y.id === chosen.id) {
+                    <edu-icon name="check" />
+                  }
+                </span>
+                <strong>{{ y.code }}</strong>
+                @if (y.current) {
+                  <span class="edu-muted">en cours</span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+        <p class="edu-pop-section">Ne change que votre vue&nbsp;; l'année en cours de l'établissement reste la même.</p>
+      </div>
+    </span>
+  }
   @if (hasAccess()) {
     <router-outlet />
   } @else {
@@ -8,3 +59,8 @@
     </div>
   }
 </edu-shell>
+<div class="action-message" aria-live="polite">
+  @if (message(); as m) {
+    <p [class]="m.error ? 'edu-error' : 'edu-success'" [attr.role]="m.error ? 'alert' : 'status'">{{ m.text }}</p>
+  }
+</div>

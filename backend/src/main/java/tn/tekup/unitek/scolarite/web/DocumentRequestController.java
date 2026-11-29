@@ -3,6 +3,21 @@ package tn.tekup.unitek.scolarite.web;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
+import tn.tekup.unitek.scolarite.domain.DocumentRequestRepository;
+import tn.tekup.unitek.scolarite.domain.DocumentLanguage;
+import tn.tekup.unitek.scolarite.domain.DocumentTypeRepository;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import tn.tekup.unitek.shared.web.ListQuery;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -30,23 +45,66 @@ class DocumentRequestController {
 
     private final DocumentRequestService documentRequests;
 
-    DocumentRequestController(DocumentRequestService documentRequests) {
+    private final DocumentRequestRepository requestRepository;
+
+    private static final ListQuery.Shape REQUESTS = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "status", "status", "documentTypeId", "documentType.id",
+                    "studentId", "student.id", "matricule", "student.matricule",
+                    "studentName", "student.person.lastName", "requestedAt", "createdAt"),
+            List.of("student.matricule", "student.person.lastName", "student.person.firstName", "reason"),
+            Sort.by(Sort.Direction.DESC, "createdAt"));
+
+    private final DocumentTypeRepository typeRepository;
+
+    DocumentRequestController(DocumentRequestService documentRequests, DocumentRequestRepository requestRepository,
+            DocumentTypeRepository typeRepository) {
+        this.typeRepository = typeRepository;
+        this.requestRepository = requestRepository;
         this.documentRequests = documentRequests;
     }
 
-    /** The document catalogue; every signed-in user may read it (students need it to make a request). */
+    record DocumentTypeRequest(@NotBlank @Size(max = 50) String code, @NotBlank String label,
+            @NotNull DocumentLanguage language, Boolean active) {
+    }
+
+    private static final ListQuery.Shape TYPES = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "code", "code", "label", "label.fr", "language", "language",
+                    "active", "active"),
+            List.of("code", "label.fr"), Sort.by("code", "language"));
+
+    /**
+     * The document catalogue; every signed-in user may read it (students need it to make a request). Only the
+     * documents switched on, unless {@code active} is asked.
+     */
     @GetMapping("/document-types")
-    List<DocumentTypeDto> documentTypes() {
-        return documentRequests.activeTypes().stream().map(DocumentTypeDto::from).toList();
+    @Transactional(readOnly = true)
+    Object documentTypes(@RequestParam Map<String, String> params) {
+        ListQuery query = params.containsKey("active") ? ListQuery.of(params) : ListQuery.of(params).with("active", "true");
+        return query.answer(typeRepository, TYPES, DocumentTypeDto::from);
+    }
+
+    @PostMapping("/document-types")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@perm.can('DocumentType', 'CREATE')")
+    @Transactional
+    DocumentTypeDto createType(@Valid @RequestBody DocumentTypeRequest r) {
+        return DocumentTypeDto.from(documentRequests.saveType(null, r.code(), r.label(), r.language(),
+                r.active() == null || r.active()));
+    }
+
+    @PutMapping("/document-types/{id}")
+    @PreAuthorize("@perm.can('DocumentType', 'WRITE')")
+    @Transactional
+    DocumentTypeDto updateType(@PathVariable UUID id, @Valid @RequestBody DocumentTypeRequest r) {
+        return DocumentTypeDto.from(documentRequests.saveType(id, r.code(), r.label(), r.language(),
+                r.active() == null || r.active()));
     }
 
     @GetMapping("/document-requests")
     @PreAuthorize("@perm.can('DocumentRequest', 'READ')")
     @Transactional(readOnly = true)
-    PageResponse<DocumentRequestDto> list(@RequestParam(required = false) DocumentRequestStatus status,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        var pageable = PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "createdAt"));
-        return PageResponse.of(documentRequests.list(status, pageable), DocumentRequestDto::from);
+    Object list(@RequestParam Map<String, String> params) {
+        return ListQuery.paged(params).answer(requestRepository, REQUESTS, DocumentRequestDto::from);
     }
 
     @PatchMapping("/document-requests/{id}/status")

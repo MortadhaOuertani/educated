@@ -1,0 +1,55 @@
+<div class="filter-bar">
+  <div class="filter-row">
+    <div class="search-input">
+      <edu-icon name="search" />
+      <input
+        type="search"
+        [placeholder]="placeholder()"
+        [attr.aria-label]="placeholder()"
+        [value]="values()['q'] ?? ''"
+        (input)="set('q', $any($event.target).value, true)"
+      />
+    </div>
+    <ng-content />
+    @if (count() > 0) {
+      <button type="button" class="btn-link filter-reset" (click)="reset()">Effacer les filtres</button>
+    }
+  </div>
+  @if (fields().length > 0) {
+    <div class="filter-fields">
+      @for (field of fields(); track field.key) {
+        <div class="filter-field" [class.on]="!!values()[field.key]?.trim()">
+          <label [for]="id + '-' + field.key">{{ field.label }}</label>
+          @switch (field.type) {
+            @case ('select') {
+              <edu-combobox
+                [inputId]="id + '-' + field.key"
+                [options]="field.options ?? []"
+                [value]="values()[field.key] ?? ''"
+                (valueChange)="set(field.key, $event)"
+                allLabel="Tous"
+              />
+            }
+            @case ('date') {
+              <input
+                type="date"
+                [id]="id + '-' + field.key"
+                [value]="values()[field.key] ?? ''"
+                (change)="set(field.key, $any($event.target).value)"
+              />
+            }
+            @default {
+              <input
+                type="text"
+                [id]="id + '-' + field.key"
+                [value]="values()[field.key] ?? ''"
+                placeholder="Contient…"
+                (input)="set(field.key, $any($event.target).value, true)"
+              />
+            }
+          }
+        </div>
+      }
+    </div>
+  }
+</div>

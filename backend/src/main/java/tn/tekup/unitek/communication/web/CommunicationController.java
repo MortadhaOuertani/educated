@@ -1,11 +1,18 @@
 package tn.tekup.unitek.communication.web;
 
+import org.springframework.web.bind.annotation.DeleteMapping;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Map;
+import org.springframework.data.domain.Sort;
+import tn.tekup.unitek.shared.web.ListQuery;
+import tn.tekup.unitek.communication.domain.MessageRepository;
+import tn.tekup.unitek.communication.domain.NewsRepository;
+import tn.tekup.unitek.shared.security.CurrentUserProvider;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -13,9 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tn.tekup.unitek.communication.domain.MessageCategory;
 import tn.tekup.unitek.communication.service.MessageService;
@@ -39,15 +48,41 @@ class CommunicationController {
 
     private final MessageService messages;
 
-    CommunicationController(MessageService messages) {
+    private final NewsRepository newsRepository;
+    private final MessageRepository messageRepository;
+    private final CurrentUserProvider currentUser;
+
+    private static final ListQuery.Shape NEWS = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "title", "title", "audience", "audience", "status", "status",
+                    "publishedAt", "publishedAt", "createdAt", "createdAt"),
+            List.of("title", "body"), Sort.by(Sort.Direction.DESC, "createdAt"));
+    private static final ListQuery.Shape MESSAGES = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "subject", "subject", "audience", "audience", "category", "category",
+                    "sentAt", "sentAt", "createdAt", "createdAt", "createdByUserId", "createdByUserId"),
+            List.of("subject", "body"), Sort.by(Sort.Direction.DESC, "createdAt"));
+
+    CommunicationController(MessageService messages, NewsRepository newsRepository,
+            MessageRepository messageRepository, CurrentUserProvider currentUser) {
+        this.newsRepository = newsRepository;
+        this.messageRepository = messageRepository;
+        this.currentUser = currentUser;
         this.messages = messages;
     }
 
     @GetMapping("/messages")
     @PreAuthorize("@perm.can('Message', 'READ')")
     @Transactional(readOnly = true)
-    List<SentMessageDto> sent() {
-        return messages.sentByMe().stream().map(SentMessageDto::from).toList();
+    Object sent(@RequestParam Map<String, String> params) {
+        // Only the messages the signed-in person sent.
+        return ListQuery.of(params).with("createdByUserId", currentUser.require().userId().toString())
+                .answer(messageRepository, MESSAGES, SentMessageDto::from);
+    }
+
+    @DeleteMapping("/messages/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("@perm.can('Message', 'DELETE')")
+    void withdraw(@PathVariable UUID id) {
+        messages.withdraw(id);
     }
 
     @PostMapping("/messages")
@@ -61,8 +96,8 @@ class CommunicationController {
 
     @GetMapping("/news")
     @PreAuthorize("@perm.can('News', 'READ')")
-    List<NewsDto> news() {
-        return messages.allNews().stream().map(NewsDto::from).toList();
+    Object news(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(newsRepository, NEWS, NewsDto::from);
     }
 
     @PostMapping("/news")
@@ -70,6 +105,13 @@ class CommunicationController {
     @PreAuthorize("@perm.can('News', 'CREATE')")
     NewsDto createNews(@Valid @RequestBody NewsRequest r) {
         return NewsDto.from(messages.createNews(r.title(), r.body(), r.audience()));
+    }
+
+    @PutMapping("/news/{id}")
+    @PreAuthorize("@perm.can('News', 'WRITE')")
+    @Transactional
+    NewsDto updateNews(@PathVariable UUID id, @Valid @RequestBody NewsRequest r) {
+        return NewsDto.from(messages.updateNews(id, r.title(), r.body(), r.audience()));
     }
 
     @PostMapping("/news/{id}/publish")

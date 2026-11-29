@@ -1,241 +1,914 @@
-<h1>Emplois du temps</h1>
+<header class="page-head">
+  <div class="page-head-text">
+    @if (classMode) {
+      <h1>
+        <a class="icon-btn" routerLink="/emplois-du-temps" aria-label="Retour à la liste" title="Retour à la liste">
+          <edu-icon name="chevron-left" />
+        </a>
+        Emploi du temps {{ year.classes().find((c) => c.id === classId())?.code ?? '' }}
+      </h1>
+      <p>Glissez une matière sur le calendrier pour la placer dans la semaine type, puis dupliquez la semaine.</p>
+    } @else {
+      <h1>Emplois du temps</h1>
+      <p>Tracez une durée dans le calendrier pour ajouter une séance ; cliquez sur une séance pour la voir.</p>
+    }
+  </div>
+  @if (classId()) {
+    <div class="page-actions">
+      <button type="button" class="btn btn-secondary" (click)="versionsOpen.set(true)">
+        <edu-icon name="file" /> Versions
+      </button>
+
+      @if (draft(); as d) {
+        @if (canEdit) {
+          <button type="button" class="btn" (click)="openPublish(d)" [disabled]="d.slots.length === 0">
+            <edu-icon name="send" /> Publier l’emploi du temps
+          </button>
+        }
+      }
+    </div>
+  }
+</header>
+
+<form class="tt-form" aria-label="Emploi du temps" (submit)="$event.preventDefault()">
+  <div class="tt-grid">
+    <div class="tt-field">
+      <label for="tt-name">Nom<span class="tt-required" aria-hidden="true">*</span></label>
+      <input
+        id="tt-name"
+        name="name"
+        required
+        maxlength="255"
+        [ngModel]="name()"
+        (ngModelChange)="name.set($event)"
+        (change)="saveHeader()"
+        placeholder="Emploi du temps S1"
+      />
+    </div>
+    <div class="tt-field">
+      <label for="tt-period">Période d'étude</label>
+      <select id="tt-period" name="period" [ngModel]="periodId()" (ngModelChange)="choosePeriod($event)">
+        @for (p of periods(); track p.id) {
+          <option [value]="p.id">{{ p.name.fr ?? p.code }}</option>
+        }
+      </select>
+    </div>
+    <div class="tt-field">
+      <label for="tt-from">Début calendrier</label>
+      <input
+        id="tt-from"
+        name="validFrom"
+        type="date"
+        [min]="period()?.startDate ?? ''"
+        [max]="validTo()"
+        [ngModel]="validFrom()"
+        (ngModelChange)="validFrom.set($event ?? '')"
+        (change)="saveHeader()"
+      />
+    </div>
+    <div class="tt-field">
+      <label for="tt-to">Fin calendrier</label>
+      <input
+        id="tt-to"
+        name="validTo"
+        type="date"
+        [min]="validFrom()"
+        [max]="period()?.endDate ?? ''"
+        [ngModel]="validTo()"
+        (ngModelChange)="validTo.set($event ?? '')"
+        (change)="saveHeader()"
+      />
+    </div>
+  </div>
+
+  @if (!classMode) {
+    <section class="tt-filter" [class.open]="filterOpen()">
+      <button
+        type="button"
+        class="tt-filter-head"
+        [attr.aria-expanded]="filterOpen()"
+        aria-controls="tt-filter-body"
+        (click)="filterOpen.set(!filterOpen())"
+      >
+        <edu-icon name="chevron-down" class="tt-filter-chevron" />
+        Filtre
+        @if (activeFilters() > 0) {
+          <span class="filter-count">{{ activeFilters() }}</span>
+        }
+      </button>
+      @if (filterOpen()) {
+        <div class="tt-filter-body" id="tt-filter-body">
+          <div class="tt-grid tt-grid-3">
+            <div class="tt-field">
+              <label for="f-level">Niveau</label>
+              <edu-combobox
+                inputId="f-level"
+                [options]="levelOptions()"
+                [value]="levelId()"
+                (valueChange)="chooseLevel($event)"
+                allLabel="Tous les niveaux"
+              />
+            </div>
+            <div class="tt-field">
+              <label for="f-class">Classe</label>
+              <edu-combobox
+                inputId="f-class"
+                [options]="classComboOptions()"
+                [value]="classId()"
+                (valueChange)="chooseClass($event)"
+                allLabel="Toutes les classes"
+              />
+            </div>
+            <div class="tt-field">
+              <label for="f-group">Groupe</label>
+              <edu-combobox
+                inputId="f-group"
+                [disabled]="true"
+                allLabel="Classe entière"
+                title="Les séances ne sont pas encore planifiées par groupe"
+              />
+            </div>
+            <div class="tt-field">
+              <label for="f-teacher">Enseignant</label>
+              <edu-combobox
+                inputId="f-teacher"
+                [options]="teacherOptions()"
+                [value]="teacherId()"
+                (valueChange)="chooseTeacher($event)"
+                allLabel="Tous les enseignants"
+              />
+            </div>
+            <div class="tt-field">
+              <label for="f-subject">Matière</label>
+              <edu-combobox
+                inputId="f-subject"
+                [options]="subjectOptions()"
+                [value]="subjectCode()"
+                (valueChange)="chooseSubject($event)"
+                allLabel="Toutes les matières"
+              />
+            </div>
+            <div class="tt-field">
+              <label for="f-room">Salle</label>
+              <edu-combobox
+                inputId="f-room"
+                [options]="roomOptions()"
+                [value]="roomId()"
+                (valueChange)="chooseRoom($event)"
+                allLabel="Toutes les salles"
+              />
+            </div>
+          </div>
+
+          <div class="tt-states" role="group" aria-label="Statut des séances">
+            @for (k of stateKeys; track k) {
+              <button
+                type="button"
+                class="tt-state"
+                [class]="'tt-state tt-state-' + toneKey[k]"
+                [class.on]="states().includes(k)"
+                [attr.aria-pressed]="states().includes(k)"
+                (click)="toggleState(k)"
+              >
+                <span class="tt-state-icon"><edu-icon [name]="stateIcon[k]" /></span>
+                <span class="tt-state-label">{{ stateLabels[k] }}</span>
+                <span class="tt-state-count">{{ stateCounts()[k] }}</span>
+              </button>
+            }
+            <span class="tt-legend">
+              <span class="tt-legend-item" title="Séance du brouillon, pas encore publiée">
+                <span class="tt-legend-swatch tt-legend-draft"></span> Brouillon
+              </span>
+              <span class="tt-legend-item" title="Jour férié ou vacances : aucune séance">
+                <span class="tt-legend-swatch tt-legend-off"></span> Jour off
+              </span>
+            </span>
+            @if (activeFilters() > 0) {
+              <button type="button" class="btn btn-ghost btn-sm" (click)="resetFilters()">
+                <edu-icon name="close" /> Effacer les filtres
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </section>
+  }
+</form>
+
 @if (error()) {
   <p class="edu-error" role="alert">{{ error() }}</p>
 }
 @if (notice()) {
   <p class="edu-success" role="status">{{ notice() }}</p>
 }
-<div class="actions">
-  <div class="field">
-    <label for="class">Classe</label>
-    <select id="class" name="class" [(ngModel)]="classId" (ngModelChange)="load()">
-      <option value="">Choisir une classe…</option>
-      @for (c of year.classes(); track c.id) {
-        <option [value]="c.id">{{ c.code }}</option>
+
+@if (selected(); as s) {
+  <section class="tt-detail" [class]="'tt-detail tt-detail-' + sessionTone(s)" aria-labelledby="selected-title">
+    <span class="tt-detail-icon" aria-hidden="true"><edu-icon [name]="stateIcon[sessionState(s)]" /></span>
+    <div class="tt-detail-main">
+      <div class="tt-detail-head">
+        <h2 id="selected-title">{{ s.subjectName }}</h2>
+        <span class="tt-detail-status">{{ stateLabels[sessionState(s)] }}</span>
+        @if (s.makeUp && sessionState(s) !== 'MAKE_UP') {
+          <span class="tt-detail-status tt-detail-status-violet">Rattrapage</span>
+        }
+      </div>
+      <ul class="tt-detail-meta">
+        <li><edu-icon name="calendar" />{{ s.date | date: 'EEEE d MMMM' }}</li>
+        <li><edu-icon name="clock" />{{ time(s.startTime) }} – {{ time(s.endTime) }}</li>
+        <li><edu-icon name="pin" />{{ s.roomCode ? 'Salle ' + s.roomCode : 'Salle à définir' }}</li>
+        <li><edu-icon name="user" />{{ s.teacherName }}</li>
+        <li><edu-icon name="users" />{{ s.classCode }}</li>
+      </ul>
+      @if (s.cancellationReason) {
+        <p class="tt-detail-note">{{ s.cancellationReason }}</p>
       }
-    </select>
-  </div>
+    </div>
+    <div class="tt-detail-actions">
+      @if (canCancel && s.status === 'SCHEDULED') {
+        <button type="button" class="btn btn-secondary btn-sm tt-detail-danger" (click)="cancel(s)">
+          <edu-icon name="ban" /> Annuler la séance
+        </button>
+      }
+      <button type="button" class="icon-btn" (click)="selected.set(null)" aria-label="Fermer" title="Fermer">
+        <edu-icon name="close" />
+      </button>
+    </div>
+  </section>
+}
+
+@if (selectedSlot(); as sel) {
+  <section class="tt-detail tt-detail-draft" aria-labelledby="slot-title">
+    <span class="tt-detail-icon" aria-hidden="true"><edu-icon name="edit" /></span>
+    <div class="tt-detail-main">
+      <div class="tt-detail-head">
+        <h2 id="slot-title">{{ sel.slot.subjectName }}</h2>
+        <span class="tt-detail-status">Brouillon</span>
+      </div>
+      <ul class="tt-detail-meta">
+        <li><edu-icon name="calendar" />Chaque {{ days[sel.slot.dayOfWeek] | lowercase }}</li>
+        <li><edu-icon name="clock" />{{ time(sel.slot.startTime) }} – {{ time(sel.slot.endTime) }}</li>
+        <li><edu-icon name="pin" />{{ sel.slot.roomCode ? 'Salle ' + sel.slot.roomCode : 'Salle à définir' }}</li>
+        <li><edu-icon name="user" />{{ sel.slot.teacherName ?? 'Sans enseignant' }}</li>
+        <li><edu-icon name="refresh" />{{ weekPatterns[sel.slot.weekPattern] }}</li>
+        <li><edu-icon name="grid" />{{ weeksText(sel.slot.weeks) }}</li>
+      </ul>
+      <p class="tt-detail-note">
+        Pas encore visible des apprenants : publiez l'emploi du temps pour créer les séances.
+      </p>
+    </div>
+    <div class="tt-detail-actions">
+      @if (canEdit) {
+        @if (draft(); as d) {
+          @if (!sel.published) {
+            <button type="button" class="btn btn-sm" (click)="publishSlotOpen.set(true)">
+              <edu-icon name="send" /> Publier cette séance
+            </button>
+          }
+          <button
+            type="button"
+            class="icon-btn icon-btn-danger"
+            (click)="removeSlot(d, sel.slot)"
+            aria-label="Retirer du brouillon"
+            title="Retirer du brouillon"
+          >
+            <edu-icon name="trash" />
+          </button>
+        }
+      }
+      <button type="button" class="icon-btn" (click)="selectedSlot.set(null)" aria-label="Fermer" title="Fermer">
+        <edu-icon name="close" />
+      </button>
+    </div>
+  </section>
+}
+
+@if (classMode) {
+  <section class="tt-weeks" aria-label="Semaines du semestre">
+    <div class="tt-weeks-head">
+      @if (shownWeek(); as w) {
+        @if (publishedWeekSet().has(w)) {
+          <span class="tt-week-state tt-week-state-on"><edu-icon name="check" /> Semaine {{ w }} publiée</span>
+        } @else {
+          <span class="tt-week-state"><edu-icon name="clock" /> Semaine {{ w }} non publiée</span>
+        }
+      }
+      <span class="tt-legend">
+        <span class="tt-legend-item"><span class="tt-week-swatch tt-week-planned"></span> Planifiée</span>
+        <span class="tt-legend-item"><span class="tt-week-swatch tt-week-published"></span> Publiée</span>
+      </span>
+    </div>
+    <div class="tt-weeks-scroll">
+      <div
+        class="tt-weeks-grid"
+        [style.grid-template-columns]="'repeat(' + newWeeks().length + ', minmax(2.25rem, 1fr))'"
+      >
+        @for (m of months(); track $index) {
+          <span class="tt-weeks-month" [style.grid-column]="'span ' + m.span">{{ m.label }}</span>
+        }
+        @for (w of newWeeks(); track w.number) {
+          <button
+            type="button"
+            class="tt-week"
+            [class.tt-week-planned]="plannedWeekSet().has(w.number)"
+            [class.tt-week-published]="publishedWeekSet().has(w.number)"
+            [class.tt-week-shown]="shownWeek() === w.number"
+            [class.tt-week-out]="!w.inCalendar"
+            [attr.aria-current]="shownWeek() === w.number ? 'true' : null"
+            [title]="'Semaine ' + w.number + ' · ' + (w.start | date: 'd MMM') + ' – ' + (w.end | date: 'd MMM')"
+            (click)="goToWeek(w.start)"
+          >
+            {{ w.number }}
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+}
+
+<div [class.tt-board]="classMode">
+  <edu-calendar
+    [events]="events()"
+    [goTo]="goToDay() ?? jumpTo()"
+    [offDays]="offDays()"
+    [selectable]="canEdit && canCreate"
+    [droppable]="classMode && canEdit && canCreate"
+    (rangeChange)="showRange($event)"
+    (eventSelect)="select($event)"
+    (rangeSelect)="startSession($event)"
+    (itemDrop)="dropCard($event)"
+  />
+  @if (classMode) {
+    <aside class="tt-subjects" aria-label="Matières à planifier">
+      @if (canEdit) {
+        <section class="tt-dup" aria-labelledby="tt-dup-title">
+          <h2 id="tt-dup-title" class="tt-dup-title">Dupliquer la semaine type</h2>
+          <ul class="tt-dup-methods">
+            <li><strong>Hebdomadaire</strong> chaque semaine</li>
+            <li><strong>Par quinzaine</strong> une semaine sur deux : A (S1, S3…) ou B (S2, S4…)</li>
+            <li><strong>Hebdo puis quinzaine</strong> chaque semaine en P1, une sur deux en P2</li>
+          </ul>
+          <div class="tt-dup-actions">
+            <button type="button" class="btn btn-sm" [disabled]="!draft()?.slots?.length" (click)="spreadOver('P1')">
+              <edu-icon name="copy" /> 7 semaines (P1)
+            </button>
+            <button type="button" class="btn btn-sm" [disabled]="!draft()?.slots?.length" (click)="spreadOver('ALL')">
+              <edu-icon name="copy" /> 14 semaines
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              [disabled]="!draft()?.slots?.length"
+              (click)="openSpread()"
+            >
+              Voir le détail
+            </button>
+          </div>
+        </section>
+      }
+      <div class="tt-subjects-head">
+        <label class="choice">
+          <input type="checkbox" [ngModel]="hidePlanned()" (ngModelChange)="hidePlanned.set($event)" />
+          Masquer matières planifiées
+        </label>
+        <input
+          type="search"
+          class="tt-subjects-search"
+          placeholder="Rechercher une matière ou un enseignant"
+          aria-label="Rechercher une matière ou un enseignant"
+          [ngModel]="cardSearch()"
+          (ngModelChange)="cardSearch.set($event)"
+        />
+      </div>
+      <div class="tt-cards" #cardsBox>
+        @for (c of cards(); track c.assignment.id) {
+          <article
+            class="tt-card"
+            [class.tt-card-done]="c.planned > 0 && c.scheduled >= c.planned"
+            [class.tt-card-picked]="pickedCard() === c.assignment.id"
+            [attr.data-drop-id]="c.assignment.id"
+            [attr.data-title]="c.assignment.subjectName.fr"
+            data-duration="01:30"
+            [title]="canEdit && canCreate ? 'Glissez sur le calendrier, ou cliquez puis tracez une durée' : ''"
+          >
+            <div class="tt-card-bar" [attr.aria-label]="c.percent + ' % des heures placées'">
+              <span class="tt-card-fill" [style.width.%]="c.percent"></span>
+              <span class="tt-card-hours">
+                {{ hours(c.scheduled) }} / {{ c.planned ? hours(c.planned) : '—' }} ({{ c.percent }} %)
+              </span>
+            </div>
+            <div class="tt-card-head">
+              <h3 class="tt-card-title">{{ c.assignment.subjectName.fr }}</h3>
+              @if (canEdit && canCreate) {
+                <button
+                  type="button"
+                  class="icon-btn tt-card-pick"
+                  [attr.aria-pressed]="pickedCard() === c.assignment.id"
+                  [attr.aria-label]="
+                    'Choisir ' + c.assignment.subjectName.fr + ', puis tracer sa durée dans le calendrier'
+                  "
+                  title="Choisir, puis tracer sa durée dans le calendrier"
+                  (click)="pickCard(c.assignment.id)"
+                >
+                  <edu-icon name="edit" />
+                </button>
+              }
+            </div>
+            <p class="tt-card-line"><edu-icon name="user" /> {{ c.assignment.teacherName ?? 'Sans enseignant' }}</p>
+            <p class="tt-card-line">
+              <edu-icon name="clipboard" /> {{ sessionTypes[c.assignment.sessionType] ?? c.assignment.sessionType }}
+            </p>
+            <div class="tt-card-chips">
+              <span class="tt-chip tt-chip-warn" title="Heures qui restent à placer"
+                >Reste {{ hours(c.remaining) }}</span
+              >
+              @if (spreadOf().get(c.assignment.id); as l) {
+                <span class="tt-chip" title="Heures placées par semaine dans la semaine type">
+                  {{ hours(l.weeklyHours) }}/sem.
+                </span>
+                @if (l.parity) {
+                  <span class="tt-chip" title="Semaines de la quinzaine">Semaine {{ l.parity }}</span>
+                }
+              }
+            </div>
+            @if (spreadOf().get(c.assignment.id); as l) {
+              <select
+                class="tt-card-rhythm"
+                [attr.aria-label]="'Rythme de ' + c.assignment.subjectName.fr"
+                [value]="l.rhythm"
+                (change)="chooseRhythm(c.assignment.id, $any($event.target).value)"
+              >
+                @for (r of rhythmKeys; track r) {
+                  <option [value]="r">{{ rhythms[r] }}{{ r === l.autoRhythm ? ' (calculé)' : '' }}</option>
+                }
+              </select>
+            }
+          </article>
+        } @empty {
+          <p class="tt-cards-empty">
+            {{
+              assignments().length ? 'Toutes les matières sont planifiées.' : 'Aucune matière affectée à cette classe.'
+            }}
+          </p>
+        }
+      </div>
+    </aside>
+  }
 </div>
 
-@if (!classId) {
-  <p class="edu-muted">Choisissez une classe pour voir ses emplois du temps et ses séances.</p>
-} @else {
-  @for (t of timetables(); track t.id) {
-    <section class="card">
-      <header class="card-header">
-        <strong>{{ t.name }} · version {{ t.versionNumber }}</strong>
-        <span class="badge" [class.badge-success]="t.status === 'PUBLISHED'" [class.badge-info]="t.status === 'DRAFT'">
-          {{ publication[t.status] ?? t.status }}
-        </span>
-      </header>
+<edu-modal title="Nouvelle séance" icon="plus" [subtitle]="name()" size="xl" [(open)]="creatingSession">
+  <form id="new-session-form" class="new-session" (ngSubmit)="createSession()">
+    <section class="new-session-col" aria-labelledby="ns-session-title">
+      <h3 id="ns-session-title" class="new-session-title">Séance</h3>
+      <div class="tt-field">
+        <label for="ns-class">Classe</label>
+        <edu-combobox
+          inputId="ns-class"
+          name="class"
+          [(ngModel)]="newSession.classId"
+          (ngModelChange)="loadNewAssignments()"
+          required
+        >
+          <option value="">Choisir…</option>
+          @for (c of classOptions(); track c.id) {
+            <option [value]="c.id">{{ c.code }}</option>
+          }
+        </edu-combobox>
+      </div>
+      <div class="tt-field">
+        <label for="ns-subject">Matière</label>
+        <edu-combobox
+          inputId="ns-subject"
+          name="assignment"
+          [(ngModel)]="newSession.teachingAssignmentId"
+          [disabled]="!newSession.classId"
+          required
+        >
+          <option value="">{{ newSession.classId ? 'Choisir…' : 'Choisissez d’abord la classe' }}</option>
+          @for (a of newAssignments(); track a.id) {
+            <option [value]="a.id">
+              {{ a.subjectName.fr }} ({{ sessionTypes[a.sessionType] ?? a.sessionType }}) ·
+              {{ a.teacherName ?? 'sans enseignant' }}
+            </option>
+          }
+        </edu-combobox>
+      </div>
+      <div class="tt-field">
+        <label for="ns-start">{{ newDayName() }}</label>
+        <div class="new-session-time">
+          <input id="ns-start" name="start" type="time" step="900" [(ngModel)]="newSession.startTime" required />
+          <span aria-hidden="true">→</span>
+          <label class="visually-hidden" for="ns-end">Fin</label>
+          <input id="ns-end" name="end" type="time" step="900" [(ngModel)]="newSession.endTime" required />
+        </div>
+      </div>
+      <div class="tt-field">
+        <label for="ns-room">Salle</label>
+        <edu-combobox inputId="ns-room" name="room" [(ngModel)]="newSession.roomId">
+          <option value="">À définir</option>
+          @for (r of rooms(); track r.id) {
+            <option [value]="r.id">{{ r.code }}</option>
+          }
+        </edu-combobox>
+      </div>
+    </section>
+
+    <section class="new-session-col" aria-labelledby="ns-weeks-title">
+      <h3 id="ns-weeks-title" class="new-session-title">Semaines</h3>
+      <div class="new-session-mode" role="radiogroup" aria-label="Répétition">
+        <label class="mode-option">
+          <input
+            type="radio"
+            name="mode"
+            value="once"
+            [checked]="newMode() === 'once'"
+            (change)="newMode.set('once')"
+          />
+          <edu-icon name="calendar" />
+          <span>
+            <strong>Une seule fois</strong>
+            <small>{{ newDay() | date: 'EEEE d MMMM' }}</small>
+          </span>
+        </label>
+        <label class="mode-option">
+          <input
+            type="radio"
+            name="mode"
+            value="weeks"
+            [checked]="newMode() === 'weeks'"
+            (change)="newMode.set('weeks')"
+          />
+          <edu-icon name="refresh" />
+          <span>
+            <strong>Semaine type</strong>
+            <small>Répétée selon le rythme de la matière quand vous dupliquez l’emploi du temps</small>
+          </span>
+        </label>
+      </div>
+    </section>
+
+    <p class="new-session-summary" role="status">
+      <edu-icon name="info" />
+      @if (newMode() === 'once') {
+        @if (newDayWeek()) {
+          Une séance le {{ newDay() | date: 'EEEE d MMMM' }}, {{ newSession.startTime }}–{{ newSession.endTime }},
+          ajoutée au brouillon
+        } @else {
+          Ce jour est en dehors du semestre.
+        }
+      } @else {
+        {{ newDayName() }} {{ newSession.startTime }}–{{ newSession.endTime }} dans la semaine type. Placez toutes les
+        séances de la semaine, puis « Dupliquer l’emploi du temps » les répartit sur 7 ou 14 semaines.
+      }
+    </p>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="creatingSession.set(false)">Annuler</button>
+    <button
+      type="submit"
+      class="btn"
+      form="new-session-form"
+      [disabled]="
+        !newSession.teachingAssignmentId ||
+        !newSession.startTime ||
+        newSession.endTime <= newSession.startTime ||
+        (newMode() === 'once' && !newDayWeek())
+      "
+    >
+      <edu-icon name="plus" /> Ajouter la séance
+    </button>
+  </div>
+</edu-modal>
+<edu-modal title="Versions de l'emploi du temps" icon="file" size="wide" [(open)]="versionsOpen">
+  <section class="list-panel">
+    <edu-filter-bar [fields]="versionFields()" [(values)]="versionFilters" placeholder="Rechercher une version">
+      @if (canCreate && !draft()) {
+        <button type="button" class="btn btn-sm" (click)="creatingVersion.set(true)">
+          <edu-icon name="plus" /> Nouvelle version
+        </button>
+      }
+    </edu-filter-bar>
+    <div class="table-scroll">
       <table class="data">
         <thead>
           <tr>
-            <th scope="col">Jour</th>
-            <th scope="col">Heure</th>
-            <th scope="col">Matière</th>
-            <th scope="col">Enseignant</th>
-            <th scope="col">Salle</th>
-            <th scope="col">Rythme</th>
-            @if (t.status === 'DRAFT' && canEdit) {
-              <th scope="col"><span class="visually-hidden">Action</span></th>
-            }
+            <th scope="col">Version</th>
+            <th scope="col">Semestre</th>
+            <th scope="col" class="num">Créneaux</th>
+            <th scope="col">Statut</th>
+            <th scope="col" class="row-actions-cell">Actions</th>
           </tr>
         </thead>
         <tbody>
-          @for (s of sorted(t.slots); track s.id) {
+          @for (t of shownTimetables(); track t.id) {
             <tr>
-              <td>{{ days[s.dayOfWeek] }}</td>
-              <td>{{ time(s.startTime) }} – {{ time(s.endTime) }}</td>
-              <td>{{ s.subjectName }}</td>
-              <td>{{ s.teacherName ?? '—' }}</td>
-              <td>{{ s.roomCode ?? '—' }}</td>
-              <td>{{ weekPatterns[s.weekPattern] ?? s.weekPattern }}</td>
-              @if (t.status === 'DRAFT' && canEdit) {
-                <td><button type="button" class="btn btn-danger" (click)="removeSlot(t, s)">Retirer</button></td>
-              }
+              <td>
+                <strong>{{ t.name }}</strong> <span class="edu-muted">· version {{ t.versionNumber }}</span>
+              </td>
+              <td>{{ periodCode(t) }}</td>
+              <td class="num">{{ t.slots.length }}</td>
+              <td>
+                <span
+                  class="badge"
+                  [class.badge-success]="t.status === 'PUBLISHED'"
+                  [class.badge-info]="t.status === 'DRAFT'"
+                  >{{ publication[t.status] ?? t.status }}</span
+                >
+              </td>
+              <td class="row-actions-cell">
+                <edu-row-actions [actions]="versionActions(t)" [of]="t.name" />
+              </td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="7" class="edu-muted">Aucun créneau.</td>
+              <td colspan="5" class="list-empty">
+                <edu-empty-state icon="calendar" title="Aucun emploi du temps pour cette classe" />
+              </td>
             </tr>
           }
         </tbody>
       </table>
+    </div>
+  </section>
+</edu-modal>
 
-      @if (t.status === 'DRAFT' && canEdit) {
-        <form class="form" (ngSubmit)="addSlot(t)">
-          <div class="field">
-            <label for="slot-subject">Matière</label>
-            <select id="slot-subject" name="subject" [(ngModel)]="newSlot.teachingAssignmentId" required>
-              <option value="">Choisir…</option>
-              @for (a of assignments(); track a.id) {
-                <option [value]="a.id">
-                  {{ a.subjectName.fr }} ({{ sessionTypes[a.sessionType] ?? a.sessionType }},
-                  {{ a.teacherName ?? 'sans enseignant' }})
-                </option>
-              }
-            </select>
-          </div>
-          <div class="field">
-            <label for="slot-day">Jour</label>
-            <select id="slot-day" name="day" [(ngModel)]="newSlot.dayOfWeek">
-              @for (d of dayKeys; track d) {
-                <option [value]="d">{{ days[d] }}</option>
-              }
-            </select>
-          </div>
-          <div class="field">
-            <label for="slot-time">Créneau</label>
-            <select id="slot-time" name="time" [(ngModel)]="newSlot.timeSlotCode" required>
-              <option value="">Choisir…</option>
-              @for (ts of timeSlots(); track ts.id) {
-                <option [value]="ts.code">{{ time(ts.startTime) }} – {{ time(ts.endTime) }}</option>
-              }
-            </select>
-          </div>
-          <div class="field">
-            <label for="slot-room">Salle</label>
-            <select id="slot-room" name="room" [(ngModel)]="newSlot.roomId">
-              <option value="">Sans salle</option>
-              @for (r of rooms(); track r.id) {
-                <option [value]="r.id">{{ r.code }}</option>
-              }
-            </select>
-          </div>
-          <div class="field">
-            <label for="slot-pattern">Rythme</label>
-            <select id="slot-pattern" name="pattern" [(ngModel)]="newSlot.weekPattern">
-              <option value="EVERY_WEEK">Chaque semaine</option>
-              <option value="ODD_WEEKS">Semaines impaires</option>
-              <option value="EVEN_WEEKS">Semaines paires</option>
-            </select>
-          </div>
+<edu-modal title="Nouvelle version" icon="plus" [(open)]="creatingVersion">
+  <form id="new-version-form" class="form" (ngSubmit)="createTimetable()">
+    <div class="field field-wide">
+      <label for="new-period">Semestre</label>
+      <select id="new-period" name="period" [(ngModel)]="newPeriodId" required>
+        <option value="">Choisir…</option>
+        @for (p of periods(); track p.id) {
+          <option [value]="p.id">{{ p.code }}</option>
+        }
+      </select>
+    </div>
+    <p class="edu-muted field-wide">La version est créée en brouillon : ajoutez ses créneaux puis publiez-la.</p>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="creatingVersion.set(false)">Annuler</button>
+    <button type="submit" class="btn" form="new-version-form" [disabled]="!newPeriodId">Créer le brouillon</button>
+  </div>
+</edu-modal>
+
+<edu-modal
+  [title]="current() ? current()!.name + ' · version ' + current()!.versionNumber : 'Créneaux'"
+  subtitle="Les créneaux de la semaine type"
+  icon="clock"
+  size="wide"
+  [(open)]="slotsOpen"
+>
+  @if (current(); as t) {
+    <div class="list-panel">
+      <edu-filter-bar [fields]="slotFields" [(values)]="slotFilters" placeholder="Rechercher un créneau">
+        <span class="filter-result">{{ shownSlots().length }} sur {{ t.slots.length }}</span>
+      </edu-filter-bar>
+      <div class="table-scroll">
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">Jour</th>
+              <th scope="col">Heure</th>
+              <th scope="col">Matière</th>
+              <th scope="col">Enseignant</th>
+              <th scope="col">Salle</th>
+              <th scope="col">Rythme</th>
+              <th scope="col" class="row-actions-cell">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of shownSlots(); track s.id) {
+              <tr>
+                <td>{{ days[s.dayOfWeek] }}</td>
+                <td class="time">{{ time(s.startTime) }} – {{ time(s.endTime) }}</td>
+                <td>{{ s.subjectName }}</td>
+                <td>{{ s.teacherName ?? '—' }}</td>
+                <td>{{ s.roomCode ?? '—' }}</td>
+                <td>{{ weekPatterns[s.weekPattern] ?? s.weekPattern }}</td>
+                <td class="row-actions-cell">
+                  @if (t.status === 'DRAFT' && canEdit) {
+                    <button
+                      type="button"
+                      class="icon-btn icon-btn-danger"
+                      (click)="removeSlot(t, s)"
+                      [attr.aria-label]="'Retirer ' + s.subjectName + ', ' + days[s.dayOfWeek]"
+                      title="Retirer"
+                    >
+                      <edu-icon name="trash" />
+                    </button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="list-empty"><edu-empty-state icon="clock" title="Aucun créneau" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    @if (t.status === 'DRAFT' && canEdit) {
+      <h3>Ajouter un créneau</h3>
+      <form class="form" (ngSubmit)="addSlot(t)">
+        <div class="field field-wide">
+          <label for="slot-subject">Matière</label>
+          <edu-combobox inputId="slot-subject" name="subject" [(ngModel)]="newSlot.teachingAssignmentId" required>
+            <option value="">Choisir…</option>
+            @for (a of assignments(); track a.id) {
+              <option [value]="a.id">
+                {{ a.subjectName.fr }} ({{ sessionTypes[a.sessionType] ?? a.sessionType }},
+                {{ a.teacherName ?? 'sans enseignant' }})
+              </option>
+            }
+          </edu-combobox>
+        </div>
+        <div class="field">
+          <label for="slot-day">Jour</label>
+          <select id="slot-day" name="day" [(ngModel)]="newSlot.dayOfWeek">
+            @for (d of dayKeys; track d) {
+              <option [value]="d">{{ days[d] }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="slot-time">Créneau</label>
+          <select id="slot-time" name="time" [(ngModel)]="newSlot.timeSlotCode" required>
+            <option value="">Choisir…</option>
+            @for (ts of timeSlots(); track ts.id) {
+              <option [value]="ts.code">{{ time(ts.startTime) }} – {{ time(ts.endTime) }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="slot-room">Salle</label>
+          <edu-combobox inputId="slot-room" name="room" [(ngModel)]="newSlot.roomId">
+            <option value="">Sans salle</option>
+            @for (r of rooms(); track r.id) {
+              <option [value]="r.id">{{ r.code }}</option>
+            }
+          </edu-combobox>
+        </div>
+        <div class="field">
+          <label for="slot-pattern">Rythme</label>
+          <select id="slot-pattern" name="pattern" [(ngModel)]="newSlot.weekPattern">
+            <option value="EVERY_WEEK">Chaque semaine</option>
+            <option value="ODD_WEEKS">Semaines impaires</option>
+            <option value="EVEN_WEEKS">Semaines paires</option>
+          </select>
+        </div>
+        <div class="field">
+          <span class="visually-hidden">Ajouter</span>
           <button
             class="btn btn-secondary"
             type="submit"
             [disabled]="!newSlot.teachingAssignmentId || !newSlot.timeSlotCode"
           >
-            Ajouter le créneau
+            <edu-icon name="plus" /> Ajouter le créneau
           </button>
-        </form>
-        <div class="actions">
-          <label [for]="'target-' + t.id">Appliquer cette semaine à</label>
-          <select [id]="'target-' + t.id" [name]="'target-' + t.id" [(ngModel)]="target[t.id]">
-            <option value="">Tout le semestre</option>
-            @for (p of partsOf(t); track p.code) {
-              <option [value]="p.code">
-                {{ p.code }} · semaines {{ p.firstWeek }}–{{ p.lastWeek }} ({{ p.startDate | date: 'dd/MM' }} –
-                {{ p.endDate | date: 'dd/MM' }})
-              </option>
-            }
-            <option value="WEEKS">Semaines choisies…</option>
-          </select>
-          @if (target[t.id] === 'WEEKS') {
-            <input
-              [name]="'weeks-' + t.id"
-              [(ngModel)]="weeks[t.id]"
-              placeholder="ex. 1, 2, 5"
-              aria-label="Numéros de semaine"
-            />
-          }
-          <button type="button" class="btn" (click)="publish(t)" [disabled]="t.slots.length === 0">
-            Publier cette version
-          </button>
-          <span class="edu-muted">La version publiée remplace la précédente à partir d'aujourd'hui.</span>
         </div>
-      }
-      @if (t.status === 'PUBLISHED' && canEdit) {
-        <div class="actions">
-          <label [for]="'target-' + t.id">Appliquer cette semaine à</label>
-          <select [id]="'target-' + t.id" [name]="'target-' + t.id" [(ngModel)]="target[t.id]">
-            <option value="">Tout le semestre</option>
-            @for (p of partsOf(t); track p.code) {
-              <option [value]="p.code">
-                {{ p.code }} · semaines {{ p.firstWeek }}–{{ p.lastWeek }} ({{ p.startDate | date: 'dd/MM' }} –
-                {{ p.endDate | date: 'dd/MM' }})
-              </option>
-            }
-            <option value="WEEKS">Semaines choisies…</option>
-          </select>
-          @if (target[t.id] === 'WEEKS') {
-            <input
-              [name]="'weeks-' + t.id"
-              [(ngModel)]="weeks[t.id]"
-              placeholder="ex. 1, 2, 5"
-              aria-label="Numéros de semaine"
-            />
-          }
-          <button type="button" class="btn btn-secondary" (click)="publish(t)">Dupliquer sur ces semaines</button>
-        </div>
-      }
-    </section>
-  } @empty {
-    <p class="edu-muted">Aucun emploi du temps pour cette classe.</p>
+      </form>
+    }
   }
-
-  @if (canCreate && !draft()) {
-    <form class="card" (ngSubmit)="createTimetable()">
-      <h2>Nouvelle version</h2>
-      <div class="form">
-        <div class="field">
-          <label for="new-period">Semestre</label>
-          <select id="new-period" name="period" [(ngModel)]="newPeriodId" required>
-            <option value="">Choisir…</option>
-            @for (p of periods(); track p.id) {
-              <option [value]="p.id">{{ p.code }}</option>
-            }
-          </select>
-        </div>
-        <button class="btn" type="submit" [disabled]="!newPeriodId">Créer un brouillon</button>
-      </div>
-    </form>
-  }
-
-  <h2>Séances</h2>
-  <div class="actions">
-    <button type="button" class="btn btn-secondary" (click)="moveWeek(-7)">‹ Semaine précédente</button>
-    <span>Semaine du {{ monday() | date: 'd MMMM y' }}</span>
-    <button type="button" class="btn btn-secondary" (click)="moveWeek(7)">Semaine suivante ›</button>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="slotsOpen.set(false)">Fermer</button>
+    @if (current(); as t) {
+      @if (t.status === 'DRAFT' && canEdit) {
+        <button
+          type="button"
+          class="btn"
+          [disabled]="t.slots.length === 0"
+          (click)="slotsOpen.set(false); openPublish(t)"
+        >
+          <edu-icon name="send" /> Publier
+        </button>
+      }
+    }
   </div>
-  <table class="data">
-    <thead>
-      <tr>
-        <th scope="col">Date</th>
-        <th scope="col">Matière</th>
-        <th scope="col">Enseignant</th>
-        <th scope="col">Salle</th>
-        <th scope="col">État</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (s of sessions(); track s.id) {
+</edu-modal>
+
+<edu-modal title="Publier cette séance" icon="send" [(open)]="publishSlotOpen">
+  @if (selectedSlot(); as sel) {
+    <p class="publish-confirm">
+      Publier <strong>{{ sel.slot.subjectName }}</strong> ({{ days[sel.slot.dayOfWeek] | lowercase }}
+      {{ time(sel.slot.startTime) }} – {{ time(sel.slot.endTime) }}, {{ weeksText(sel.slot.weeks) | lowercase }}) ?
+      Seule cette séance devient visible ; le reste du brouillon n’est pas publié.
+    </p>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="publishSlotOpen.set(false)">Annuler</button>
+    <button type="button" class="btn" (click)="publishSlot()"><edu-icon name="send" /> Publier la séance</button>
+  </div>
+</edu-modal>
+
+<edu-modal title="Publier l’emploi du temps" icon="send" [(open)]="publishOpen">
+  @if (current(); as t) {
+    <p class="publish-confirm">
+      Publier <strong>{{ t.name }}</strong> ? Ses {{ t.slots.length }} séance(s) deviennent visibles pour les apprenants
+      et les enseignants.
+    </p>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="publishOpen.set(false)">Annuler</button>
+    <button type="button" class="btn" (click)="current() && publish(current()!)">
+      <edu-icon name="send" /> Publier
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal title="Dupliquer l’emploi du temps" icon="copy" [subtitle]="name()" size="xl" [(open)]="spreadOpen">
+  <div class="spread-head">
+    <div class="segmented" role="radiogroup" aria-label="Semaines">
+      <button
+        type="button"
+        role="radio"
+        [class.on]="spreadScope() === 'P1'"
+        [attr.aria-checked]="spreadScope() === 'P1'"
+        (click)="spreadScope.set('P1')"
+      >
+        Période 1 · 7 semaines
+      </button>
+      <button
+        type="button"
+        role="radio"
+        [class.on]="spreadScope() === 'ALL'"
+        [attr.aria-checked]="spreadScope() === 'ALL'"
+        (click)="spreadScope.set('ALL')"
+      >
+        Semestre · 14 semaines
+      </button>
+    </div>
+    <p class="spread-note">
+      Chaque matière revient selon son rythme. Deux matières par quinzaine sur le même créneau alternent : l’une en
+      semaine A (S1, S3…), l’autre en semaine B (S2, S4…).
+    </p>
+  </div>
+  <div class="table-scroll">
+    <table class="data">
+      <thead>
         <tr>
-          <td>{{ s.date | date: 'EEEE d MMM' }}, {{ time(s.startTime) }}</td>
-          <td>
-            {{ s.subjectName }}
-            @if (s.makeUp) {
-              <span class="badge badge-info">Rattrapage</span>
-            }
-          </td>
-          <td>{{ s.teacherName }}</td>
-          <td>{{ s.roomCode ?? '—' }}</td>
-          <td>
-            @if (s.status === 'CANCELLED') {
-              <span class="badge badge-danger">Annulée</span>
-              @if (s.cancellationReason) {
-                <div class="edu-muted">{{ s.cancellationReason }}</div>
+          <th scope="col">Matière</th>
+          <th scope="col" class="num">Par semaine</th>
+          <th scope="col">Rythme</th>
+          <th scope="col">Semaines</th>
+          <th scope="col" class="num">Heures obtenues</th>
+          <th scope="col" class="num">Heures prévues</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (l of spreadLines(); track l.assignmentId) {
+          <tr>
+            <td>
+              <strong>{{ l.subject }}</strong>
+              <div class="cell-person-detail">
+                {{ sessionTypes[l.sessionType] ?? l.sessionType }} · {{ l.teacher ?? 'Sans enseignant' }}
+              </div>
+            </td>
+            <td class="num">{{ hoursText(l.weeklyHours) }}</td>
+            <td>
+              <select
+                [attr.aria-label]="'Rythme de ' + l.subject"
+                [value]="l.rhythm"
+                (change)="chooseRhythm(l.assignmentId, $any($event.target).value)"
+              >
+                @for (r of rhythmKeys; track r) {
+                  <option [value]="r">{{ rhythms[r] }}{{ r === l.autoRhythm ? ' (calculé)' : '' }}</option>
+                }
+              </select>
+            </td>
+            <td>
+              <div class="week-dots">
+                @if (l.parity) {
+                  <span class="badge badge-info">Semaine {{ l.parity }}</span>
+                }
+                @for (w of l.weeks; track w) {
+                  <span class="week-dot week-dot-planned">{{ w }}</span>
+                }
+              </div>
+            </td>
+            <td class="num">{{ hoursText(l.totalHours) }}</td>
+            <td class="num">
+              @if (l.plannedHours) {
+                <span [class]="l.totalHours === l.plannedHours ? 'spread-ok' : 'spread-off'">
+                  {{ hoursText(l.plannedHours) }}
+                  @if (l.totalHours !== l.plannedHours) {
+                    ({{ l.totalHours > l.plannedHours ? '+' : '' }}{{ hoursText(l.totalHours - l.plannedHours) }})
+                  }
+                </span>
+              } @else {
+                —
               }
-            } @else if (canCancel) {
-              <button type="button" class="btn btn-danger" (click)="cancel(s)">Annuler la séance</button>
-            }
-          </td>
-        </tr>
-      } @empty {
-        <tr>
-          <td colspan="5" class="edu-muted">Aucune séance cette semaine.</td>
-        </tr>
-      }
-    </tbody>
-  </table>
-}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="spreadOpen.set(false)">Annuler</button>
+    <button type="button" class="btn" (click)="spread()">
+      <edu-icon name="copy" /> Dupliquer sur {{ spreadWeeks().length }} semaines
+    </button>
+  </div>
+</edu-modal>

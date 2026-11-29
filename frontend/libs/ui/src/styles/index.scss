@@ -33,6 +33,8 @@
 @use 'components/card';
 @use 'components/panel';
 @use 'components/table';
+@use 'components/data-table';
+@use 'components/record-views';
 @use 'components/form';
 @use 'components/tabs';
 @use 'components/list';
@@ -41,9 +43,13 @@
 @use 'components/tiles';
 @use 'components/chat';
 @use 'components/toast';
+@use 'components/combobox';
+@use 'components/modal';
 
 // Patterns
 @use 'patterns/home';
+@use 'patterns/list-page';
+@use 'patterns/pilotage';
 @use 'patterns/attendance-call';
 @use 'patterns/timetable';
 @use 'patterns/calendar';

@@ -10,3 +10,4 @@ export * from './lib/labels';
 export * from './lib/dates';
 export * from './lib/portals';
 export * from './lib/live.service';
+export * from './lib/active';

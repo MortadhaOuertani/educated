@@ -1,5 +1,6 @@
 package tn.tekup.unitek.pedagogie.web;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -17,13 +18,21 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import tn.tekup.unitek.pedagogie.domain.MakeUpStatus;
-import tn.tekup.unitek.pedagogie.domain.TeachingAssignment;
+import tn.tekup.unitek.pedagogie.domain.MakeUpRequestRepository;
+import tn.tekup.unitek.pedagogie.domain.StudyPlanRepository;
+import tn.tekup.unitek.pedagogie.domain.SubjectRepository;
+import tn.tekup.unitek.pedagogie.domain.TeacherGradeRepository;
+import tn.tekup.unitek.pedagogie.domain.TeacherRepository;
+import tn.tekup.unitek.pedagogie.domain.TeachingAssignmentRepository;
+import tn.tekup.unitek.shared.web.ListQuery;
+import org.springframework.data.domain.Sort;
+import java.util.Map;
 import tn.tekup.unitek.pedagogie.service.CatalogService;
 import tn.tekup.unitek.pedagogie.service.CatalogService.AssessmentData;
 import tn.tekup.unitek.pedagogie.service.CatalogService.PlanSubjectData;
 import tn.tekup.unitek.pedagogie.service.CatalogService.StudyPlanData;
 import tn.tekup.unitek.pedagogie.service.CatalogService.SubjectData;
+import tn.tekup.unitek.pedagogie.service.CatalogService.SubjectRules;
 import tn.tekup.unitek.pedagogie.service.CatalogService.UnitData;
 import tn.tekup.unitek.pedagogie.service.MakeUpService;
 import tn.tekup.unitek.pedagogie.service.TeachingService;
@@ -32,6 +41,7 @@ import tn.tekup.unitek.pedagogie.service.TeachingService.Workload;
 import tn.tekup.unitek.pedagogie.web.PedagogieDtos.AssignmentDto;
 import tn.tekup.unitek.pedagogie.web.PedagogieDtos.AssignmentRequest;
 import tn.tekup.unitek.pedagogie.web.PedagogieDtos.DecisionRequest;
+import tn.tekup.unitek.pedagogie.web.PedagogieDtos.HoursRequest;
 import tn.tekup.unitek.pedagogie.web.PedagogieDtos.MakeUpDto;
 import tn.tekup.unitek.pedagogie.web.PedagogieDtos.StudyPlanDto;
 import tn.tekup.unitek.pedagogie.web.PedagogieDtos.StudyPlanRequest;
@@ -43,6 +53,10 @@ import tn.tekup.unitek.pedagogie.web.PedagogieDtos.TeacherDto;
 import tn.tekup.unitek.pedagogie.web.PedagogieDtos.TeacherGradeDto;
 import tn.tekup.unitek.pedagogie.web.PedagogieDtos.TeacherGradeRequest;
 import tn.tekup.unitek.pedagogie.web.PedagogieDtos.TeacherRequest;
+import tn.tekup.unitek.pedagogie.web.PedagogieDtos.NewUnitRequest;
+import tn.tekup.unitek.pedagogie.web.PedagogieDtos.UnitEditRequest;
+import tn.tekup.unitek.pedagogie.web.PedagogieDtos.UnitSubjectRequest;
+import tn.tekup.unitek.shared.domain.LocalizedText;
 
 /** Back-office screens of the Pédagogie module. */
 @Tag(name = "Teaching (pedagogie)", description = "Subjects, study plans, teachers, assignments, make-up requests")
@@ -54,7 +68,61 @@ class PedagogieController {
     private final TeachingService teaching;
     private final MakeUpService makeUps;
 
-    PedagogieController(CatalogService catalog, TeachingService teaching, MakeUpService makeUps) {
+    private final TeacherGradeRepository gradeRepository;
+    private final SubjectRepository subjectRepository;
+    private final StudyPlanRepository studyPlanRepository;
+    private final TeacherRepository teacherRepository;
+    private final TeachingAssignmentRepository assignmentRepository;
+    private final MakeUpRequestRepository makeUpRepository;
+
+    // What each list can be filtered and sorted on (query key -> entity field); q searches the listed fields.
+    private static final Sort BY_CODE = Sort.by("code");
+    private static final ListQuery.Shape GRADES = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "code", "code", "label", "label.fr", "hourlyRate", "hourlyRate",
+                    "eveningHourlyRate", "eveningHourlyRate", "semesterHours", "semesterHours"),
+            List.of("code", "label.fr"), BY_CODE);
+    private static final ListQuery.Shape SUBJECTS = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "code", "code", "name", "name.fr", "nature", "nature",
+                    "teachingDomainId", "teachingDomainId", "defaultHours", "defaultHours",
+                    "defaultCoefficient", "defaultCoefficient", "defaultCredits", "defaultCredits"),
+            List.of("code", "name.fr", "reportLabel"), BY_CODE);
+    private static final ListQuery.Shape STUDY_PLANS = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "code", "code", "studyLevelId", "studyLevelId",
+                    "semesterNumber", "semesterNumber", "status", "status"),
+            List.of("code", "description"), BY_CODE);
+    private static final ListQuery.Shape TEACHERS = new ListQuery.Shape(
+            Map.ofEntries(Map.entry("recordNumber", "recordNumber"), Map.entry("lastName", "person.lastName"),
+                    Map.entry("firstName", "person.firstName"), Map.entry("email", "person.email"),
+                    Map.entry("employeeNumber", "employeeNumber"), Map.entry("employmentType", "employmentType"),
+                    Map.entry("departmentId", "departmentId"), Map.entry("gradeId", "grade.id"),
+                    Map.entry("grade", "grade.code"), Map.entry("hireDate", "hireDate")),
+            List.of("person.lastName", "person.firstName", "person.email", "employeeNumber", "grade.code"),
+            Sort.by("person.lastName", "person.firstName"));
+    private static final ListQuery.Shape ASSIGNMENTS = new ListQuery.Shape(
+            Map.ofEntries(Map.entry("recordNumber", "recordNumber"), Map.entry("schoolClassId", "schoolClassId"),
+                    Map.entry("teacherId", "teacher.id"), Map.entry("academicYearId", "academicYearId"),
+                    Map.entry("sessionType", "sessionType"), Map.entry("groupCode", "groupCode"),
+                    Map.entry("subject", "studyPlanSubject.subject.code"),
+                    Map.entry("teacher", "teacher.person.lastName"), Map.entry("plannedHours", "plannedHours")),
+            List.of("studyPlanSubject.subject.code", "studyPlanSubject.subject.name.fr", "teacher.person.lastName",
+                    "teacher.person.firstName", "groupCode"),
+            Sort.by("recordNumber"));
+    private static final ListQuery.Shape MAKE_UPS = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "status", "status", "teacherId", "teacher.id",
+                    "requestedDate", "requestedDate", "teacher", "teacher.person.lastName"),
+            List.of("teacher.person.lastName", "teacher.person.firstName", "reason"),
+            Sort.by(Sort.Direction.DESC, "createdAt"));
+
+    PedagogieController(CatalogService catalog, TeachingService teaching, MakeUpService makeUps,
+            TeacherGradeRepository gradeRepository, SubjectRepository subjectRepository,
+            StudyPlanRepository studyPlanRepository, TeacherRepository teacherRepository,
+            TeachingAssignmentRepository assignmentRepository, MakeUpRequestRepository makeUpRepository) {
+        this.gradeRepository = gradeRepository;
+        this.subjectRepository = subjectRepository;
+        this.studyPlanRepository = studyPlanRepository;
+        this.teacherRepository = teacherRepository;
+        this.assignmentRepository = assignmentRepository;
+        this.makeUpRepository = makeUpRepository;
         this.catalog = catalog;
         this.teaching = teaching;
         this.makeUps = makeUps;
@@ -62,36 +130,68 @@ class PedagogieController {
 
     @GetMapping("/teacher-grades")
     @PreAuthorize("@perm.can('TeacherGrade', 'READ')")
-    List<TeacherGradeDto> grades() {
-        return catalog.grades().stream().map(TeacherGradeDto::from).toList();
+    @Transactional(readOnly = true)
+    Object grades(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(gradeRepository, GRADES, TeacherGradeDto::from);
     }
 
     @PostMapping("/teacher-grades")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@perm.can('TeacherGrade', 'CREATE')")
     TeacherGradeDto createGrade(@Valid @RequestBody TeacherGradeRequest r) {
-        return TeacherGradeDto.from(catalog.createGrade(r.code(), r.label()));
+        return TeacherGradeDto.from(catalog.createGrade(r.code().trim(), r.label(), gradeTerms(r)));
+    }
+
+    @PutMapping("/teacher-grades/{id}")
+    @PreAuthorize("@perm.can('TeacherGrade', 'WRITE')")
+    @Transactional
+    TeacherGradeDto updateGrade(@PathVariable UUID id, @Valid @RequestBody TeacherGradeRequest r) {
+        return TeacherGradeDto.from(catalog.updateGrade(id, r.code().trim(), r.label(), gradeTerms(r)));
+    }
+
+    private static CatalogService.GradeTerms gradeTerms(TeacherGradeRequest r) {
+        return new CatalogService.GradeTerms(r.hourlyRate(), r.eveningHourlyRate(), r.supervisionRate(),
+                r.studentsToSupervise(), r.semesterHours());
     }
 
     @GetMapping("/subjects")
     @PreAuthorize("@perm.can('Subject', 'READ')")
-    List<SubjectDto> subjects() {
-        return catalog.subjects().stream().map(SubjectDto::from).toList();
+    @Transactional(readOnly = true)
+    Object subjects(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(subjectRepository, SUBJECTS, SubjectDto::from);
     }
 
     @PostMapping("/subjects")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@perm.can('Subject', 'CREATE')")
+    @Transactional
     SubjectDto createSubject(@Valid @RequestBody SubjectRequest r) {
-        return SubjectDto.from(catalog.createSubject(new SubjectData(r.code(), r.name(), r.description(),
-                r.teachingDomainId(), r.defaultCoefficient(), r.defaultCredits())));
+        var created = catalog.createSubject(subjectData(r));
+        return SubjectDto.from(catalog.setDetails(created, subjectDetails(r)));
+    }
+
+    @PutMapping("/subjects/{id}")
+    @PreAuthorize("@perm.can('Subject', 'WRITE')")
+    @Transactional
+    SubjectDto updateSubject(@PathVariable UUID id, @Valid @RequestBody SubjectRequest r) {
+        return SubjectDto.from(catalog.updateSubject(id, subjectData(r), subjectDetails(r),
+                r.active() == null || r.active()));
+    }
+
+    private static SubjectData subjectData(SubjectRequest r) {
+        return new SubjectData(r.code().trim(), r.name(), r.description(), r.teachingDomainId(),
+                r.defaultCoefficient(), r.defaultCredits());
+    }
+
+    private static CatalogService.SubjectDetails subjectDetails(SubjectRequest r) {
+        return new CatalogService.SubjectDetails(r.reportLabel(), r.nature(), r.defaultHours());
     }
 
     @GetMapping("/study-plans")
     @PreAuthorize("@perm.can('StudyPlan', 'READ')")
     @Transactional(readOnly = true)
-    List<StudyPlanDto> studyPlans() {
-        return catalog.studyPlans().stream().map(StudyPlanDto::from).toList();
+    Object studyPlans(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(studyPlanRepository, STUDY_PLANS, StudyPlanDto::from);
     }
 
     @GetMapping("/study-plans/{id}")
@@ -119,6 +219,15 @@ class PedagogieController {
                 r.studyLevelId(), r.semesterNumber(), units)));
     }
 
+    @PutMapping("/study-plans/{id}/subjects/{planSubjectId}/hours")
+    @PreAuthorize("@perm.can('StudyPlan', 'WRITE')")
+    @Transactional
+    @Operation(summary = "Change the hour volume of a subject of a study plan (cours, TD, TP, projet)")
+    StudyPlanDto changeHours(@PathVariable UUID id, @PathVariable UUID planSubjectId, @Valid @RequestBody HoursRequest r) {
+        return StudyPlanDto.from(catalog.changeHours(id, planSubjectId, r.lectureHours(), r.tutorialHours(),
+                r.labHours(), r.projectHours()));
+    }
+
     @PutMapping("/study-plans/{id}/status")
     @PreAuthorize("@perm.can('StudyPlan', 'WRITE')")
     @Transactional
@@ -126,11 +235,68 @@ class PedagogieController {
         return StudyPlanDto.from(catalog.changeStatus(id, r.status()));
     }
 
+    @PostMapping("/study-plans/{id}/units")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@perm.can('StudyPlan', 'WRITE')")
+    @Transactional
+    @Operation(summary = "Add an empty teaching unit at the end of a study plan")
+    StudyPlanDto addUnit(@PathVariable UUID id, @Valid @RequestBody UnitEditRequest r) {
+        return StudyPlanDto.from(catalog.addUnit(id, new UnitData(r.code().trim(), LocalizedText.of(r.name().trim()),
+                r.coefficient(), r.credits(), List.of())));
+    }
+
+    @PostMapping("/units")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@perm.can('StudyPlan', 'WRITE')")
+    @Transactional
+    @Operation(summary = "Add an empty teaching unit to a level and semester (its study plan is made if missing)")
+    StudyPlanDto addUnitToLevel(@Valid @RequestBody NewUnitRequest r) {
+        UnitEditRequest u = r.unit();
+        return StudyPlanDto.from(catalog.addUnit(r.studyLevelId(), r.semesterNumber(), new UnitData(u.code().trim(),
+                LocalizedText.of(u.name().trim()), u.coefficient(), u.credits(), List.of())));
+    }
+
+    @PutMapping("/units/{unitId}")
+    @PreAuthorize("@perm.can('StudyPlan', 'WRITE')")
+    @Transactional
+    StudyPlanDto updateUnit(@PathVariable UUID unitId, @Valid @RequestBody UnitEditRequest r) {
+        return StudyPlanDto.from(catalog.updateUnit(unitId, r.code().trim(), LocalizedText.of(r.name().trim()),
+                r.coefficient(), r.credits()));
+    }
+
+    @PostMapping("/units/{unitId}/subjects")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@perm.can('StudyPlan', 'WRITE')")
+    @Transactional
+    @Operation(summary = "Put a subject in a teaching unit")
+    StudyPlanDto addUnitSubject(@PathVariable UUID unitId, @Valid @RequestBody UnitSubjectRequest r) {
+        return StudyPlanDto.from(catalog.addUnitSubject(unitId, planSubjectData(r), rules(r)));
+    }
+
+    @PutMapping("/unit-subjects/{planSubjectId}")
+    @PreAuthorize("@perm.can('StudyPlan', 'WRITE')")
+    @Transactional
+    StudyPlanDto updateUnitSubject(@PathVariable UUID planSubjectId, @Valid @RequestBody UnitSubjectRequest r) {
+        return StudyPlanDto.from(catalog.updateUnitSubject(planSubjectId, planSubjectData(r), rules(r)));
+    }
+
+    private static PlanSubjectData planSubjectData(UnitSubjectRequest r) {
+        return new PlanSubjectData(r.subjectId(), r.coefficient(), r.credits(), r.lectureHours(), r.tutorialHours(),
+                r.labHours(), r.projectHours(), r.assessments() == null ? List.of() : r.assessments().stream()
+                        .map(a -> new AssessmentData(a.assessmentType(), a.weightPercent(), a.maxScore())).toList());
+    }
+
+    private static SubjectRules rules(UnitSubjectRequest r) {
+        return new SubjectRules(r.eliminatoryMark(), r.deferred(), r.deferredSemester(), r.optional(),
+                r.reportOrder(), r.reportLabel(), r.optionalGroup(), r.noGrade(), r.internship(), r.maxStudents(),
+                r.excludedBeforeInternship(), r.ignoreIfNoGrade(), r.hiddenInReport(), r.rhythm());
+    }
+
     @GetMapping("/teachers")
     @PreAuthorize("@perm.can('Teacher', 'READ')")
     @Transactional(readOnly = true)
-    List<TeacherDto> teachers() {
-        return teaching.teachers().stream().map(TeacherDto::from).toList();
+    Object teachers(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(teacherRepository, TEACHERS, TeacherDto::from);
     }
 
     @GetMapping("/teachers/{id}")
@@ -146,7 +312,19 @@ class PedagogieController {
     @Transactional
     TeacherDto createTeacher(@Valid @RequestBody TeacherRequest r) {
         return TeacherDto.from(teaching.createTeacher(new TeacherData(r.person(), r.employeeNumber(), r.gradeCode(),
-                r.employmentType(), r.hireDate(), r.hourlyRate(), r.statutoryHours(), r.maxWeeklyHours())));
+                r.employmentType(), r.hireDate(), r.hourlyRate(), r.statutoryHours(), r.maxWeeklyHours()),
+                new TeachingService.TeacherTerms(r.eveningHourlyRate(), r.supervisionRate(), r.studentsToSupervise(),
+                        r.semesterHours())));
+    }
+
+    @PutMapping("/teachers/{id}")
+    @PreAuthorize("@perm.can('Teacher', 'WRITE')")
+    @Transactional
+    TeacherDto updateTeacher(@PathVariable UUID id, @Valid @RequestBody TeacherRequest r) {
+        return TeacherDto.from(teaching.updateTeacher(id, new TeacherData(r.person(), r.employeeNumber(), r.gradeCode(),
+                r.employmentType(), r.hireDate(), r.hourlyRate(), r.statutoryHours(), r.maxWeeklyHours()),
+                new TeachingService.TeacherTerms(r.eveningHourlyRate(), r.supervisionRate(), r.studentsToSupervise(),
+                        r.semesterHours())));
     }
 
     @GetMapping("/teachers/{id}/workload")
@@ -158,11 +336,8 @@ class PedagogieController {
     @GetMapping("/assignments")
     @PreAuthorize("@perm.can('TeachingAssignment', 'READ')")
     @Transactional(readOnly = true)
-    List<AssignmentDto> assignments(@RequestParam(required = false) UUID schoolClassId,
-            @RequestParam(required = false) UUID teacherId) {
-        List<TeachingAssignment> found = schoolClassId != null ? teaching.assignmentsOfClass(schoolClassId)
-                : teacherId != null ? teaching.assignmentsOfTeacher(teacherId) : List.of();
-        return found.stream().map(AssignmentDto::from).toList();
+    Object assignments(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(assignmentRepository, ASSIGNMENTS, AssignmentDto::from);
     }
 
     @PostMapping("/assignments")
@@ -170,22 +345,26 @@ class PedagogieController {
     @PreAuthorize("@perm.can('TeachingAssignment', 'CREATE')")
     @Transactional
     AssignmentDto createAssignment(@Valid @RequestBody AssignmentRequest r) {
-        return AssignmentDto.from(teaching.createAssignment(r.studyPlanSubjectId(), r.schoolClassId(),
-                r.sessionType(), r.plannedHours(), r.teacherId()));
+        var created = teaching.createAssignment(r.studyPlanSubjectId(), r.schoolClassId(), r.sessionType(),
+                r.plannedHours(), r.teacherId());
+        // A new assignment has no session yet: only its dates and group are kept.
+        return AssignmentDto.from(teaching.assignTeacher(created.getId(), r.teacherId(), r.startDate(), r.endDate(),
+                r.groupCode(), false));
     }
 
     @PutMapping("/assignments/{id}/teacher")
     @PreAuthorize("@perm.can('TeachingAssignment', 'WRITE')")
     @Transactional
-    AssignmentDto changeTeacher(@PathVariable UUID id, @RequestBody TeacherChangeRequest r) {
-        return AssignmentDto.from(teaching.changeTeacher(id, r.teacherId()));
+    AssignmentDto changeTeacher(@PathVariable UUID id, @Valid @RequestBody TeacherChangeRequest r) {
+        return AssignmentDto.from(teaching.assignTeacher(id, r.teacherId(), r.startDate(), r.endDate(), r.groupCode(),
+                r.allSessions()));
     }
 
     @GetMapping("/make-up-requests")
     @PreAuthorize("@perm.can('MakeUpRequest', 'READ')")
     @Transactional(readOnly = true)
-    List<MakeUpDto> makeUpRequests(@RequestParam(required = false) MakeUpStatus status) {
-        return makeUps.list(status).stream().map(MakeUpDto::from).toList();
+    Object makeUpRequests(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(makeUpRepository, MAKE_UPS, MakeUpDto::from);
     }
 
     @PatchMapping("/make-up-requests/{id}")

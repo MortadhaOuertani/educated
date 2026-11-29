@@ -1,15 +1,16 @@
-// The top bar over the content: page name, light/dark switch, notifications bell with the unread count, and the
-// person (avatar with initials, name, portal). On phones it also shows the logo (see _phone-nav.scss).
+// The top bar over the content: menu button and establishment, the search over the screens (middle), then on the right
+// what the portal adds (the academic year), the light/dark switch, the bell with the unread count, and the person.
+// The search itself opens as a dialog in the middle of the screen (Ctrl K).
 
 .edu-topbar {
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: var(--edu-z-sticky);
   display: flex;
   align-items: center;
-  gap: var(--edu-space-3);
+  gap: var(--edu-space-2);
   min-height: var(--edu-topbar-height);
-  padding: var(--edu-space-2) var(--edu-space-6);
+  padding: 0 var(--edu-space-5) 0 var(--edu-space-3);
   border-block-end: 1px solid var(--edu-border);
   background: var(--edu-surface);
 }
@@ -18,54 +19,193 @@
   display: none;
 }
 
-.edu-topbar-title {
-  flex: 1;
-  min-width: 0;
+.edu-topbar-button {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius);
+  background: transparent;
+  color: var(--edu-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--edu-duration) var(--edu-ease),
+    color var(--edu-duration) var(--edu-ease);
+}
+
+.edu-topbar-button:hover {
+  background: var(--edu-surface-hover);
+  color: var(--edu-text);
+}
+
+.edu-topbar-button .edu-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+// The establishment: its logo and name, the logo alone when room is short.
+.edu-school {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--edu-space-2);
+  margin-inline-end: var(--edu-space-3);
+
+  img,
+  .edu-school-mark {
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid var(--edu-border);
+    border-radius: var(--edu-radius);
+  }
+
+  // Logos are drawn on white, in the dark theme too; a wide one keeps its width.
+  img {
+    width: auto;
+    min-width: 2.25rem;
+    max-width: 7rem;
+    background: #fff;
+    object-fit: contain;
+  }
+}
+
+.edu-school-mark {
+  display: grid;
+  place-items: center;
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+  font-size: var(--edu-text-xs);
+  font-weight: 700;
+}
+
+.edu-school-name {
+  max-width: 16rem;
   overflow: hidden;
-  font-size: var(--edu-text-lg);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.edu-topbar-button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: none;
-  border-radius: var(--edu-radius);
-  background: transparent;
-  color: var(--edu-side-text);
-  cursor: pointer;
+@media (max-width: 1100px) {
+  .edu-school {
+    margin-inline-end: 0;
+  }
+
+  .edu-school-name {
+    display: none;
+  }
+
+  .edu-school img {
+    max-width: 4rem;
+  }
 }
 
-.edu-topbar-button:hover {
-  background: var(--edu-primary-soft);
-  color: var(--edu-primary);
+// ---- Search trigger ----
+
+// Two equal sides, so the search stands in the middle of the bar.
+.edu-topbar-start,
+.edu-topbar-end {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--edu-space-2);
 }
+
+.edu-topbar-end {
+  justify-content: flex-end;
+}
+
+// The menu button keeps no frame: it belongs to the menu, not to the tools on the right.
+.edu-menu-toggle {
+  border-color: transparent;
+}
+
+.edu-search-trigger {
+  display: inline-flex;
+  flex: 0 1 18rem;
+  align-items: center;
+  gap: var(--edu-space-2);
+  min-width: 0;
+  height: 2.25rem;
+  padding: 0 var(--edu-space-2) 0 var(--edu-space-3);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius);
+  background: var(--edu-surface-2);
+  color: var(--edu-muted);
+  font: inherit;
+  font-size: var(--edu-text-sm);
+  cursor: pointer;
+  transition: border-color var(--edu-duration) var(--edu-ease);
+}
+
+.edu-search-trigger:hover {
+  border-color: var(--edu-border-strong);
+}
+
+.edu-search-trigger .edu-icon {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}
+
+.edu-search-label {
+  flex: 1;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+kbd {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border: 1px solid var(--edu-border);
+  border-radius: 4px;
+  background: var(--edu-surface);
+  color: var(--edu-muted);
+  font-family: inherit;
+  font-size: var(--edu-text-2xs);
+  font-weight: 500;
+}
+
+.edu-topbar-extra {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-2);
+}
+
+.edu-topbar-extra:empty {
+  display: none;
+}
+
+// ---- Bell and person ----
 
 .edu-bell-count {
   position: absolute;
-  top: 4px;
-  inset-inline-end: 2px;
-  min-width: 1.1rem;
+  top: 2px;
+  inset-inline-end: 0;
+  min-width: 1.05rem;
   padding: 0 4px;
+  border: 2px solid var(--edu-surface);
   border-radius: var(--edu-radius-pill);
   background: var(--edu-danger);
   color: var(--edu-on-danger);
-  font-size: var(--edu-text-2xs);
-  font-weight: 600;
-  line-height: 1.1rem;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 0.9rem;
   text-align: center;
 }
 
 .edu-me {
   display: flex;
   align-items: center;
-  gap: var(--edu-space-3);
+  gap: var(--edu-space-2);
+  margin-inline-start: var(--edu-space-1);
   padding-inline-start: var(--edu-space-3);
   border-inline-start: 1px solid var(--edu-border);
 }
@@ -75,25 +215,395 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 2.375rem;
-  height: 2.375rem;
-  border-radius: 50%;
-  background: var(--edu-primary-soft);
-  color: var(--edu-primary);
-  font-weight: 600;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--edu-radius);
+  background: var(--edu-primary);
+  color: var(--edu-primary-text);
+  font-size: var(--edu-text-xs);
+  font-weight: 650;
 }
 
 .edu-me-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.3;
+  max-width: 14rem;
+  line-height: 1.25;
 }
 
 .edu-user {
+  overflow: hidden;
+  font-size: var(--edu-text-sm);
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .edu-me-detail {
+  overflow: hidden;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-2xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// ---- Search dialog ----
+
+.edu-search {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: min(30rem, calc(100vh - 6rem));
+  margin: 12vh auto auto;
+  padding: 0;
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius-lg);
+  background: var(--edu-surface);
+  color: var(--edu-text);
+  box-shadow: var(--edu-shadow-2);
+}
+
+.edu-search[open] {
+  animation: edu-pop 180ms var(--edu-ease);
+}
+
+.edu-search::backdrop {
+  background: oklch(0.2 0.03 262 / 35%);
+}
+
+.edu-search-box {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+
+.edu-search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  padding: 0 var(--edu-space-4);
+  border-block-end: 1px solid var(--edu-border);
+}
+
+.edu-search-field .edu-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--edu-muted);
+}
+
+.edu-search-field input {
+  flex: 1;
+  min-height: 3.25rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: var(--edu-text-md);
+}
+
+.edu-search-field input:focus-visible {
+  outline: none;
+}
+
+.edu-search-results {
+  margin: 0;
+  padding: var(--edu-space-2);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.edu-search-results button,
+.edu-search-results .edu-search-empty {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0 var(--edu-space-3);
+  border: none;
+  border-radius: var(--edu-radius);
+  background: transparent;
+  color: var(--edu-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.edu-search-results button.active {
+  background: var(--edu-primary-soft);
+}
+
+.edu-search-results .edu-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--edu-muted);
+}
+
+.edu-search-item {
+  flex: 1;
+  font-weight: 500;
+}
+
+.edu-search-group {
   color: var(--edu-muted);
   font-size: var(--edu-text-xs);
+}
+
+.edu-search-results .edu-search-empty {
+  justify-content: center;
+  min-height: 4rem;
+  color: var(--edu-muted);
+  cursor: default;
+}
+
+@keyframes edu-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+// Narrow screens: the search keeps only its icon.
+@media (max-width: 1100px) {
+  .edu-search-trigger {
+    flex: 0 0 auto;
+    width: 2.25rem;
+    padding: 0;
+    justify-content: center;
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .edu-search-label,
+  .edu-search-trigger kbd {
+    display: none;
+  }
+}
+
+// The academic year the back office works in (projected by the portal into the top bar).
+.edu-year-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--edu-space-2);
+  height: 2.25rem;
+  padding: 0 var(--edu-space-3);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius);
+  background: transparent;
+  color: var(--edu-text);
+  font: inherit;
+  font-size: var(--edu-text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--edu-duration) var(--edu-ease);
+}
+
+// The year chip and its menu stay one flex item of the top bar.
+.edu-year {
+  display: contents;
+}
+
+button.edu-year-chip:hover {
+  background: var(--edu-surface-hover);
+}
+
+.edu-year-pop {
+  width: min(18rem, calc(100vw - 2rem));
+}
+
+.edu-year-pop .edu-pop-item {
+  align-items: center;
+}
+
+.edu-year-check {
+  display: inline-flex;
+  width: 1.25rem;
+  color: var(--edu-primary);
+}
+
+.edu-year-label {
+  color: var(--edu-muted);
+}
+
+@media (max-width: 1100px) {
+  .edu-year-label {
+    display: none;
+  }
+}
+
+// Not enough room beside the buttons: only the avatar shows (hover gives the name; screen readers still read it).
+@media (max-width: 960px) {
+  .edu-me-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+// ---- Messages and notifications menus ----
+// Native popovers (top layer, closed by Échap or a click outside), under the right end of the top bar.
+
+.edu-menu-pop {
+  position: fixed;
+  inset: auto;
+  top: calc(var(--edu-topbar-height) + 4px);
+  right: var(--edu-space-4);
+  width: min(23rem, calc(100vw - 2rem));
+  max-height: min(34rem, calc(100vh - var(--edu-topbar-height) - 2rem));
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius-lg);
+  background: var(--edu-surface);
+  color: var(--edu-text);
+  box-shadow: var(--edu-shadow-2);
+  overflow: hidden;
+}
+
+.edu-menu-pop:popover-open {
+  display: flex;
+  flex-direction: column;
+  animation: edu-pop 160ms var(--edu-ease);
+}
+
+.edu-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--edu-space-2);
+  min-height: 3rem;
+  padding: 0 var(--edu-space-2) 0 var(--edu-space-4);
+  border-block-end: 1px solid var(--edu-border);
+}
+
+.edu-pop-head h2 {
+  margin: 0;
+  font-size: var(--edu-text-md);
+}
+
+.edu-pop-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.edu-pop-section {
+  margin: 0;
+  padding: var(--edu-space-3) var(--edu-space-4) var(--edu-space-1);
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+  font-weight: 600;
+}
+
+.edu-pop-list {
+  margin: 0;
+  padding: var(--edu-space-1) var(--edu-space-2);
+  list-style: none;
+}
+
+.edu-pop-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--edu-space-2);
+  width: 100%;
+  padding: var(--edu-space-2);
+  border: none;
+  border-radius: var(--edu-radius);
+  background: transparent;
+  color: var(--edu-text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--edu-duration) var(--edu-ease);
+}
+
+.edu-pop-item:hover {
+  background: var(--edu-surface-hover);
+}
+
+.edu-pop-dot {
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-block-start: 0.4rem;
+  border-radius: 50%;
+}
+
+.edu-pop-item.unread .edu-pop-dot {
+  background: var(--edu-primary);
+}
+
+.edu-pop-avatar {
+  width: 1.75rem;
+  height: 1.75rem;
+  background: var(--edu-surface-2);
+  color: var(--edu-text);
+  font-size: var(--edu-text-2xs);
+}
+
+.edu-pop-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.edu-pop-title {
+  font-size: var(--edu-text-sm);
+  font-weight: 500;
+}
+
+.edu-pop-item.unread .edu-pop-title {
+  font-weight: 650;
+}
+
+.edu-pop-detail {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.edu-pop-time {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-2xs);
+}
+
+.edu-pop-empty {
+  margin: 0;
+  padding: var(--edu-space-6) var(--edu-space-4);
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+  text-align: center;
+}
+
+.edu-pop-foot {
+  padding: var(--edu-space-2);
+  border-block-start: 1px solid var(--edu-border);
+}
+
+.edu-pop-foot a {
+  display: block;
+  padding: var(--edu-space-2);
+  border-radius: var(--edu-radius);
+  color: var(--edu-primary);
+  font-size: var(--edu-text-sm);
+  font-weight: 550;
+  text-align: center;
+  text-decoration: none;
+}
+
+.edu-pop-foot a:hover {
+  background: var(--edu-surface-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edu-menu-pop:popover-open,
+  .edu-search[open] {
+    animation: none;
+  }
 }

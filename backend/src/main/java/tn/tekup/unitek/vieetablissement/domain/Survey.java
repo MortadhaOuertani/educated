@@ -1,5 +1,6 @@
 package tn.tekup.unitek.vieetablissement.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,6 +18,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** A survey (sondage), including course evaluations. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "survey", schema = "vieetablissement")
 public class Survey extends TenantEntity {
 

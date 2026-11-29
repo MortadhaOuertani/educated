@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { OAuthService } from 'angular-oauth2-oidc';
 import { Subject } from 'rxjs';
@@ -116,6 +117,9 @@ export class LiveService {
         headers[ESTABLISHMENT_HEADER] = establishmentId;
       }
       const response = await fetch(`${this.config.apiUrl}/me/live`, { headers, signal: controller.signal });
+      if (response.status === 401) {
+        await this.renewSession();
+      }
       if (!response.ok || !response.body) {
         throw new Error(`Live connection refused (${response.status})`);
       }
@@ -136,6 +140,20 @@ export class LiveService {
         void this.connect();
       }
     }, delay);
+  }
+
+  /** The sign-in token has expired (a long sleep, a stopped server): renews it, or signs in again once it is over. */
+  private async renewSession(): Promise<void> {
+    try {
+      await this.oauth.refreshToken();
+    } catch (error) {
+      // Only Keycloak's own refusal; when it cannot be reached, the connection is tried again later.
+      if (error instanceof HttpErrorResponse && error.status === 400) {
+        this.stop();
+        this.oauth.initCodeFlow();
+      }
+      throw error;
+    }
   }
 
   private async read(body: ReadableStream<Uint8Array>): Promise<void> {

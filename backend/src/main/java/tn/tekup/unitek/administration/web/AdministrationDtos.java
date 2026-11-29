@@ -1,6 +1,8 @@
 package tn.tekup.unitek.administration.web;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -38,11 +40,15 @@ final class AdministrationDtos {
             @NotBlank @Size(max = 5) String preferredLocale) {
     }
 
-    record RoleSummaryDto(UUID id, String name, String description, boolean administrative, boolean canEditModel,
-            PermissionPolicy permissionPolicy, RolePreset preset, boolean systemRole) {
+    record RoleSummaryDto(UUID id, Long recordNumber, String name, String description, boolean administrative, boolean canEditModel,
+            PermissionPolicy permissionPolicy, RolePreset preset, boolean systemRole, Long members) {
         static RoleSummaryDto from(Role r) {
-            return new RoleSummaryDto(r.getId(), r.getName(), r.getDescription(), r.isAdministrative(),
-                    r.isCanEditModel(), r.getPermissionPolicy(), r.getPreset(), r.isSystemRole());
+            return from(r, null);
+        }
+
+        static RoleSummaryDto from(Role r, Long members) {
+            return new RoleSummaryDto(r.getId(), r.getRecordNumber(), r.getName(), r.getDescription(), r.isAdministrative(),
+                    r.isCanEditModel(), r.getPermissionPolicy(), r.getPreset(), r.isSystemRole(), members);
         }
     }
 
@@ -79,25 +85,39 @@ final class AdministrationDtos {
             Boolean administrative, Boolean canEditModel) {
     }
 
-    record ChangeRequestDto(UUID id, UUID roleId, String roleName, RoleChangeType changeType, String payloadJson,
+    record ChangeRequestDto(UUID id, Long recordNumber, UUID roleId, String roleName, RoleChangeType changeType, String payloadJson,
             ApprovalStatus status, UUID requestedByUserId, Instant requestedAt, UUID decidedByUserId,
             Instant decidedAt) {
         static ChangeRequestDto from(RoleChangeRequest r) {
-            return new ChangeRequestDto(r.getId(), r.getRole().getId(), r.getRole().getName(), r.getChangeType(),
+            return new ChangeRequestDto(r.getId(), r.getRecordNumber(), r.getRole().getId(), r.getRole().getName(), r.getChangeType(),
                     r.getPayloadJson(), r.getStatus(), r.getCreatedByUserId(), r.getCreatedAt(),
                     r.getDecidedByUserId(), r.getDecidedAt());
         }
     }
 
-    record UserDto(UUID id, String username, String email, boolean active, PersonType personType, UUID personId,
-            Instant lastLoginAt) {
+    record UserDto(UUID id, Long recordNumber, String username, String email, boolean active, PersonType personType, UUID personId,
+            Instant lastLoginAt, List<String> roles) {
         static UserDto from(UserAccount u) {
-            return new UserDto(u.getId(), u.getUsername(), u.getEmail(), u.isActive(), u.getPersonType(),
-                    u.getPersonId(), u.getLastLoginAt());
+            return from(u, List.of());
+        }
+
+        static UserDto from(UserAccount u, List<Role> roles) {
+            return new UserDto(u.getId(), u.getRecordNumber(), u.getUsername(), u.getEmail(), u.isActive(), u.getPersonType(),
+                    u.getPersonId(), u.getLastLoginAt(), roles.stream().map(Role::getName).sorted().toList());
         }
     }
 
     record UserDetailDto(UserDto user, List<RoleSummaryDto> roles) {
+    }
+
+    /** A new user (POST /api/administration/users): roleId is optional, personId is required for TEACHER/STUDENT. */
+    record NewUserRequest(@NotBlank @Size(max = 100) @Pattern(regexp = "[a-zA-Z0-9._-]+") String username,
+            @NotBlank @Email @Size(max = 255) String email, @NotBlank @Size(max = 100) String firstName,
+            @NotBlank @Size(max = 100) String lastName, @NotNull PersonType personType, UUID personId, UUID roleId) {
+    }
+
+    /** The created user, the password to hand over once, and the role request when the role needs approval. */
+    record CreatedUserDto(UserDto user, String temporaryPassword, ChangeRequestDto pendingRole) {
     }
 
     record AssignRoleRequest(@NotNull UUID roleId) {

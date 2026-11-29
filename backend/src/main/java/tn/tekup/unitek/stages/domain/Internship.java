@@ -11,6 +11,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.SQLRestriction;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** An internship (stage) and its approval timeline. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "internship", schema = "stages")
 public class Internship extends TenantEntity {
 

@@ -1,0 +1,56 @@
+<div #source class="edu-combobox-source" hidden><ng-content /></div>
+<div class="edu-combobox-field">
+  <edu-icon name="search" class="edu-combobox-search" />
+  <input
+    #field
+    type="text"
+    role="combobox"
+    autocomplete="off"
+    aria-autocomplete="list"
+    [id]="inputId()"
+    [attr.aria-label]="ariaLabel()"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="listId()"
+    [attr.aria-activedescendant]="open() && shown().length > 0 ? optionId(active()) : null"
+    [placeholder]="placeholder()"
+    [value]="text()"
+    [disabled]="isDisabled()"
+    (focus)="show()"
+    (click)="open() || show()"
+    (input)="type($any($event.target).value)"
+    (keydown)="key($event)"
+  />
+  @if (selected() && clearable() && !isDisabled()) {
+    <button type="button" class="edu-combobox-clear" (click)="clear()" aria-label="Effacer le choix">
+      <edu-icon name="close" />
+    </button>
+  } @else {
+    <edu-icon name="chevron-down" class="edu-combobox-chevron" />
+  }
+</div>
+@if (open()) {
+  <ul #list class="edu-combobox-list" role="listbox" [id]="listId()" (mousedown)="$event.preventDefault()">
+    @for (o of shown(); track o.value; let i = $index) {
+      <!-- The focus stays in the input (aria-activedescendant): its keydown handles the keyboard for the options. -->
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+      <li
+        role="option"
+        [id]="optionId(i)"
+        [class.active]="i === active()"
+        [attr.aria-selected]="o.value === value()"
+        (mouseenter)="active.set(i)"
+        (click)="choose(o)"
+      >
+        <span class="edu-combobox-label">{{ o.label }}</span>
+        @if (o.hint) {
+          <span class="edu-combobox-hint">{{ o.hint }}</span>
+        }
+        @if (o.value === value()) {
+          <edu-icon name="check" class="edu-combobox-check" />
+        }
+      </li>
+    } @empty {
+      <li class="edu-combobox-empty" role="presentation">Aucun résultat pour « {{ query() }} »</li>
+    }
+  </ul>
+}

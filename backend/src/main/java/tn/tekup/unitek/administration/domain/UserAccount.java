@@ -1,5 +1,6 @@
 package tn.tekup.unitek.administration.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,6 +18,7 @@ import tn.tekup.unitek.shared.domain.PersonType;
 
 /** An application account. Passwords and 2FA secrets live in Keycloak. */
 @Entity
+@SQLRestriction("deleted_at is null")
 @Table(name = "user_account", schema = "administration")
 public class UserAccount extends BaseEntity {
 
@@ -38,6 +40,9 @@ public class UserAccount extends BaseEntity {
     private UUID personId;
 
     private boolean active;
+
+    /** Set when the account is deleted: it then disappears from every list. */
+    private Instant deletedAt;
 
     private boolean forcePasswordChange;
 
@@ -178,4 +183,13 @@ public class UserAccount extends BaseEntity {
         return favorites;
     }
 
+    /** The sign-in and the username are given back: another account can take them. */
+    public void delete() {
+        deletedAt = Instant.now();
+        active = false;
+        keycloakId = null;
+        username = "x-" + getId();
+        email = null;
+        phone = null;
+    }
 }

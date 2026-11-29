@@ -125,4 +125,9 @@ public class NotificationService {
         preference.setSms(sms);
         return preferences.save(preference);
     }
+
+    /** The announced object was withdrawn: nobody is told about it any more. */
+    public void withdraw(String targetType, UUID targetId) {
+        notifications.deleteAllByTargetTypeAndTargetId(targetType, targetId);
+    }
 }

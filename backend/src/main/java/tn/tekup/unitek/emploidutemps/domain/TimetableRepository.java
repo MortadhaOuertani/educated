@@ -8,6 +8,8 @@ public interface TimetableRepository extends JpaRepository<Timetable, UUID> {
 
     List<Timetable> findAllBySchoolClassIdOrderByCreatedAtDesc(UUID schoolClassId);
 
+    List<Timetable> findAllByAcademicPeriodIdOrderByCreatedAtDesc(UUID academicPeriodId);
+
     List<Timetable> findAllBySchoolClassIdAndAcademicPeriodIdAndStatus(UUID schoolClassId, UUID academicPeriodId,
             TimetableStatus status);
 

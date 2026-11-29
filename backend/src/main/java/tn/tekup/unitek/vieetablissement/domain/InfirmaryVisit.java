@@ -1,5 +1,6 @@
 package tn.tekup.unitek.vieetablissement.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -8,6 +9,7 @@ import java.util.UUID;
 import tn.tekup.unitek.shared.domain.TenantEntity;
 
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "infirmary_visit", schema = "vieetablissement")
 public class InfirmaryVisit extends TenantEntity {
 

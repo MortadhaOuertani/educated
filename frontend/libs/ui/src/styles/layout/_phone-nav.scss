@@ -7,12 +7,14 @@
     display: block;
   }
 
-  .edu-side {
+  .edu-side,
+  .edu-menu-toggle,
+  .edu-topbar-extra {
     display: none;
   }
 
   .edu-topbar {
-    padding: var(--edu-space-2) var(--edu-space-4);
+    padding: 0 var(--edu-space-3);
   }
 
   .edu-topbar-logo {
@@ -36,7 +38,7 @@
     position: fixed;
     inset-inline: 0;
     bottom: 0;
-    z-index: 10;
+    z-index: var(--edu-z-sticky);
     display: grid;
     grid-auto-columns: 1fr;
     grid-auto-flow: column;
@@ -86,7 +88,7 @@
     position: fixed;
     inset-inline: 0;
     bottom: var(--edu-bottom-bar);
-    z-index: 9;
+    z-index: var(--edu-z-menu);
     display: grid;
     gap: 2px;
     max-height: calc(100vh - var(--edu-bottom-bar) - 4rem);
@@ -98,20 +100,28 @@
     box-shadow: var(--edu-shadow-2);
   }
 
-  .edu-more a {
+  .edu-more a,
+  .edu-more .edu-logout {
     display: flex;
     align-items: center;
     gap: var(--edu-space-3);
     min-height: 2.75rem;
     padding: 0 var(--edu-space-3);
     border-radius: var(--edu-radius);
+    border: none;
+    background: transparent;
     color: var(--edu-text);
+    font: inherit;
     text-decoration: none;
   }
 
+  .edu-more .edu-logout {
+    color: var(--edu-danger);
+  }
+
   .edu-more a.active {
-    background: var(--edu-primary);
-    color: var(--edu-primary-text);
+    background: var(--edu-side-active);
+    color: var(--edu-primary);
     font-weight: 600;
   }
 

@@ -1,4 +1,18 @@
-<h1>Rôles</h1>
+@if (!editing()) {
+  <edu-admin-head
+    icon="shield"
+    title="Rôles et permissions"
+    hint="Ce que chaque rôle peut voir, modifier, publier, créer et supprimer."
+    [figures]="figures()"
+    [chosen]="$any(filters()['systemRole'] ?? '')"
+    (pick)="filters.set({ systemRole: $event })"
+  >
+    @if (session.can('Role', 'CREATE')) {
+      <button type="button" class="btn" (click)="startCreate()"><edu-icon name="plus" /> Nouveau rôle</button>
+    }
+  </edu-admin-head>
+}
+
 @if (error()) {
   <p class="edu-error" role="alert">{{ error() }}</p>
 }
@@ -7,251 +21,311 @@
 }
 
 @if (requests().length > 0) {
-  <section class="card card-unread" aria-labelledby="requests-title">
-    <h2 id="requests-title">Demandes à approuver</h2>
-    <p class="edu-muted">Vous ne pouvez pas approuver une demande que vous avez faite vous-même.</p>
-    <table class="data">
-      <thead>
-        <tr>
-          <th scope="col">Rôle</th>
-          <th scope="col">Changement</th>
-          <th scope="col">Demandé le</th>
-          <th scope="col"><span class="visually-hidden">Décision</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (r of requests(); track r.id) {
+  <section class="list-panel list-panel-attention" aria-labelledby="requests-title">
+    <div class="panel-head">
+      <h2 id="requests-title">
+        Demandes à approuver <span class="page-count">{{ requests().length }}</span>
+      </h2>
+    </div>
+    <div class="table-scroll">
+      <table class="data">
+        <thead>
           <tr>
-            <td>{{ r.roleName }}</td>
-            <td>{{ changeTypes[r.changeType] ?? r.changeType }}</td>
-            <td>{{ r.requestedAt | date: 'd MMM y, HH:mm' }}</td>
-            <td class="actions">
-              @if (session.can('RoleChangeRequest', 'WRITE')) {
-                <button type="button" class="btn" (click)="decide(r, true)">Approuver</button>
-                <button type="button" class="btn btn-danger" (click)="decide(r, false)">Refuser</button>
-              }
-            </td>
+            <th scope="col">Rôle</th>
+            <th scope="col">Changement</th>
+            <th scope="col">Demandé le</th>
+            <th scope="col" class="row-actions-cell">Actions</th>
           </tr>
-        }
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          @for (r of requests(); track r.id) {
+            <tr>
+              <td>{{ r.roleName }}</td>
+              <td>{{ changeTypes[r.changeType] ?? r.changeType }}</td>
+              <td>{{ r.requestedAt | date: 'd MMM y, HH:mm' }}</td>
+              <td class="row-actions-cell">
+                <edu-row-actions [actions]="requestActions(r)" [of]="r.roleName" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
   </section>
 }
 
-<table class="data">
-  <thead>
-    <tr>
-      <th scope="col">Nom</th>
-      <th scope="col">Politique</th>
-      <th scope="col">Administratif</th>
-      <th scope="col"><span class="visually-hidden">Ouvrir</span></th>
-    </tr>
-  </thead>
-  <tbody>
-    @for (role of roles(); track role.id) {
-      <tr [class.unread]="detail()?.role?.id === role.id">
-        <td>
-          <strong>{{ role.name }}</strong>
-          @if (role.systemRole) {
-            <span class="badge badge-info">Système</span>
-          }
-          <div class="edu-muted">{{ role.description }}</div>
-        </td>
-        <td>{{ policies[role.permissionPolicy] }}</td>
-        <td>{{ role.administrative ? 'Oui' : 'Non' }}</td>
-        <td>
-          <button type="button" class="btn btn-secondary" (click)="open(role)">
-            {{ canEdit ? 'Modifier' : 'Détail' }}
-          </button>
-        </td>
-      </tr>
-    }
-  </tbody>
-</table>
-
-@if (session.can('Role', 'CREATE')) {
-  <form class="card" (ngSubmit)="createRole()">
-    <h2>Nouveau rôle</h2>
-    <div class="form">
-      <div class="field">
-        <label for="role-name">Nom</label><input id="role-name" name="name" [(ngModel)]="newRole.name" required />
+@if (editing()) {
+  <div class="role-editor">
+    <section class="role-side" aria-label="Liste des rôles">
+      <div class="search-input">
+        <edu-icon name="search" />
+        <input
+          type="search"
+          aria-label="Filtrer les rôles"
+          placeholder="Filtrer les rôles"
+          [value]="roleQuery()"
+          (input)="roleQuery.set($any($event.target).value)"
+        />
       </div>
-      <div class="field">
-        <label for="role-description">Description</label
-        ><input id="role-description" name="description" [(ngModel)]="newRole.description" />
-      </div>
-      <div class="field">
-        <label for="role-policy">Politique par défaut</label>
-        <select id="role-policy" name="policy" [(ngModel)]="newRole.permissionPolicy">
-          @for (p of policyKeys; track p) {
-            <option [value]="p">{{ policies[p] }}</option>
-          }
-        </select>
-      </div>
-      <button class="btn" type="submit" [disabled]="!newRole.name">Créer</button>
-    </div>
-  </form>
-}
-
-@if (detail(); as d) {
-  @if (form; as f) {
-    <section class="card" aria-labelledby="role-title">
-      <header class="card-header">
-        <h2 id="role-title">{{ d.role.name }}</h2>
-        <span class="edu-muted">{{ policies[d.role.permissionPolicy] }}</span>
-      </header>
-
-      <div class="field">
-        <label for="layers-description">Description</label>
-        <input id="layers-description" [(ngModel)]="f.description" [disabled]="!canEdit" />
-      </div>
-
-      <h3>Modules visibles</h3>
-      <p class="edu-muted">
-        Ce choix règle ce que les utilisateurs voient. L'accès aux données reste celui des droits ci-dessous.
-      </p>
-      <div class="check-grid">
-        @for (m of moduleKeys; track m) {
-          <label class="choice">
-            <input
-              type="checkbox"
-              [checked]="f.visibleModules.includes(m)"
-              [disabled]="!canEdit"
-              (change)="toggleModule(m, $any($event.target).checked)"
-            />
-            {{ moduleLabels[m] }}
-          </label>
+      <ul>
+        @for (r of listedRoles(); track r.id) {
+          <li>
+            <button type="button" [attr.aria-current]="r.id === detail()?.role?.id ? 'true' : null" (click)="open(r)">
+              <span>
+                <strong>{{ r.name }}</strong>
+                <span>{{ policies[r.permissionPolicy] }}</span>
+              </span>
+              @if (r.systemRole) {
+                <span class="badge badge-info">Système</span>
+              }
+            </button>
+          </li>
+        } @empty {
+          <li class="edu-muted">Aucun rôle.</li>
         }
-      </div>
+      </ul>
+    </section>
 
-      <h3>Droits par objet</h3>
-      <div class="table-scroll">
-        <table class="data">
-          <thead>
-            <tr>
-              <th scope="col">Objet</th>
-              <th scope="col">Lire</th>
-              <th scope="col">Modifier</th>
-              <th scope="col">Créer</th>
-              <th scope="col">Supprimer</th>
-              <th scope="col"><span class="visually-hidden">Retirer</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (rule of f.typePermissions; track rule.targetType) {
-              <tr>
-                <td>
-                  {{ entityLabel(rule.targetType) }} <code class="edu-muted">{{ rule.targetType }}</code>
-                </td>
-                <td>
-                  <select
-                    [attr.aria-label]="'Lire : ' + entityLabel(rule.targetType)"
-                    [(ngModel)]="rule.read"
-                    [disabled]="!canEdit"
-                  >
-                    @for (s of stateKeys; track s) {
-                      <option [value]="s">{{ states[s] }}</option>
+    @if (detail(); as d) {
+      @if (form; as f) {
+        <form class="role-form" (ngSubmit)="saveLayers(d)">
+          <section class="role-card">
+            <div class="adm-card-top">
+              <span class="adm-mark" aria-hidden="true"><edu-icon name="shield" /></span>
+              <div>
+                <h2>{{ d.role.name }}</h2>
+                <span>{{ policies[d.role.permissionPolicy] }}</span>
+              </div>
+              @if (d.role.systemRole) {
+                <span class="badge badge-info">Système</span>
+              }
+            </div>
+            <div class="form">
+              <div class="field">
+                <label for="role-edit-name">Nom</label>
+                <input
+                  id="role-edit-name"
+                  name="name"
+                  [(ngModel)]="editName"
+                  [disabled]="!canEdit || d.role.systemRole"
+                  required
+                />
+              </div>
+              <div class="field">
+                <label for="policy-change">Politique par défaut</label>
+                <span class="role-policy">
+                  <select id="policy-change" name="policy" [(ngModel)]="requestedPolicy" [disabled]="!canEdit">
+                    @for (p of policyKeys; track p) {
+                      <option [value]="p">{{ policies[p] }}</option>
                     }
                   </select>
-                </td>
-                <td>
-                  <select
-                    [attr.aria-label]="'Modifier : ' + entityLabel(rule.targetType)"
-                    [(ngModel)]="rule.write"
-                    [disabled]="!canEdit"
-                  >
-                    @for (s of stateKeys; track s) {
-                      <option [value]="s">{{ states[s] }}</option>
-                    }
-                  </select>
-                </td>
-                <td>
-                  <select
-                    [attr.aria-label]="'Créer : ' + entityLabel(rule.targetType)"
-                    [(ngModel)]="rule.create"
-                    [disabled]="!canEdit"
-                  >
-                    @for (s of stateKeys; track s) {
-                      <option [value]="s">{{ states[s] }}</option>
-                    }
-                  </select>
-                </td>
-                <td>
-                  <select
-                    [attr.aria-label]="'Supprimer : ' + entityLabel(rule.targetType)"
-                    [(ngModel)]="rule.delete"
-                    [disabled]="!canEdit"
-                  >
-                    @for (s of stateKeys; track s) {
-                      <option [value]="s">{{ states[s] }}</option>
-                    }
-                  </select>
-                </td>
-                <td>
-                  @if (canEdit) {
-                    <button type="button" class="btn btn-secondary" (click)="removeRule(rule.targetType)">
-                      Retirer
+                  @if (canEdit && requestedPolicy !== d.role.permissionPolicy) {
+                    <button type="button" class="btn btn-secondary" (click)="requestPolicy(d)">
+                      Changer la politique
                     </button>
                   }
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="6" class="edu-muted">Aucun droit particulier : la politique par défaut s'applique.</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      @if (canEdit) {
-        <div class="actions">
-          <label class="visually-hidden" for="new-entity">Objet à ajouter</label>
-          <select id="new-entity" name="newEntity" [(ngModel)]="newEntity">
-            <option value="">Choisir un objet…</option>
-            @for (g of entityGroups; track g.module) {
-              <optgroup [label]="g.module">
-                @for (e of g.entities; track e.code) {
-                  <option [value]="e.code">{{ e.label }}</option>
+                </span>
+              </div>
+              <div class="field field-wide">
+                <label for="layers-description">Description</label>
+                <textarea
+                  id="layers-description"
+                  name="description"
+                  rows="2"
+                  [(ngModel)]="f.description"
+                  [disabled]="!canEdit"
+                ></textarea>
+              </div>
+            </div>
+            <p class="edu-muted">
+              Changer la politique s'applique tout de suite pour un Super Admin, sinon après approbation.
+            </p>
+          </section>
+
+          <section class="role-card">
+            <h3>Permissions</h3>
+            <p class="edu-muted">
+              Activez un module pour l'afficher dans le menu du rôle, puis réglez ses droits. Un point gris suit la
+              politique par défaut, un coche vert autorise, une croix rouge refuse.
+            </p>
+            @for (m of moduleKeys; track m) {
+              <section class="perm-module" [class.is-on]="f.visibleModules.includes(m)">
+                <header>
+                  <label class="perm-switch">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      [checked]="f.visibleModules.includes(m)"
+                      [disabled]="!canEdit"
+                      (change)="toggleModule(m, $any($event.target).checked)"
+                    />
+                    <strong>{{ moduleLabels[m] }}</strong>
+                  </label>
+                  @if (canEdit && f.visibleModules.includes(m)) {
+                    <div class="perm-presets">
+                      <button type="button" class="btn btn-secondary btn-sm" (click)="setModule(m, 'all')">
+                        Tout autoriser
+                      </button>
+                      <button type="button" class="btn btn-secondary btn-sm" (click)="setModule(m, 'read')">
+                        Lecture seule
+                      </button>
+                      <button type="button" class="btn btn-secondary btn-sm" (click)="setModule(m, 'none')">
+                        Par défaut
+                      </button>
+                    </div>
+                  }
+                </header>
+                @if (f.visibleModules.includes(m)) {
+                  <div class="table-scroll">
+                    <table class="perm-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Objet</th>
+                          @for (r of rightKeys; track r) {
+                            <th scope="col">{{ rightLabels[r] }}</th>
+                          }
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (e of objectsOf(m); track e.code) {
+                          <tr>
+                            <th scope="row">{{ e.label }}</th>
+                            @for (r of rightKeys; track r) {
+                              <td>
+                                <button
+                                  type="button"
+                                  class="perm-cell"
+                                  [attr.data-state]="stateOf(f, e.code, r)"
+                                  [disabled]="!canEdit"
+                                  [attr.aria-label]="
+                                    rightLabels[r] + ' : ' + e.label + ', ' + states[stateOf(f, e.code, r)]
+                                  "
+                                  [title]="states[stateOf(f, e.code, r)]"
+                                  (click)="cycleRight(f, e.code, r)"
+                                >
+                                  @switch (stateOf(f, e.code, r)) {
+                                    @case ('ALLOW') {
+                                      <edu-icon name="approve" />
+                                    }
+                                    @case ('DENY') {
+                                      <edu-icon name="close" />
+                                    }
+                                    @default {
+                                      <span aria-hidden="true"></span>
+                                    }
+                                  }
+                                </button>
+                              </td>
+                            }
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
                 }
-              </optgroup>
+              </section>
             }
-          </select>
-          <button type="button" class="btn btn-secondary" (click)="addRule()" [disabled]="!newEntity.trim()">
-            Ajouter un droit
-          </button>
-        </div>
-      }
+          </section>
 
-      <h3>Actions interdites</h3>
-      <div class="field">
-        <label for="denied">Noms des actions, séparés par des virgules</label>
-        <input id="denied" [(ngModel)]="f.deniedActions" [disabled]="!canEdit" placeholder="Payer, Annuler paiements" />
-      </div>
+          <section class="role-card">
+            <h3>Actions interdites</h3>
+            <p class="edu-muted">Les boutons correspondants sont masqués pour ce rôle.</p>
+            <div class="role-modules">
+              @for (a of deniableActions; track a) {
+                <label [class.on]="isDenied(f, a)">
+                  <input
+                    type="checkbox"
+                    [checked]="isDenied(f, a)"
+                    [disabled]="!canEdit"
+                    (change)="toggleDenied(f, a, $any($event.target).checked)"
+                  />
+                  {{ a }}
+                </label>
+              }
+            </div>
+          </section>
 
-      @if (canEdit) {
-        <div class="actions">
-          <button type="button" class="btn" (click)="saveLayers(d)">Enregistrer le rôle</button>
-        </div>
-
-        <h3>Politique par défaut</h3>
-        <div class="actions">
-          <label class="visually-hidden" for="policy-change">Nouvelle politique</label>
-          <select id="policy-change" [(ngModel)]="requestedPolicy">
-            @for (p of policyKeys; track p) {
-              <option [value]="p">{{ policies[p] }}</option>
+          <div class="role-card role-foot">
+            @if (canDelete && !d.role.systemRole) {
+              <button type="button" class="btn btn-danger" (click)="removeRole(d.role)">
+                <edu-icon name="trash" /> Supprimer
+              </button>
             }
-          </select>
-          <button
-            type="button"
-            class="btn btn-secondary"
-            (click)="requestPolicy(d)"
-            [disabled]="requestedPolicy === d.role.permissionPolicy"
-          >
-            Demander le changement
-          </button>
-          <span class="edu-muted">Un second Super Admin doit l'approuver.</span>
-        </div>
+            <span class="toolbar-spacer"></span>
+            <button type="button" class="btn btn-secondary" (click)="editing.set(false)">
+              {{ canEdit ? 'Annuler' : 'Fermer' }}
+            </button>
+            @if (canEdit) {
+              <button type="submit" class="btn" [disabled]="!editName.trim()">Enregistrer le rôle</button>
+            }
+          </div>
+        </form>
       }
-    </section>
-  }
+    }
+  </div>
+} @else {
+  <section class="list-panel" aria-label="Liste des rôles">
+    <edu-filter-bar [fields]="filterFields" [(values)]="filters" placeholder="Rechercher un rôle">
+      <span class="filter-result">{{ shown().length }} sur {{ roles().length }}</span>
+    </edu-filter-bar>
+    <ul class="adm-cards">
+      @for (role of shown(); track role.id) {
+        <li class="adm-card" [class.is-current]="role.administrative">
+          <div class="adm-card-top">
+            <span class="adm-mark" aria-hidden="true"><edu-icon name="shield" /></span>
+            <div>
+              <h2>{{ role.name }}</h2>
+              <span>{{ role.description || 'Sans description' }}</span>
+            </div>
+            <span class="badge" [class.badge-info]="!role.systemRole">{{
+              role.systemRole ? 'Système' : 'Personnalisé'
+            }}</span>
+          </div>
+          <dl class="adm-facts">
+            <div>
+              <dt>Comptes</dt>
+              <dd>{{ role.members ?? '—' }}</dd>
+            </div>
+            <div>
+              <dt>Politique</dt>
+              <dd>{{ policies[role.permissionPolicy] }}</dd>
+            </div>
+            @if (role.administrative) {
+              <div>
+                <dt>Administratif</dt>
+                <dd>Oui</dd>
+              </div>
+            }
+          </dl>
+          <edu-row-actions [actions]="roleActions(role)" [of]="role.name" />
+        </li>
+      } @empty {
+        <li><edu-empty-state icon="shield" title="Aucun rôle" /></li>
+      }
+    </ul>
+  </section>
 }
+
+<edu-modal icon="plus" title="Nouveau rôle" [(open)]="creating">
+  <form id="new-role-form" class="form" (ngSubmit)="createRole()">
+    <div class="field">
+      <label for="role-name">Nom</label><input id="role-name" name="name" [(ngModel)]="newRole.name" required />
+    </div>
+    <div class="field">
+      <label for="role-policy">Politique par défaut</label>
+      <select id="role-policy" name="policy" [(ngModel)]="newRole.permissionPolicy">
+        @for (p of policyKeys; track p) {
+          <option [value]="p">{{ policies[p] }}</option>
+        }
+      </select>
+    </div>
+    <div class="field field-wide">
+      <label for="role-description">Description</label
+      ><input id="role-description" name="description" [(ngModel)]="newRole.description" />
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="creating.set(false)">Annuler</button>
+    <button type="submit" class="btn" form="new-role-form" [disabled]="!newRole.name">Créer le rôle</button>
+  </div>
+</edu-modal>

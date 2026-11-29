@@ -1,5 +1,6 @@
 package tn.tekup.unitek.stages.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -14,6 +15,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** Session de soutenance. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "defense_session", schema = "stages")
 public class DefenseSession extends TenantEntity {
 

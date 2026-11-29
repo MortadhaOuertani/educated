@@ -1,5 +1,7 @@
 package tn.tekup.unitek.emploidutemps.service;
 
+import java.util.Set;
+import java.util.HashSet;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -34,9 +36,12 @@ import tn.tekup.unitek.parametrage.api.AcademicPeriodInfo;
 import tn.tekup.unitek.parametrage.api.ParametrageDirectory;
 import tn.tekup.unitek.parametrage.api.PeriodPart;
 import tn.tekup.unitek.parametrage.api.SchoolClassInfo;
+import tn.tekup.unitek.pedagogie.api.AssignmentTeacherChanged;
 import tn.tekup.unitek.pedagogie.api.MakeUpConfirmed;
 import tn.tekup.unitek.pedagogie.api.TeachingAssignmentInfo;
 import tn.tekup.unitek.pedagogie.api.TeachingDirectory;
+import tn.tekup.unitek.emploidutemps.domain.CalendarClosure;
+import tn.tekup.unitek.emploidutemps.domain.CalendarClosureRepository;
 import tn.tekup.unitek.shared.domain.SessionType;
 import tn.tekup.unitek.shared.web.BusinessRuleException;
 import tn.tekup.unitek.shared.web.NotFoundException;
@@ -50,8 +55,18 @@ import tn.tekup.unitek.shared.tenant.TenantContext;
 @Transactional
 public class TimetableService {
 
+    /**
+     * A slot to add; {@code weeks} limits it to some weeks of the semester (null or empty = every week). With
+     * {@code shareWeeks} it may sit at the same time as another slot of the class: they alternate (one week out of
+     * two), the weeks being given when the timetable is spread over the semester.
+     */
     public record SlotData(UUID teachingAssignmentId, UUID roomId, DayOfWeek dayOfWeek, LocalTime startTime,
-            LocalTime endTime, WeekPattern weekPattern, String timeSlotCode) {
+            LocalTime endTime, WeekPattern weekPattern, String timeSlotCode, List<Integer> weeks, boolean shareWeeks) {
+
+        public SlotData(UUID teachingAssignmentId, UUID roomId, DayOfWeek dayOfWeek, LocalTime startTime,
+                LocalTime endTime, WeekPattern weekPattern, String timeSlotCode) {
+            this(teachingAssignmentId, roomId, dayOfWeek, startTime, endTime, weekPattern, timeSlotCode, null, false);
+        }
     }
 
     /** A standard time slot (S1, S2...). A null order puts it last. */
@@ -66,10 +81,13 @@ public class TimetableService {
     private final ParametrageDirectory parametrage;
     private final TeachingDirectory teaching;
     private final ApplicationEventPublisher events;
+    private final CalendarClosureRepository closures;
 
     public TimetableService(TimetableRepository timetables, TimetableSlotRepository slots,
             SessionOccurrenceRepository sessions, TimeSlotTemplateRepository timeSlots,
-            ParametrageDirectory parametrage, TeachingDirectory teaching, ApplicationEventPublisher events) {
+            ParametrageDirectory parametrage, TeachingDirectory teaching, ApplicationEventPublisher events,
+            CalendarClosureRepository closures) {
+        this.closures = closures;
         this.timetables = timetables;
         this.slots = slots;
         this.sessions = sessions;
@@ -135,11 +153,24 @@ public class TimetableService {
     }
 
     @Transactional(readOnly = true)
+    public List<Timetable> timetablesOfPeriod(UUID academicPeriodId) {
+        return timetables.findAllByAcademicPeriodIdOrderByCreatedAtDesc(academicPeriodId);
+    }
+
     public List<Timetable> timetablesOfClass(UUID schoolClassId) {
         return timetables.findAllBySchoolClassIdOrderByCreatedAtDesc(schoolClassId);
     }
 
     public Timetable create(UUID schoolClassId, UUID academicPeriodId, String name) {
+        return create(schoolClassId, academicPeriodId, name, null, null);
+    }
+
+    /**
+     * Creates a draft version. Its calendar (validFrom - validTo) defaults to the whole period and must stay inside
+     * it: publishing only fills the weeks of that calendar.
+     */
+    public Timetable create(UUID schoolClassId, UUID academicPeriodId, String name, LocalDate validFrom,
+            LocalDate validTo) {
         SchoolClassInfo schoolClass = parametrage.findSchoolClass(schoolClassId)
                 .orElseThrow(() -> new NotFoundException("SchoolClass", schoolClassId));
         AcademicPeriodInfo period = parametrage.findAcademicPeriod(academicPeriodId)
@@ -151,13 +182,49 @@ public class TimetableService {
         timetable.setSchoolClassId(schoolClassId);
         timetable.setAcademicPeriodId(academicPeriodId);
         timetable.setName(name != null ? name : schoolClass.code() + " - " + period.code());
-        timetable.setValidFrom(period.startDate());
-        timetable.setValidTo(period.endDate());
+        setCalendar(timetable, period, validFrom, validTo);
         timetable.setStatus(TimetableStatus.DRAFT);
         timetable.setGenerationMode(GenerationMode.MANUAL);
         timetable.setVersionNumber((int) timetables.countBySchoolClassIdAndAcademicPeriodId(schoolClassId,
                 academicPeriodId) + 1);
         return timetables.save(timetable);
+    }
+
+    /** Renames a draft version or changes its calendar (dates inside its period). */
+    public Timetable update(UUID timetableId, String name, LocalDate validFrom, LocalDate validTo) {
+        Timetable timetable = draft(timetableId);
+        AcademicPeriodInfo period = parametrage.findAcademicPeriod(timetable.getAcademicPeriodId())
+                .orElseThrow(() -> new NotFoundException("AcademicPeriod", timetable.getAcademicPeriodId()));
+        if (name != null && !name.isBlank()) {
+            timetable.setName(name.strip());
+        }
+        setCalendar(timetable, period, validFrom, validTo);
+        return timetable;
+    }
+
+    private static void setCalendar(Timetable timetable, AcademicPeriodInfo period, LocalDate validFrom,
+            LocalDate validTo) {
+        LocalDate from = validFrom != null ? validFrom : period.startDate();
+        LocalDate to = validTo != null ? validTo : period.endDate();
+        if (from.isAfter(to)) {
+            throw new BusinessRuleException("timetable.dates", "The calendar ends before it starts.");
+        }
+        if (from.isBefore(period.startDate()) || to.isAfter(period.endDate())) {
+            throw new BusinessRuleException("timetable.datesOutsidePeriod",
+                    "The calendar must stay inside the period (" + period.startDate() + " - " + period.endDate()
+                            + ").");
+        }
+        timetable.setValidFrom(from);
+        timetable.setValidTo(to);
+    }
+
+    /** All the sessions between two dates (the whole establishment). */
+    @Transactional(readOnly = true)
+    public List<SessionOccurrence> sessionsBetween(LocalDate from, LocalDate to) {
+        if (from.plusDays(62).isBefore(to)) {
+            throw new BusinessRuleException("sessions.rangeTooLong", "Ask for 62 days at most.");
+        }
+        return sessions.findAllBySessionDateBetweenOrderBySessionDateAscStartTimeAsc(from, to);
     }
 
     /** Adds a weekly slot. Rejected when the class, the teacher or the room is already busy at that time. */
@@ -182,14 +249,19 @@ public class TimetableService {
         if (data.roomId() != null && parametrage.findRoom(data.roomId()).isEmpty()) {
             throw new NotFoundException("Room", data.roomId());
         }
+        java.util.Set<Integer> weeks = data.weeks() == null ? java.util.Set.of()
+                : new java.util.TreeSet<>(data.weeks());
+        if (weeks.stream().anyMatch(w -> w == null || w < 1 || w > 60)) {
+            throw new BusinessRuleException("slot.weeks", "Week numbers go from 1 to the number of weeks of the semester.");
+        }
 
         for (TimetableSlot other : slots.findOverlapping(timetable.getAcademicPeriodId(), data.dayOfWeek(), start, end)) {
-            if (!weeksOverlap(pattern, other.getWeekPattern())) {
+            if (!weeksOverlap(pattern, other.getWeekPattern()) || !sameWeeks(weeks, other.weekNumbers())) {
                 continue;
             }
             boolean sameTimetable = other.getTimetable().getId().equals(timetable.getId());
             boolean otherClass = !other.getTimetable().getSchoolClassId().equals(timetable.getSchoolClassId());
-            if (sameTimetable) {
+            if (sameTimetable && !data.shareWeeks()) {
                 throw conflict("The class already has a session at this time.");
             }
             if (otherClass && assignment.teacherId() != null && assignment.teacherId().equals(other.getTeacherId())) {
@@ -210,17 +282,77 @@ public class TimetableService {
         slot.setStartTime(start);
         slot.setEndTime(end);
         slot.setWeekPattern(pattern);
+        slot.setWeeks(weeks.isEmpty() ? null
+                : weeks.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
         slot.setTimeSlotTemplate(template);
         timetable.getSlots().add(slot);
         return slots.save(slot);
     }
 
+    /**
+     * Sets the weeks of the draft's slots at once (the timetable spread over 7 or 14 weeks). Slots of the class at
+     * the same time must not share a week.
+     */
+    public Timetable setSlotWeeks(UUID timetableId, java.util.Map<UUID, List<Integer>> weeksBySlot) {
+        Timetable timetable = draft(timetableId);
+        for (var entry : weeksBySlot.entrySet()) {
+            TimetableSlot slot = timetable.getSlots().stream().filter(s -> s.getId().equals(entry.getKey())).findFirst()
+                    .orElseThrow(() -> new NotFoundException("TimetableSlot", entry.getKey()));
+            java.util.Set<Integer> weeks = entry.getValue() == null ? java.util.Set.of()
+                    : new java.util.TreeSet<>(entry.getValue());
+            if (weeks.stream().anyMatch(w -> w == null || w < 1 || w > 60)) {
+                throw new BusinessRuleException("slot.weeks",
+                        "Week numbers go from 1 to the number of weeks of the semester.");
+            }
+            slot.setWeekPattern(WeekPattern.EVERY_WEEK);
+            slot.setWeeks(weeks.isEmpty() ? null
+                    : weeks.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
+        }
+        List<TimetableSlot> all = timetable.getSlots();
+        for (int i = 0; i < all.size(); i++) {
+            for (int j = i + 1; j < all.size(); j++) {
+                TimetableSlot a = all.get(i);
+                TimetableSlot b = all.get(j);
+                boolean sameTime = a.getDayOfWeek() == b.getDayOfWeek() && a.getStartTime().isBefore(b.getEndTime())
+                        && b.getStartTime().isBefore(a.getEndTime());
+                if (sameTime && sameWeeks(a.weekNumbers(), b.weekNumbers())) {
+                    throw new BusinessRuleException("slot.weeksOverlap",
+                            "Two sessions of the class are at the same time on the same week.");
+                }
+            }
+        }
+        return timetable;
+    }
+
     public void removeSlot(UUID timetableId, UUID slotId) {
         Timetable timetable = draft(timetableId);
+        if (sessions.existsBySlot_Id(slotId)) {
+            throw new BusinessRuleException("slot.published",
+                    "This session is already published: cancel its sessions in the calendar instead.");
+        }
         boolean removed = timetable.getSlots().removeIf(slot -> slot.getId().equals(slotId));
         if (!removed) {
             throw new NotFoundException("TimetableSlot", slotId);
         }
+    }
+
+    /**
+     * Takes a published timetable back to draft. Its sessions after today are removed, so that publishing it again
+     * creates them anew; past and cancelled sessions stay, and so do those a teacher asked to make up.
+     */
+    public Timetable unpublish(UUID timetableId) {
+        Timetable timetable = timetable(timetableId);
+        if (timetable.getStatus() != TimetableStatus.PUBLISHED) {
+            throw new BusinessRuleException("timetable.notPublished", "This timetable is not published.");
+        }
+        List<SessionOccurrence> coming = sessions.findAllBySlot_Timetable_IdAndStatusAndSessionDateGreaterThanEqual(
+                timetableId, OccurrenceStatus.SCHEDULED, LocalDate.now().plusDays(1));
+        List<UUID> ids = coming.stream().map(SessionOccurrence::getId).toList();
+        Set<UUID> kept = new HashSet<>(teaching.sessionsWithMakeUp(ids));
+        sessions.findAllByMakeUpOf_IdIn(ids).forEach(s -> kept.add(s.getMakeUpOf().getId()));
+        sessions.deleteAll(coming.stream().filter(s -> !kept.contains(s.getId())).toList());
+        timetable.setStatus(TimetableStatus.DRAFT);
+        return timetable;
     }
 
     /**
@@ -248,6 +380,9 @@ public class TimetableService {
             sessionTypes.put(slot.getId(), teaching.findAssignment(slot.getTeachingAssignmentId())
                     .map(TeachingAssignmentInfo::sessionType).orElse(SessionType.LECTURE));
         }
+        // Public holidays and vacations of the university calendar get no session.
+        List<CalendarClosure> closed = closures.findAllByArchivedAtIsNullAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+                period.endDate(), period.startDate());
         for (int week : targetWeeks(period, part, weeks)) {
             LocalDate monday = PeriodPart.weekStart(period.startDate(), week);
             LocalDate from = max(max(monday, timetable.getValidFrom()), floor);
@@ -257,18 +392,27 @@ public class TimetableService {
             }
             List<SessionOccurrence> existing = sessions.findAllBySchoolClassIdAndSessionDateBetweenOrderBySessionDateAscStartTimeAsc(
                     timetable.getSchoolClassId(), from, to).stream()
-                    .filter(s -> s.getStatus() == OccurrenceStatus.SCHEDULED && !s.isMakeUp() && s.getSlot() != null)
+                    .filter(s -> !s.isMakeUp() && s.getSlot() != null)
                     .toList();
-            if (existing.stream().anyMatch(s -> s.getSlot().getTimetable().getId().equals(timetable.getId()))) {
-                continue; // this week already follows this timetable
-            }
+            // Sessions this timetable already created (a session published on its own, or an earlier publication)
+            // are kept as they are, cancelled ones included; only the other versions' sessions are replaced.
+            java.util.Set<String> done = new java.util.HashSet<>();
             for (SessionOccurrence session : existing) {
-                session.setStatus(OccurrenceStatus.CANCELLED);
-                session.setCancellationReason("Remplacé par une nouvelle version de l'emploi du temps");
+                if (session.getSlot().getTimetable().getId().equals(timetable.getId())) {
+                    done.add(session.getSlot().getId() + "@" + session.getSessionDate());
+                } else if (session.getStatus() == OccurrenceStatus.SCHEDULED) {
+                    session.setStatus(OccurrenceStatus.CANCELLED);
+                    session.setCancellationReason("Remplacé par une nouvelle version de l'emploi du temps");
+                }
             }
             for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
+                LocalDate day = date;
+                if (closed.stream().anyMatch(c -> c.covers(day))) {
+                    continue;
+                }
                 for (TimetableSlot slot : timetable.getSlots()) {
-                    if (slot.getDayOfWeek() == date.getDayOfWeek() && takesPlace(slot.getWeekPattern(), date)) {
+                    if (slot.getDayOfWeek() == date.getDayOfWeek() && takesPlace(slot.getWeekPattern(), date)
+                            && slot.coversWeek(week) && !done.contains(slot.getId() + "@" + date)) {
                         sessions.save(occurrence(slot, date, sessionTypes.get(slot.getId())));
                     }
                 }
@@ -286,6 +430,55 @@ public class TimetableService {
         timetable.setStatus(TimetableStatus.PUBLISHED);
         timetable.setGeneratedAt(Instant.now());
         return timetable;
+    }
+
+    /**
+     * Publishes one session of a draft on its own: creates its sessions over the timetable's calendar and the
+     * session's weeks (days off skipped, days already created kept), without publishing the rest of the draft nor
+     * replacing the published version. A later publication of the whole draft does not create them twice.
+     *
+     * @return the number of sessions created
+     */
+    public int publishSlot(UUID timetableId, UUID slotId) {
+        Timetable timetable = draft(timetableId);
+        TimetableSlot slot = timetable.getSlots().stream().filter(s -> s.getId().equals(slotId)).findFirst()
+                .orElseThrow(() -> new NotFoundException("TimetableSlot", slotId));
+        AcademicPeriodInfo period = parametrage.findAcademicPeriod(timetable.getAcademicPeriodId())
+                .orElseThrow(() -> new NotFoundException("AcademicPeriod", timetable.getAcademicPeriodId()));
+        LocalDate floor = timetables.findAllBySchoolClassIdAndAcademicPeriodIdAndStatus(timetable.getSchoolClassId(),
+                timetable.getAcademicPeriodId(), TimetableStatus.PUBLISHED).isEmpty() ? timetable.getValidFrom()
+                        : LocalDate.now();
+        SessionType sessionType = teaching.findAssignment(slot.getTeachingAssignmentId())
+                .map(TeachingAssignmentInfo::sessionType).orElse(SessionType.LECTURE);
+        List<CalendarClosure> closed = closures.findAllByArchivedAtIsNullAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+                period.endDate(), period.startDate());
+        java.util.Set<LocalDate> done = new java.util.HashSet<>();
+        sessions.findAllBySchoolClassIdAndSessionDateBetweenOrderBySessionDateAscStartTimeAsc(
+                timetable.getSchoolClassId(), timetable.getValidFrom(), timetable.getValidTo()).stream()
+                .filter(s -> s.getSlot() != null && s.getSlot().getId().equals(slotId))
+                .forEach(s -> done.add(s.getSessionDate()));
+        int created = 0;
+        for (int week : targetWeeks(period, null, null)) {
+            if (!slot.coversWeek(week)) {
+                continue;
+            }
+            LocalDate monday = PeriodPart.weekStart(period.startDate(), week);
+            LocalDate from = max(max(monday, timetable.getValidFrom()), floor);
+            LocalDate to = min(monday.plusDays(6), timetable.getValidTo());
+            for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
+                LocalDate day = date;
+                if (date.getDayOfWeek() == slot.getDayOfWeek() && takesPlace(slot.getWeekPattern(), date)
+                        && !done.contains(date) && closed.stream().noneMatch(c -> c.covers(day))) {
+                    sessions.save(occurrence(slot, date, sessionType));
+                    created++;
+                }
+            }
+        }
+        if (created == 0) {
+            throw new BusinessRuleException("slot.nothingToPublish",
+                    "This session has no new date to publish (already published, past, or on days off).");
+        }
+        return created;
     }
 
     /** Weeks of the semester to fill: the given weeks, a part (P1, P2) or every week of the semester. */
@@ -339,6 +532,16 @@ public class TimetableService {
     @Transactional(readOnly = true)
     public List<SessionOccurrence> sessionsOfTeacher(UUID teacherId, LocalDate from, LocalDate to) {
         return sessions.findAllByTeacherIdAndSessionDateBetweenOrderBySessionDateAscStartTimeAsc(teacherId, from, to);
+    }
+
+    /** Gives the scheduled sessions of an assignment (between the dates, null = no limit) to its new teacher. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void reassignTeacher(AssignmentTeacherChanged event) {
+        sessions.findAllByTeachingAssignmentIdIn(List.of(event.teachingAssignmentId())).stream()
+                .filter(o -> o.getStatus() == OccurrenceStatus.SCHEDULED)
+                .filter(o -> event.from() == null || !o.getSessionDate().isBefore(event.from()))
+                .filter(o -> event.to() == null || !o.getSessionDate().isAfter(event.to()))
+                .forEach(o -> o.setTeacherId(event.teacherId()));
     }
 
     /** Called after a make-up request is confirmed in the pedagogie module (own transaction, after its commit). */
@@ -397,6 +600,11 @@ public class TimetableService {
         boolean oddAndEven = (a == WeekPattern.ODD_WEEKS && b == WeekPattern.EVEN_WEEKS)
                 || (a == WeekPattern.EVEN_WEEKS && b == WeekPattern.ODD_WEEKS);
         return !oddAndEven;
+    }
+
+    /** Whether two week limits share a week (an empty limit means every week). */
+    private static boolean sameWeeks(java.util.Set<Integer> a, java.util.Set<Integer> b) {
+        return a.isEmpty() || b.isEmpty() || a.stream().anyMatch(b::contains);
     }
 
     private static boolean takesPlace(WeekPattern pattern, LocalDate date) {

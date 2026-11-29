@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.SQLRestriction;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -12,6 +13,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** Demande d'absence apprenant (justification). */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "student_absence_request", schema = "assiduite")
 public class StudentAbsenceRequest extends TenantEntity {
 

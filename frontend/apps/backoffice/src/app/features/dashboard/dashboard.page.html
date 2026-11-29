@@ -1,137 +1,152 @@
-<section class="welcome">
-  <div>
-    <p>Bonjour,</p>
-    <h1 class="welcome-name">{{ session.displayName() }}</h1>
-    <p class="welcome-detail">{{ today | date: 'EEEE d MMMM y' }} · espace de gestion de l'établissement.</p>
+<header class="home-head">
+  <div class="home-title">
+    <span class="edu-muted">{{ today | date: 'EEEE d MMMM y' }} · {{ session.displayName() }}</span>
+    <h1>{{ headline() }}</h1>
   </div>
-  <edu-welcome-art />
+  @if (students() !== null) {
+    <a class="home-figure" routerLink="/apprenants">
+      <strong>{{ students() }} apprenants</strong>
+      @if (attention(); as a) {
+        <span
+          >Absence 7 j : {{ a.absencePercent | number: '1.0-1' }} % · seuil
+          {{ a.atRiskPercent | number: '1.0-0' }} %</span
+        >
+      }
+    </a>
+  }
+  @if (teachers() !== null) {
+    <a class="home-figure" routerLink="/pedagogie">
+      <strong>{{ teachers() }} enseignants</strong>
+      @if (attention(); as a) {
+        <span>Appels faits : {{ callsPercent() ?? '—' }} % · {{ a.callsNotDone }} non faits</span>
+      }
+    </a>
+  }
+</header>
+
+<section class="home-filters" aria-label="Filtres">
+  <div class="home-modules" role="group" aria-label="Module">
+    @for (m of modules(); track m.label) {
+      <button
+        type="button"
+        [attr.aria-pressed]="module() === m.label"
+        (click)="module.set(module() === m.label ? '' : m.label)"
+      >
+        <span class="home-module-line">
+          <span>{{ m.label }}</span>
+          <strong>{{ m.critical + m.watch + m.info }}</strong>
+        </span>
+        @if (m.critical > 0) {
+          <span class="home-critical">{{ m.critical }} critique{{ m.critical > 1 ? 's' : '' }}</span>
+        } @else if (m.watch > 0) {
+          <span class="home-watch">{{ m.watch }} à surveiller</span>
+        } @else {
+          <span class="home-calm">Rien d'urgent</span>
+        }
+      </button>
+    }
+  </div>
+  <div class="home-filter-line">
+    <div class="search-input">
+      <edu-icon name="search" />
+      <input
+        type="search"
+        aria-label="Rechercher un point à traiter"
+        placeholder="Rechercher un point à traiter"
+        [value]="query()"
+        (input)="query.set($any($event.target).value)"
+      />
+    </div>
+    <div class="home-levels" role="group" aria-label="Urgence">
+      @for (chip of severityChips; track chip.value) {
+        <button type="button" [attr.aria-pressed]="severity() === chip.value" (click)="severity.set(chip.value)">
+          {{ counts()[chip.value] }} {{ chip.label }}
+        </button>
+      }
+    </div>
+    @if (module() || query() || severity() !== 'all') {
+      <button type="button" class="filter-reset" (click)="clear()">Effacer les filtres</button>
+    }
+  </div>
 </section>
 
-<div class="stat-row">
-  @if (students() !== null) {
-    <a class="stat-card" routerLink="/apprenants">
-      <span class="icon-box tone-blue"><edu-icon name="users" /></span>
-      <span class="stat-text">
-        <span class="stat-label">Apprenants</span>
-        <span class="stat-value">{{ students() }}</span>
-        <span class="stat-hint edu-muted">Inscrits</span>
-      </span>
-    </a>
-  }
-  @if (pendingRequests() !== null) {
-    <a class="stat-card" routerLink="/demandes">
-      <span class="icon-box tone-violet"><edu-icon name="file" /></span>
-      <span class="stat-text">
-        <span class="stat-label">Demandes</span>
-        <span class="stat-value">{{ pendingRequests() }}</span>
-        <span class="stat-hint edu-muted">À traiter</span>
-      </span>
-    </a>
-  }
-  @if (absenceRequests() !== null) {
-    <a class="stat-card" routerLink="/assiduite">
-      <span class="icon-box tone-red"><edu-icon name="check" /></span>
-      <span class="stat-text">
-        <span class="stat-label">Justificatifs</span>
-        <span class="stat-value">{{ absenceRequests() }}</span>
-        <span class="stat-hint edu-muted">En attente</span>
-      </span>
-    </a>
-  }
-  @if (overdue() !== null) {
-    <a class="stat-card" routerLink="/finances">
-      <span class="icon-box tone-amber"><edu-icon name="wallet" /></span>
-      <span class="stat-text">
-        <span class="stat-label">Impayés</span>
-        <span class="stat-value">{{ overdue() }}</span>
-        <span class="stat-hint edu-muted">Échéances en retard</span>
-      </span>
-    </a>
-  }
-  @if (internships() !== null) {
-    <a class="stat-card" routerLink="/stages">
-      <span class="icon-box tone-green"><edu-icon name="briefcase" /></span>
-      <span class="stat-text">
-        <span class="stat-label">Stages</span>
-        <span class="stat-value">{{ internships() }}</span>
-        <span class="stat-hint edu-muted">À valider</span>
-      </span>
-    </a>
-  }
+<h2 id="todo-title" class="home-todo">À traiter</h2>
+<div class="home-grid">
+  <section class="home-points" aria-labelledby="todo-title">
+    @for (p of shownPoints(); track p.key) {
+      <button type="button" [attr.aria-pressed]="p.key === selected().key" (click)="chosen.set(p.key)">
+        <strong>{{ p.count }}</strong>
+        <span class="home-point-text">
+          <span>{{ p.title }}</span>
+          <span class="edu-muted">{{ p.detail }}</span>
+        </span>
+        <span [class]="levels[p.severity].badge">{{ levels[p.severity].label }}</span>
+      </button>
+    } @empty {
+      <p class="home-none">{{ points().length > 0 ? 'Aucun point avec ces filtres.' : 'Rien à traiter.' }}</p>
+    }
+  </section>
+
+  <div class="home-side">
+    @if (selected(); as p) {
+      <aside class="home-selected" aria-label="Point choisi">
+        <span [class]="levels[p.severity].badge">{{ levels[p.severity].label }}</span>
+        <div class="home-selected-title">
+          <strong>{{ p.count }}</strong>
+          <h2>{{ p.title }}</h2>
+        </div>
+        <p>{{ p.detail }}</p>
+        <a class="btn" [routerLink]="p.link">Traiter</a>
+        <div class="home-selected-foot">
+          <span>{{ position() }} sur {{ shownPoints().length }}</span>
+          @if (shownPoints().length > 1) {
+            <button type="button" class="btn home-next" (click)="next()">Point suivant</button>
+          }
+        </div>
+      </aside>
+    }
+  </div>
 </div>
 
-<div class="panel-grid">
-  @if (pendingRequests() !== null) {
-    <section class="panel" aria-labelledby="requests-title">
-      <div class="panel-head">
-        <h2 id="requests-title">Demandes de documents à traiter</h2>
-        <a routerLink="/demandes">Toutes les demandes</a>
-      </div>
-      @if (waitingRequests().length === 0) {
-        <div class="panel-body">
-          <edu-empty-state title="Aucune demande en attente." />
-        </div>
-      } @else {
-        <table class="data">
-          <thead>
-            <tr>
-              <th scope="col">Apprenant</th>
-              <th scope="col">Document</th>
-              <th scope="col" class="hide-phone">Demandée le</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (r of waitingRequests(); track r.id) {
-              <tr>
-                <td>
-                  <a [routerLink]="['/apprenants', r.studentId]">{{ r.studentName ?? r.matricule }}</a>
-                  <span class="edu-muted"> · {{ r.matricule }}</span>
-                </td>
-                <td>{{ r.documentType.label.fr ?? r.documentType.code }}</td>
-                <td class="hide-phone">{{ r.requestedAt | date: 'dd/MM/yyyy' }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      }
-    </section>
-  }
-
-  <section class="panel" aria-labelledby="news-title">
+@if (chartLabels().length > 0) {
+  <section class="panel home-chart" aria-labelledby="stats-title">
     <div class="panel-head">
+      <h2 id="stats-title">Assiduité, six derniers mois</h2>
+      <a routerLink="/pilotage-absences">Pilotage des absences</a>
+    </div>
+    <div class="panel-body">
+      @for (s of chartSeries(); track s.name) {
+        <edu-line-chart [labels]="chartLabels()" [series]="[s]" [caption]="s.name + ', par mois'" />
+      }
+    </div>
+  </section>
+}
+
+<div class="home-foot">
+  <section aria-labelledby="news-title">
+    <div class="home-foot-head">
       <h2 id="news-title">Annonces</h2>
       @if (session.can('News', 'READ')) {
-        <a routerLink="/communication">Gérer</a>
+        <a routerLink="/communication">Tout voir</a>
       }
     </div>
     @for (n of news(); track n.id) {
-      <div class="panel-item">
-        <span class="icon-box is-small tone-blue"><edu-icon name="megaphone" /></span>
-        <div>
-          <p class="panel-item-title">{{ n.title }}</p>
-          <p class="panel-item-date">{{ n.publishedAt | date: 'dd/MM/yyyy' }}</p>
-        </div>
+      <div class="home-news">
+        <strong>{{ n.title }}</strong>
+        <span class="edu-muted">Publiée le {{ n.publishedAt | date: 'd MMM y' }}</span>
       </div>
     } @empty {
-      <div class="panel-body">
-        <edu-empty-state title="Aucune annonce publiée." />
-      </div>
+      <edu-empty-state icon="megaphone" title="Aucune annonce publiée" />
     }
   </section>
-</div>
-
-@if (shortcuts().length > 0) {
-  <section class="panel" aria-labelledby="quick-title">
-    <div class="panel-head">
-      <h2 id="quick-title">Accès rapide</h2>
-    </div>
-    <nav class="quick-grid is-wide" aria-labelledby="quick-title">
-      @for (item of shortcuts(); track item.link; let i = $index) {
-        <a [routerLink]="item.link">
-          <span class="icon-box" [class]="tones[i % tones.length]"><edu-icon [name]="item.icon ?? 'grid'" /></span>
-          {{ item.label }}
-        </a>
-      }
+  @if (shortcuts().length > 0) {
+    <nav aria-labelledby="quick-title">
+      <div class="home-foot-head"><h2 id="quick-title">Accès rapide</h2></div>
+      <div class="home-quick">
+        @for (item of shortcuts(); track item.link) {
+          <a [routerLink]="item.link">{{ item.label }}</a>
+        }
+      </div>
     </nav>
-  </section>
-}
+  }
+</div>

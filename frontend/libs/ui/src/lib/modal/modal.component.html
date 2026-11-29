@@ -1,0 +1,34 @@
+<dialog
+  #dialog
+  class="edu-modal"
+  tabindex="-1"
+  [class.edu-modal-wide]="size() === 'wide'"
+  [class.edu-modal-xl]="size() === 'xl'"
+  [attr.aria-labelledby]="titleId"
+  (cancel)="$event.preventDefault(); open.set(false)"
+  (click)="onBackdrop($event)"
+  (keydown.escape)="open.set(false)"
+>
+  <header class="edu-modal-head">
+    @if (icon(); as name) {
+      <span class="edu-modal-icon" [class.edu-modal-icon-danger]="tone() === 'danger'" aria-hidden="true"
+        ><edu-icon [name]="name"
+      /></span>
+    }
+    <div class="edu-modal-titles">
+      <h2 [id]="titleId">{{ title() }}</h2>
+      @if (subtitle()) {
+        <p class="edu-modal-subtitle">{{ subtitle() }}</p>
+      }
+    </div>
+    <button type="button" class="icon-btn" (click)="open.set(false)" aria-label="Fermer" title="Fermer">
+      <edu-icon name="close" />
+    </button>
+  </header>
+  <div class="edu-modal-body">
+    <ng-content />
+  </div>
+  <footer class="edu-modal-foot">
+    <ng-content select="[modalFoot]" />
+  </footer>
+</dialog>

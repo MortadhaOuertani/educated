@@ -20,6 +20,8 @@ export interface AccessPoint {
   id: string;
   code: string;
   name: string;
+  siteId?: string | null;
+  active: boolean;
 }
 
 export interface AccessEvent {

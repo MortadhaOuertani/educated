@@ -1,10 +1,15 @@
-<h1>Assiduité</h1>
-@if (policy(); as p) {
-  <p class="edu-muted">
-    Règles : à risque à partir de {{ p.atRiskPercent }} % d'absences non justifiées, critique à partir de
-    {{ p.criticalPercent }} %. Un appel confirmé reste modifiable {{ p.editWindowHours }} h.
-  </p>
-}
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>{{ title }}</h1>
+    @if (policy(); as p) {
+      <p>
+        À risque à partir de {{ p.atRiskPercent }} % d'absences non justifiées, critique à partir de
+        {{ p.criticalPercent }} %. Un appel confirmé reste modifiable {{ p.editWindowHours }} h.
+      </p>
+    }
+  </div>
+</header>
+
 @if (error()) {
   <p class="edu-error" role="alert">{{ error() }}</p>
 }
@@ -12,124 +17,202 @@
   <p class="edu-success" role="status">{{ notice() }}</p>
 }
 
-<div class="tabs" role="tablist">
-  <button
-    type="button"
-    role="tab"
-    class="tab"
-    [class.active]="tab() === 'requests'"
-    [attr.aria-selected]="tab() === 'requests'"
-    (click)="show('requests')"
-  >
-    Justifications
-    @if (requests().length > 0) {
-      <span class="badge badge-warning">{{ requests().length }}</span>
-    }
-  </button>
-  @if (session.can('AttendanceSheet', 'READ')) {
-    <button
-      type="button"
-      role="tab"
-      class="tab"
-      [class.active]="tab() === 'calls'"
-      [attr.aria-selected]="tab() === 'calls'"
-      (click)="show('calls')"
-    >
-      Feuilles d'appel
-    </button>
-  }
-  @if (session.can('TeacherAttendance', 'READ')) {
-    <button
-      type="button"
-      role="tab"
-      class="tab"
-      [class.active]="tab() === 'hours'"
-      [attr.aria-selected]="tab() === 'hours'"
-      (click)="show('hours')"
-    >
-      Heures des enseignants
-    </button>
-  }
-</div>
-
-@switch (tab()) {
-  @case ('requests') {
-    <table class="data">
-      <thead>
-        <tr>
-          <th scope="col">Apprenant</th>
-          <th scope="col">Période</th>
-          <th scope="col">Motif</th>
-          <th scope="col">Justificatif</th>
-          <th scope="col"><span class="visually-hidden">Décision</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (r of requests(); track r.id) {
-          <tr>
-            <td>
-              {{ r.fullName }} <span class="edu-muted">{{ r.matricule }}</span>
-            </td>
-            <td>{{ r.fromDateTime | date: 'd MMM y, HH:mm' }} → {{ r.toDateTime | date: 'd MMM, HH:mm' }}</td>
-            <td>{{ r.reason }}</td>
-            <td>{{ r.hasProof ? 'Oui' : 'Non' }}</td>
-            <td class="actions">
-              @if (canReview) {
-                <button type="button" class="btn" (click)="review(r, 'APPROVED')">Accepter</button>
-                <button type="button" class="btn btn-danger" (click)="review(r, 'REJECTED')">Refuser</button>
+<section class="list-panel" aria-label="Assiduité">
+  @switch (tab()) {
+    @case ('requests') {
+      <edu-record-views
+        name="justifications"
+        emptyText="Aucune justification à traiter"
+        emptyIcon="file"
+        [rows]="shownRequests()"
+        [card]="requestCard"
+        [views]="['table']"
+      >
+        <edu-filter-bar [fields]="requestFields" [(values)]="requestFilters" placeholder="Rechercher une justification">
+          <span class="filter-result">{{ shownRequests().length }} sur {{ requests().length }}</span>
+        </edu-filter-bar>
+        <div class="table-scroll" recordTable>
+          <table class="data">
+            <thead>
+              <tr>
+                <th scope="col">Apprenant</th>
+                <th scope="col">Période</th>
+                <th scope="col">Motif</th>
+                <th scope="col">Justificatif</th>
+                <th scope="col" class="row-actions-cell">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of shownRequests(); track r.id) {
+                <tr>
+                  <td>
+                    <span class="cell-person-text">
+                      <span>{{ r.fullName }}</span>
+                      <span class="cell-person-detail">{{ r.matricule }}</span>
+                    </span>
+                  </td>
+                  <td>{{ r.fromDateTime | date: 'd MMM y, HH:mm' }} → {{ r.toDateTime | date: 'd MMM, HH:mm' }}</td>
+                  <td>{{ r.reason }}</td>
+                  <td>
+                    @if (r.hasProof) {
+                      <span class="badge badge-success">Fourni</span>
+                    } @else {
+                      <span class="edu-muted">Aucun</span>
+                    }
+                  </td>
+                  <td class="row-actions-cell">
+                    <ng-container *ngTemplateOutlet="justificationsActions; context: { $implicit: r }" />
+                  </td>
+                </tr>
               }
-            </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="5" class="edu-muted">Aucune demande en attente.</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  }
-
-  @case ('calls') {
-    <div class="form">
-      <div class="field">
-        <label for="call-class">Classe</label>
-        <select id="call-class" [(ngModel)]="callClassId" (ngModelChange)="loadDay()">
-          <option value="">Choisir…</option>
-          @for (c of year.classes(); track c.id) {
-            <option [value]="c.id">{{ c.code }}</option>
-          }
-        </select>
-      </div>
-      <div class="field">
-        <label for="call-date">Jour</label>
-        <input id="call-date" type="date" [(ngModel)]="callDate" (ngModelChange)="loadDay()" />
-      </div>
-    </div>
-    @if (callClassId) {
-      <ul class="pick-list">
-        @for (s of daySessions(); track s.id) {
-          <li>
-            <button type="button" [class.active]="sheet()?.sessionId === s.id" (click)="openSheet(s)">
-              <strong>{{ time(s.startTime) }} – {{ time(s.endTime) }} · {{ s.subjectName }}</strong>
-              <span class="edu-muted">{{ s.teacherName ?? 'Sans enseignant' }}</span>
-            </button>
-          </li>
-        } @empty {
-          <li class="edu-muted">Aucune séance ce jour-là.</li>
-        }
-      </ul>
+            </tbody>
+          </table>
+        </div>
+        <ng-template eduRecordActions let-r #justificationsActions>
+          <edu-row-actions [actions]="requestActions(r)" [of]="r.fullName" />
+        </ng-template>
+      </edu-record-views>
     }
-    @if (sheet(); as sh) {
-      <section class="card">
-        <header class="card-header">
-          <strong>{{ sh.subjectName }} · {{ sh.date | date: 'EEEE d MMMM' }}</strong>
+
+    @case ('calls') {
+      <edu-record-views
+        name="feuilles-appel"
+        emptyText="Aucune séance"
+        emptyIcon="clipboard"
+        emptyHint="Choisissez une classe et un jour."
+        [rows]="shownSessions()"
+        [card]="sessionCard"
+        [views]="['feed', 'table']"
+      >
+        <edu-filter-bar [fields]="sessionFields" [(values)]="sessionFilters" placeholder="Rechercher une séance">
+          <label class="visually-hidden" for="call-class">Classe</label>
+          <edu-combobox inputId="call-class" [(ngModel)]="callClassId" (ngModelChange)="loadDay()">
+            <option value="">Choisir une classe…</option>
+            @for (c of year.classes(); track c.id) {
+              <option [value]="c.id">{{ c.code }}</option>
+            }
+          </edu-combobox>
+          <label class="visually-hidden" for="call-date">Jour</label>
+          <input id="call-date" type="date" [(ngModel)]="callDate" (ngModelChange)="loadDay()" />
+        </edu-filter-bar>
+        <div class="table-scroll" recordTable>
+          <table class="data">
+            <thead>
+              <tr>
+                <th scope="col">Horaire</th>
+                <th scope="col">Matière</th>
+                <th scope="col">Enseignant</th>
+                <th scope="col" class="row-actions-cell">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of shownSessions(); track s.id) {
+                <tr>
+                  <td class="time">{{ time(s.startTime) }} – {{ time(s.endTime) }}</td>
+                  <td>{{ s.subjectName }}</td>
+                  <td>{{ s.teacherName ?? 'Sans enseignant' }}</td>
+                  <td class="row-actions-cell">
+                    <ng-container *ngTemplateOutlet="feuillesappelActions; context: { $implicit: s }" />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <ng-template eduRecordActions let-s #feuillesappelActions>
+          <edu-row-actions [actions]="sessionActions(s)" [of]="s.subjectName" />
+        </ng-template>
+      </edu-record-views>
+    }
+
+    @case ('hours') {
+      <edu-record-views
+        name="heures"
+        emptyText="Aucune heure"
+        emptyIcon="clock"
+        emptyHint="Choisissez un enseignant et une période."
+        [rows]="shownHours()"
+        [card]="hourCard"
+        [views]="['ladder', 'table']"
+      >
+        <edu-filter-bar [fields]="hourFields" [(values)]="hourFilters" placeholder="Rechercher">
+          <label class="visually-hidden" for="h-teacher">Enseignant</label>
+          <edu-combobox inputId="h-teacher" [(ngModel)]="hoursQuery.teacherId" (ngModelChange)="loadHours()">
+            <option value="">Choisir un enseignant…</option>
+            @for (t of teachers(); track t.id) {
+              <option [value]="t.id">{{ teacherLabel(t) }}</option>
+            }
+          </edu-combobox>
+          <label class="visually-hidden" for="h-from">Du</label>
+          <input id="h-from" type="date" [(ngModel)]="hoursQuery.from" (ngModelChange)="loadHours()" title="Du" />
+          <label class="visually-hidden" for="h-to">Au</label>
+          <input id="h-to" type="date" [(ngModel)]="hoursQuery.to" (ngModelChange)="loadHours()" title="Au" />
+        </edu-filter-bar>
+        <div class="table-scroll" recordTable>
+          <table class="data">
+            <thead>
+              <tr>
+                <th scope="col">Séance du</th>
+                <th scope="col">Semaine</th>
+                <th scope="col" class="num">Heures</th>
+                <th scope="col">Validation</th>
+                <th scope="col" class="row-actions-cell">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (h of shownHours(); track h.id) {
+                <tr>
+                  <td>{{ h.sessionDate | date: 'EEEE d MMM' }}</td>
+                  <td>{{ h.weekNumber }}</td>
+                  <td class="num">{{ h.hours }}</td>
+                  <td>
+                    @if (h.validated) {
+                      <span class="badge badge-success">Validée</span>
+                    } @else {
+                      <span class="badge badge-warning">À valider</span>
+                    }
+                  </td>
+                  <td class="row-actions-cell">
+                    <ng-container *ngTemplateOutlet="heuresActions; context: { $implicit: h }" />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <ng-template eduRecordActions let-h #heuresActions>
+          <edu-row-actions [actions]="hourActions(h)" [of]="h.sessionDate" />
+        </ng-template>
+      </edu-record-views>
+      @if (hours().length > 0) {
+        <footer class="list-foot">
           <span
-            class="badge"
-            [class.badge-success]="sh.status !== 'DRAFT'"
-            [class.badge-warning]="sh.status === 'DRAFT'"
-            >{{ sheetStatus[sh.status] }}</span
+            >Heures à valider : <strong>{{ pendingHours() }} h</strong></span
           >
-        </header>
+        </footer>
+      }
+    }
+  }
+</section>
+
+<edu-modal
+  icon="clipboard"
+  [title]="sheet() ? 'Appel · ' + sheet()!.subjectName : 'Appel'"
+  size="wide"
+  [(open)]="sheetOpen"
+>
+  @if (sheet(); as sh) {
+    <div class="modal-subhead">
+      <span>{{ sh.date | date: 'EEEE d MMMM' }}, {{ time(sh.startTime) }}</span>
+      <span class="badge" [class.badge-success]="sh.status !== 'DRAFT'" [class.badge-warning]="sh.status === 'DRAFT'">{{
+        sheetStatus[sh.status]
+      }}</span>
+    </div>
+    <div class="list-panel">
+      <edu-filter-bar [fields]="recordFields" [(values)]="recordFilters" placeholder="Rechercher un apprenant">
+        <span class="filter-result">{{ shownRecords().length }} sur {{ sh.records.length }}</span>
+      </edu-filter-bar>
+      <div class="table-scroll">
         <table class="data">
           <thead>
             <tr>
@@ -138,10 +221,13 @@
             </tr>
           </thead>
           <tbody>
-            @for (r of sh.records; track r.studentId) {
+            @for (r of shownRecords(); track r.studentId) {
               <tr>
                 <td>
-                  {{ r.fullName }} <span class="edu-muted">{{ r.matricule }}</span>
+                  <span class="cell-person-text">
+                    <span>{{ r.fullName }}</span>
+                    <span class="cell-person-detail">{{ r.matricule }}</span>
+                  </span>
                 </td>
                 <td>
                   <div class="segmented" role="radiogroup" [attr.aria-label]="'Présence de ' + r.fullName">
@@ -183,81 +269,28 @@
                   }
                 </td>
               </tr>
+            } @empty {
+              <tr>
+                <td colspan="2" class="list-empty"><edu-empty-state icon="search" title="Aucun apprenant" /></td>
+              </tr>
             }
           </tbody>
         </table>
-        @if (sh.editable && session.can('AttendanceRecord', 'WRITE')) {
-          <div class="actions">
-            <button type="button" class="btn btn-secondary" (click)="saveSheet(sh, false)">Enregistrer</button>
-            @if (sh.status === 'DRAFT' && session.can('AttendanceSheet', 'WRITE')) {
-              <button type="button" class="btn" (click)="saveSheet(sh, true)">Enregistrer et confirmer</button>
-            }
-          </div>
-        } @else if (!sh.editable) {
-          <p class="edu-muted">Cet appel n'est plus modifiable.</p>
-        }
-      </section>
+      </div>
+    </div>
+    @if (!sh.editable) {
+      <p class="edu-muted">Cet appel n'est plus modifiable.</p>
     }
   }
-
-  @case ('hours') {
-    <form class="form" (ngSubmit)="loadHours()">
-      <div class="field">
-        <label for="h-teacher">Enseignant</label>
-        <select id="h-teacher" name="teacher" [(ngModel)]="hoursQuery.teacherId" required>
-          <option value="">Choisir…</option>
-          @for (t of teachers(); track t.id) {
-            <option [value]="t.id">{{ teacherLabel(t) }}</option>
-          }
-        </select>
-      </div>
-      <div class="field">
-        <label for="h-from">Du</label
-        ><input id="h-from" name="from" type="date" [(ngModel)]="hoursQuery.from" required />
-      </div>
-      <div class="field">
-        <label for="h-to">Au</label><input id="h-to" name="to" type="date" [(ngModel)]="hoursQuery.to" required />
-      </div>
-      <button class="btn btn-secondary" type="submit" [disabled]="!hoursQuery.teacherId || !hoursQuery.from">
-        Afficher
-      </button>
-    </form>
-    @if (hours().length > 0) {
-      <p>
-        Heures à valider : <strong>{{ pendingHours() }} h</strong>
-      </p>
-    }
-    <table class="data">
-      <thead>
-        <tr>
-          <th scope="col">Séance du</th>
-          <th scope="col">Semaine</th>
-          <th scope="col" class="num">Heures</th>
-          <th scope="col">Validation</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (h of hours(); track h.id) {
-          <tr>
-            <td>{{ h.sessionDate | date: 'EEEE d MMM' }}</td>
-            <td>{{ h.weekNumber }}</td>
-            <td class="num">{{ h.hours }}</td>
-            <td>
-              @if (h.validated) {
-                <span class="badge badge-success">Validée</span>
-              } @else if (session.can('TeacherAttendance', 'WRITE')) {
-                <button type="button" class="btn btn-secondary" (click)="validate(h)">Valider</button>
-              }
-            </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="4" class="edu-muted">
-              Choisissez un enseignant et une période. Les heures viennent des appels confirmés.
-            </td>
-          </tr>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="sheetOpen.set(false)">Fermer</button>
+    @if (sheet(); as sh) {
+      @if (sh.editable && session.can('AttendanceRecord', 'WRITE')) {
+        <button type="button" class="btn btn-secondary" (click)="saveSheet(sh, false)">Enregistrer</button>
+        @if (sh.status === 'DRAFT' && session.can('AttendanceSheet', 'WRITE')) {
+          <button type="button" class="btn" (click)="saveSheet(sh, true)">Enregistrer et confirmer</button>
         }
-      </tbody>
-    </table>
-  }
-}
+      }
+    }
+  </div>
+</edu-modal>

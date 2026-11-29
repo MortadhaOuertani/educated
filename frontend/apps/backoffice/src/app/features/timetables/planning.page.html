@@ -1,0 +1,57 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>{{ text.title }}</h1>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+
+<form class="tt-form" (submit)="$event.preventDefault()" [attr.aria-label]="text.title">
+  <div class="tt-grid">
+    <div class="tt-field">
+      <label for="planning-choice">{{ text.label }}<span class="tt-required" aria-hidden="true">*</span></label>
+      <edu-combobox
+        inputId="planning-choice"
+        [options]="options()"
+        [value]="chosen()"
+        (valueChange)="choose($event)"
+        allLabel="Choisir…"
+      />
+    </div>
+  </div>
+  @if (!chosen()) {
+    <p class="modal-note"><edu-icon name="info" /> {{ text.ask }}</p>
+  }
+</form>
+
+@if (selected(); as s) {
+  <section class="tt-detail tt-detail-blue" aria-labelledby="planning-selected">
+    <span class="tt-detail-icon" aria-hidden="true"><edu-icon name="calendar" /></span>
+    <div class="tt-detail-main">
+      <div class="tt-detail-head">
+        <h2 id="planning-selected">{{ s.subjectName }}</h2>
+      </div>
+      <ul class="tt-detail-meta">
+        <li><edu-icon name="calendar" />{{ s.date | date: 'EEEE d MMMM' }}</li>
+        <li><edu-icon name="clock" />{{ time(s.startTime) }} – {{ time(s.endTime) }}</li>
+        <li><edu-icon name="pin" />{{ s.roomCode ? 'Salle ' + s.roomCode : 'Salle à définir' }}</li>
+        <li><edu-icon name="user" />{{ s.teacherName }}</li>
+        <li><edu-icon name="users" />{{ s.classCode }}</li>
+      </ul>
+    </div>
+    <div class="tt-detail-actions">
+      <button type="button" class="icon-btn" (click)="selected.set(null)" aria-label="Fermer" title="Fermer">
+        <edu-icon name="close" />
+      </button>
+    </div>
+  </section>
+}
+
+<edu-calendar
+  [events]="events()"
+  [offDays]="offDays()"
+  (rangeChange)="showRange($event)"
+  (eventSelect)="select($event)"
+/>

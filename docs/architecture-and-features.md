@@ -128,7 +128,11 @@ UI; the app sends it in the `X-Establishment-Id` header and the backend checks t
   modules, default policy (allow or deny all), rights per entity, menus, and denied actions. Every endpoint checks it
   with `@PreAuthorize`.
 - Portal endpoints (`/api/student/...`, `/api/teacher/...`, `/api/me/...`) only return the signed-in person's own data.
-- Nobody can change their own roles, and giving admin rights needs the approval of a second Super Admin.
+- Nobody can change their own roles, and giving admin rights needs a Super Admin: a Super Admin applies it at once, a delegated role only files a request.
+- The Super Admin creates accounts from the back office: the backend creates the Keycloak sign-in through the
+  Keycloak admin API, with the `unitek-admin` service client (`infra/keycloak/unitek-realm.json`, secret in
+  `KEYCLOAK_ADMIN_CLIENT_SECRET`, client scope `kc-admin-api`). The person gets a temporary password, shown once to
+  the Super Admin, and must change it at the first sign-in.
 - Roles add up. A teacher (or a student) given a back-office role by the Super Admin keeps their own portal and gets a
   link to the "Espace de gestion", where they see only the screens their role allows. Example, tested in
   `TeacherDelegationIntegrationTest`: a "Coordinateur pédagogique" role (deny all, read and write teaching
@@ -142,7 +146,12 @@ UI; the app sends it in the `X-Establishment-Id` header and the backend checks t
 | `apps/teacher` | Home, sessions, classes (materials, journal, homework), attendance, grades, internships |
 | `apps/backoffice` | Dashboard, students, teaching, timetables, attendance, exams, internships, finances, campus life, communication, document requests, users, roles |
 | `libs/core` | API client, session (Keycloak) service, establishment interceptor, error handling, shared models |
-| `libs/ui` | App shell (header, menu), theme, notifications page |
+| `libs/ui` | App shell (side menu, top bar with screen search and the messages and notifications menus), theme, shared pages (notifications, messages, campus life), pop-up, filter bar, calendar, icons |
+
+Every back-office list screen is built the same way: a title with the count and the main button, a filter bar above
+each table (a search over all columns and one filter per column), actions as icons, and every form in a pop-up.
+The back-office menu groups the screens by module (Scolarité, Pédagogie, Examens, Finances, Campus,
+Administration); messages and notifications are menus in the top bar of the three portals.
 
 ### 2.8 API conventions
 
@@ -154,6 +163,12 @@ UI; the app sends it in the `X-Establishment-Id` header and the backend checks t
 | `/api/me/...` | Any signed-in person | `/api/me/notifications`, `/api/me/live` (real time) |
 
 In total the API has **197 operations on 152 paths**.
+
+**Deleting.** Business data is never removed: `DELETE /api/archive/{type}/{id}` archives a back-office object
+(`archivedAt`), with the role's `DELETE` right on that type. Archived rows disappear from the lists (the archivable
+entities carry `@SQLRestriction("archived_at is null")`) while what refers to them still reads them by id. The
+archivable types are listed in `ArchiveService.ARCHIVABLE`; a module can refuse a case with an `ArchiveGuard`
+(a published timetable, the current academic year).
 
 ---
 
@@ -175,9 +190,13 @@ Endpoints: `/api/parametrage/*`.
 
 **When:** at set-up, and whenever a staff member joins, leaves or changes job.
 
-- User accounts linked to Keycloak; activate or deactivate an account.
+- User accounts linked to Keycloak; create an account (its Keycloak sign-in with a temporary password, its type,
+  the teacher or student it belongs to, a first role); activate or deactivate an account.
 - Role builder with layers (module visibility, default policy, per-entity rights, menus, denied actions).
-- Assign and remove roles; role changes that grant admin rights wait for a second Super Admin's approval.
+- Visible modules decide which screens a role's users see (the menu also needs the right to read the screen's
+  object). Checking a module in the role editor gives read access to its objects and to the few objects its screens
+  read in other modules; unchecking it takes them away.
+- Assign and remove roles; role changes that grant admin rights wait for a Super Admin's approval, unless a Super Admin makes them.
 - Personal preferences (`/api/me/preferences`).
 - `superadmin` becomes Super Admin automatically on first sign-in.
 
@@ -221,6 +240,16 @@ Endpoints: `/api/pedagogie/*`; teacher side: `/api/teacher/assignments/*`, `/api
 
 Endpoints: `/api/emploidutemps/*`; student side: `/api/student/timetable`; teacher side: `/api/teacher/sessions`.
 
+**Added from the Educated comparison** (`docs/ecarts-educated.md`):
+
+- University calendar: `GET/POST/DELETE /api/emploidutemps/calendar-closures` (public holidays, vacations; publishing a
+  timetable creates no session on these days).
+- Slot control: `GET /api/emploidutemps/slot-control?from&to` (sessions overlapping in the same room, with the same
+  teacher or for the same class; sessions without a teacher or a room).
+- Hour volume: `GET /api/emploidutemps/hour-volumes?schoolClassId|teacherId` (planned, scheduled, done, cancelled and
+  remaining hours of each subject taught) and `PUT /api/pedagogie/study-plans/{id}/subjects/{planSubjectId}/hours`
+  (cours, TD, TP and project hours of a subject in a plan).
+
 ### 3.6 `assiduite` — Attendance
 
 **When:** every session (teachers take the call), and all year for follow-up.
@@ -232,6 +261,9 @@ Endpoints: `/api/emploidutemps/*`; student side: `/api/student/timetable`; teach
 - Absent or late students are notified.
 
 Endpoints: `/api/assiduite/*`; teacher side: `/api/teacher/sessions/{id}/attendance`; student side: `/api/student/absences`, `/api/student/absence-requests`.
+
+Absence overview: `GET /api/assiduite/absence-pilot?from&to[&schoolClassId]` (rates by class and by subject, confirmed
+calls only, against the thresholds) and `GET /api/assiduite/attention` (the counts of the back-office home).
 
 ### 3.7 `examens` — Exams and grades
 
@@ -283,7 +315,9 @@ Endpoints: `/api/vie-etablissement/*`; portal side: `/api/me/surveys`, `/api/me/
 - Notifications created from the other modules' events (see §2.3), with unread count and read status.
 - Notification preferences per person.
 - Messages from staff to an audience or a class; news (draft, then published).
-- Discussions (conversations) between users.
+- Discussions (conversations) between users. The messaging screen, the same in the three portals, shows the
+  discussions and the establishment's messages in one inbox (search, filters), the discussion day by day, and a
+  picker to write to someone new.
 
 Endpoints: `/api/communication/*`; everyone: `/api/me/notifications`, `/api/me/messages`, `/api/me/news`, `/api/me/conversations`.
 
@@ -313,7 +347,7 @@ file storage (S3), auditing, error handling and the Swagger configuration.
 ## 5. Status
 
 **Done:** all 11 modules, with back-office screens and the matching student and teacher portal screens.
-Tests: 44 backend tests (embedded PostgreSQL) and 70 frontend tests. Real-time updates (messages, notifications,
+Tests: 51 backend tests (embedded PostgreSQL) and 92 frontend tests. Real-time updates (messages, notifications,
 new work for the staff) and role delegation to teachers are in place.
 
 **Not done yet:**
@@ -324,3 +358,5 @@ new work for the staff) and role delegation to teachers are in place.
 - RabbitMQ and Redis are in the stack but not used by the code yet (the live connections are kept in memory, so one
   backend instance).
 - Parents/guardians have no portal (the mobile app is out of scope for now).
+- Deactivating an account blocks it in Unitek but not in Keycloak; the users screen loads the first 100 accounts.
+- The student and teacher portals do not use the back office's list layout (filter bar, pop-ups, icon actions) yet.

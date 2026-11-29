@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface SanctionRepository extends JpaRepository<Sanction, UUID> {
 
     List<Sanction> findAllByStudent_IdOrderByIncidentDateDesc(UUID studentId);
+
+    boolean existsByStudent_Id(UUID studentId);
 }

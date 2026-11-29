@@ -1,0 +1,170 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>
+      Évaluations
+      @if (evaluations(); as list) {
+        <span class="page-count">{{ list.length }}</span>
+      }
+    </h1>
+  </div>
+  @if (session.can('GradeGrid', 'CREATE')) {
+    <div class="page-actions">
+      <button type="button" class="btn" (click)="startCreate()"><edu-icon name="plus" /> Nouvelle évaluation</button>
+    </div>
+  }
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+
+<section class="list-panel" aria-label="Évaluations">
+  <edu-record-views
+    name="evaluations"
+    [loading]="!evaluations()"
+    [rows]="shown()"
+    [card]="card"
+    [views]="['table', 'ladder']"
+    emptyText="Aucune évaluation"
+    emptyIcon="chart"
+    emptyHint="Créez-en une, ou choisissez une autre année en haut de l'écran."
+  >
+    <edu-filter-bar [fields]="fields()" [(values)]="filters" placeholder="Rechercher une évaluation">
+      <span class="filter-result">{{ shown().length }} sur {{ evaluations()?.length ?? 0 }}</span>
+    </edu-filter-bar>
+    <div recordTable>
+      <div class="table-scroll">
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col" class="num">#</th>
+              <th scope="col">Matière</th>
+              <th scope="col">Classe</th>
+              <th scope="col">Type</th>
+              <th scope="col">Semestre</th>
+              <th scope="col">Enseignant</th>
+              <th scope="col" class="num">Notes</th>
+              <th scope="col" class="num">Moyenne</th>
+              <th scope="col" class="num">Min. / max.</th>
+              <th scope="col">Statut</th>
+              <th scope="col" class="row-actions-cell">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (e of pageRows(); track e.id; let i = $index) {
+              <tr>
+                <td class="num">{{ page() * pageSize + i + 1 }}</td>
+                <td>
+                  <strong>{{ e.subjectName }}</strong>
+                  <div class="cell-person-detail">{{ e.subjectCode }}</div>
+                </td>
+                <td>{{ e.classCode }}</td>
+                <td>{{ assessmentLabels[e.assessmentType] ?? e.assessmentType }}</td>
+                <td>{{ e.period }}</td>
+                <td>{{ e.teacherName ?? '—' }}</td>
+                <td class="num">{{ e.graded }} / {{ e.students }}</td>
+                <td class="num">{{ e.average === null ? '—' : (e.average | number: '1.2-2') }}</td>
+                <td class="num">
+                  {{ e.lowest === null ? '—' : (e.lowest | number: '1.0-2') + ' / ' + (e.highest | number: '1.0-2') }}
+                </td>
+                <td>
+                  <span class="badge {{ statuses[e.status].badge }}">{{ statuses[e.status].label }}</span>
+                  @if (e.publishedAt) {
+                    <div class="cell-person-detail">{{ e.publishedAt | date: 'd MMM y' }}</div>
+                  }
+                </td>
+                <td class="row-actions-cell">
+                  <edu-row-actions [actions]="actionsOf(e)" [of]="e.subjectName" />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (pageCount() > 1) {
+        <footer class="list-foot">
+          <span>{{ page() * pageSize + 1 }}–{{ page() * pageSize + pageRows().length }} sur {{ shown().length }}</span>
+          <div class="pager">
+            <button
+              type="button"
+              class="icon-btn"
+              [disabled]="page() === 0"
+              (click)="page.set(page() - 1)"
+              aria-label="Page précédente"
+            >
+              <edu-icon name="chevron-left" />
+            </button>
+            <span>Page {{ page() + 1 }} / {{ pageCount() }}</span>
+            <button
+              type="button"
+              class="icon-btn"
+              [disabled]="page() + 1 >= pageCount()"
+              (click)="page.set(page() + 1)"
+              aria-label="Page suivante"
+            >
+              <edu-icon name="chevron-right" />
+            </button>
+          </div>
+        </footer>
+      }
+    </div>
+  </edu-record-views>
+</section>
+
+<edu-modal icon="plus" title="Nouvelle évaluation" [(open)]="creating">
+  <form id="evaluation-form" class="form" (ngSubmit)="create()">
+    <div class="field">
+      <label for="ev-class">Classe</label>
+      <edu-combobox
+        inputId="ev-class"
+        name="class"
+        [ngModel]="form.classId"
+        (ngModelChange)="selectClass($event)"
+        required
+      >
+        <option value="">Choisir…</option>
+        @for (c of year.classes(); track c.id) {
+          <option [value]="c.id">{{ c.code }}</option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field">
+      <label for="ev-period">Semestre</label>
+      <select id="ev-period" name="period" [(ngModel)]="form.academicPeriodId" required>
+        @for (p of periods(); track p.id) {
+          <option [value]="p.id">{{ p.name.fr }}</option>
+        }
+      </select>
+    </div>
+    <div class="field field-wide">
+      <label for="ev-subject">Matière</label>
+      <edu-combobox inputId="ev-subject" name="subject" [(ngModel)]="form.teachingAssignmentId" required>
+        <option value="">Choisir…</option>
+        @for (o of options(); track o.id) {
+          <option [value]="o.id">
+            {{ o.subjectName.fr ?? o.subjectCode }} · {{ o.teacherName ?? 'sans enseignant' }}
+          </option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field">
+      <label for="ev-type">Type</label>
+      <select id="ev-type" name="type" [(ngModel)]="form.assessmentType">
+        <option value="EXAM">Examen</option>
+        <option value="SUPERVISED_TEST">Devoir surveillé</option>
+        <option value="TEST">Contrôle continu</option>
+      </select>
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="creating.set(false)">Annuler</button>
+    <button
+      type="submit"
+      class="btn"
+      form="evaluation-form"
+      [disabled]="!form.teachingAssignmentId || !form.academicPeriodId"
+    >
+      Créer l'évaluation
+    </button>
+  </div>
+</edu-modal>

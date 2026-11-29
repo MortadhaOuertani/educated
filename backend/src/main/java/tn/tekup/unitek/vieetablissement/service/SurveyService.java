@@ -62,13 +62,27 @@ public class SurveyService {
     }
 
     public Survey create(SurveyData data) {
+        return surveys.save(apply(new Survey(), data, true));
+    }
+
+    /** Changes the survey; once someone has answered, its questions stay as they are (the answers point at them). */
+    public Survey update(UUID id, SurveyData data) {
+        Survey survey = surveys.findById(id).orElseThrow(() -> new NotFoundException("Survey", id));
+        boolean answered = responseCount(id) > 0;
+        if (!answered) {
+            survey.getQuestions().clear();
+            surveys.flush(); // the old questions go before the new ones come
+        }
+        return apply(survey, data, !answered);
+    }
+
+    private Survey apply(Survey survey, SurveyData data, boolean withQuestions) {
         if (data.questions() == null || data.questions().isEmpty()) {
             throw new BusinessRuleException("survey.questions", "A survey needs at least one question.");
         }
         if (data.opensAt() != null && data.closesAt() != null && !data.closesAt().isAfter(data.opensAt())) {
             throw new BusinessRuleException("survey.dates", "The survey must close after it opens.");
         }
-        Survey survey = new Survey();
         survey.setTitle(data.title());
         survey.setDescription(data.description());
         survey.setPurpose(data.purpose() == null ? SurveyPurpose.GENERAL : data.purpose());
@@ -77,6 +91,9 @@ public class SurveyService {
         survey.setOpensAt(data.opensAt());
         survey.setClosesAt(data.closesAt());
         survey.setAnonymous(data.anonymous());
+        if (!withQuestions) {
+            return survey;
+        }
         int order = 1;
         for (QuestionData q : data.questions()) {
             SurveyQuestion question = new SurveyQuestion();
@@ -88,7 +105,7 @@ public class SurveyService {
             question.setRequired(q.required());
             survey.getQuestions().add(question);
         }
-        return surveys.save(survey);
+        return survey;
     }
 
     /** Open surveys whose audience includes the user (students, teachers or staff). */

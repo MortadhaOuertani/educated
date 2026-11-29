@@ -15,18 +15,29 @@ table.data {
 
 table.data th,
 table.data td {
-  padding: 0.6rem var(--edu-space-3);
+  height: var(--edu-row);
+  padding: var(--edu-space-1) var(--edu-space-4);
   border-block-end: 1px solid var(--edu-border);
   text-align: start;
   vertical-align: middle;
 }
 
 table.data th {
+  height: 2.5rem;
   background: var(--edu-surface-2);
   color: var(--edu-muted);
   font-size: var(--edu-text-xs);
   font-weight: 600;
-  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+table.data td a {
+  font-weight: 500;
+  text-decoration: none;
+}
+
+table.data td a:hover {
+  text-decoration: underline;
 }
 
 table.data th.num,
@@ -38,8 +49,72 @@ table.data tbody tr:last-child td {
   border-block-end: none;
 }
 
+table.data tbody tr {
+  transition: background-color var(--edu-duration) var(--edu-ease);
+}
+
 table.data tbody tr:hover td {
-  background: var(--edu-surface-2);
+  background: var(--edu-surface-hover);
+}
+
+// A person in a row: initials circle then the name (and a detail under it).
+// As a link, the name reads as text; the row hover and the underline show it opens the record.
+a.cell-person {
+  color: var(--edu-text);
+}
+
+.cell-person {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  min-width: 0;
+}
+
+.cell-person-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.cell-person-detail {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+}
+
+.initials {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: 50%;
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+  font-size: var(--edu-text-2xs);
+  font-weight: 700;
+}
+
+.initials.tone-1 {
+  background: var(--edu-success-soft);
+  color: var(--edu-success);
+}
+.initials.tone-2 {
+  background: var(--edu-violet-soft);
+  color: var(--edu-violet);
+}
+.initials.tone-3 {
+  background: var(--edu-warning-soft);
+  color: var(--edu-warning);
+}
+.initials.tone-4 {
+  background: var(--edu-info-soft);
+  color: var(--edu-info);
+}
+.initials.tone-5 {
+  background: var(--edu-danger-soft);
+  color: var(--edu-danger);
 }
 
 table.data tr.unread td {

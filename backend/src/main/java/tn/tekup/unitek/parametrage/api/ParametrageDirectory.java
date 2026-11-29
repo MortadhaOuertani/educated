@@ -61,6 +61,11 @@ public class ParametrageDirectory {
         return id != null && studyLevels.existsById(id);
     }
 
+    /** The code of a study level (ING-4-S-INFO), to name what is made for it. */
+    public Optional<String> studyLevelCode(UUID id) {
+        return id == null ? Optional.empty() : studyLevels.findById(id).map(level -> level.getCode());
+    }
+
     public boolean programExists(UUID id) {
         return id != null && programs.existsById(id);
     }

@@ -1,7 +1,20 @@
-<div class="card-header">
-  <h1>Créneaux horaires</h1>
-  <span class="edu-muted">Les emplois du temps sont construits sur ces créneaux.</span>
-</div>
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>
+      Créneaux horaires
+      <span class="page-count">{{ slots().length }}</span>
+    </h1>
+    <p>Vous placez les séances des emplois du temps sur ces créneaux.</p>
+  </div>
+  @if (canCreate) {
+    <div class="page-actions">
+      <button type="button" class="btn" (click)="creating.set(true)">
+        <edu-icon name="plus" />
+        Nouveau créneau
+      </button>
+    </div>
+  }
+</header>
 
 @if (error()) {
   <p class="edu-error" role="alert">{{ error() }}</p>
@@ -10,102 +23,102 @@
   <p class="edu-success" role="status">{{ notice() }}</p>
 }
 
-<section class="panel" aria-labelledby="slots-title">
-  <div class="panel-head">
-    <h2 id="slots-title">Programme des séances</h2>
-  </div>
-  <table class="data">
-    <thead>
-      <tr>
-        <th scope="col">Ordre</th>
-        <th scope="col">Code</th>
-        <th scope="col">Horaire</th>
-        <th scope="col" class="hide-phone">Type</th>
-        <th scope="col"><span class="visually-hidden">Actions</span></th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (s of slots(); track s.id) {
-        @if (editing() === s.id) {
-          <tr>
-            <td>
-              <input
-                class="input-short"
-                type="number"
-                min="1"
-                name="order"
-                [(ngModel)]="form.orderIndex"
-                aria-label="Ordre"
-              />
-            </td>
-            <td><input class="input-short" name="code" [(ngModel)]="form.code" aria-label="Code" /></td>
-            <td>
-              <input type="time" name="start" [(ngModel)]="form.startTime" aria-label="Début" />
-              à
-              <input type="time" name="end" [(ngModel)]="form.endTime" aria-label="Fin" />
-            </td>
-            <td class="hide-phone">
-              <select name="type" [(ngModel)]="form.type" aria-label="Type">
-                <option value="DAY">{{ types.DAY }}</option>
-                <option value="EVENING">{{ types.EVENING }}</option>
-              </select>
-            </td>
-            <td class="actions">
-              <button type="button" class="btn" (click)="save(s)">Enregistrer</button>
-              <button type="button" class="btn btn-secondary" (click)="editing.set(null)">Annuler</button>
-            </td>
-          </tr>
-        } @else {
+<section class="list-panel" aria-label="Programme des séances">
+  <edu-filter-bar [fields]="filterFields" [(values)]="filters" placeholder="Rechercher un créneau">
+    <span class="filter-result">{{ shown().length }} sur {{ slots().length }}</span>
+  </edu-filter-bar>
+  <div class="table-scroll">
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col" class="num">Ordre</th>
+          <th scope="col">Code</th>
+          <th scope="col">Horaire</th>
+          <th scope="col" class="hide-phone">Type</th>
+          <th scope="col" class="row-actions-cell">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (s of shown(); track s.id) {
           <tr>
             <td class="num">{{ s.orderIndex }}</td>
             <td>
               <strong>{{ s.code }}</strong>
             </td>
             <td class="time">{{ time(s.startTime) }} à {{ time(s.endTime) }}</td>
-            <td class="hide-phone">{{ types[s.type] }}</td>
-            <td class="actions">
-              @if (canEdit) {
-                <button type="button" class="btn btn-secondary" (click)="edit(s)">Modifier</button>
-              }
-              @if (canDelete) {
-                <button type="button" class="btn btn-danger" (click)="remove(s)">Supprimer</button>
-              }
+            <td class="hide-phone">
+              <span class="badge {{ s.type === 'EVENING' ? 'badge-info' : '' }}">{{ types[s.type] }}</span>
+            </td>
+            <td class="row-actions-cell">
+              <edu-row-actions [actions]="slotActions(s)" [of]="s.code" />
             </td>
           </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="list-empty"><edu-empty-state icon="clock" title="Aucun créneau" /></td>
+          </tr>
         }
-      } @empty {
-        <tr>
-          <td colspan="5" class="edu-muted">Aucun créneau.</td>
-        </tr>
-      }
-    </tbody>
-  </table>
+      </tbody>
+    </table>
+  </div>
 </section>
 
-@if (canCreate) {
-  <form class="card" (ngSubmit)="create()">
-    <h2>Ajouter un créneau</h2>
-    <div class="form">
-      <div class="field">
-        <label for="new-code">Code</label>
-        <input id="new-code" name="newCode" [(ngModel)]="newSlot.code" placeholder="S7" required />
-      </div>
-      <div class="field">
-        <label for="new-start">Début</label>
-        <input id="new-start" name="newStart" type="time" [(ngModel)]="newSlot.startTime" required />
-      </div>
-      <div class="field">
-        <label for="new-end">Fin</label>
-        <input id="new-end" name="newEnd" type="time" [(ngModel)]="newSlot.endTime" required />
-      </div>
-      <div class="field">
-        <label for="new-type">Type</label>
-        <select id="new-type" name="newType" [(ngModel)]="newSlot.type">
-          <option value="DAY">{{ types.DAY }}</option>
-          <option value="EVENING">{{ types.EVENING }}</option>
-        </select>
-      </div>
-      <button class="btn" type="submit">Ajouter</button>
+<edu-modal icon="plus" title="Nouveau créneau" [(open)]="creating">
+  <form id="new-slot-form" class="form" (ngSubmit)="create()">
+    <div class="field">
+      <label for="new-code">Code</label>
+      <input id="new-code" name="newCode" [(ngModel)]="newSlot.code" placeholder="S7" required />
+    </div>
+    <div class="field">
+      <label for="new-type">Type</label>
+      <select id="new-type" name="newType" [(ngModel)]="newSlot.type">
+        <option value="DAY">{{ types.DAY }}</option>
+        <option value="EVENING">{{ types.EVENING }}</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="new-start">Début</label>
+      <input id="new-start" name="newStart" type="time" [(ngModel)]="newSlot.startTime" required />
+    </div>
+    <div class="field">
+      <label for="new-end">Fin</label>
+      <input id="new-end" name="newEnd" type="time" [(ngModel)]="newSlot.endTime" required />
     </div>
   </form>
-}
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="creating.set(false)">Annuler</button>
+    <button type="submit" class="btn" form="new-slot-form">Ajouter le créneau</button>
+  </div>
+</edu-modal>
+
+<edu-modal icon="edit" [title]="'Modifier le créneau ' + form.code" [(open)]="editOpen">
+  <form id="edit-slot-form" class="form" (ngSubmit)="saveEditing()">
+    <div class="field">
+      <label for="edit-code">Code</label>
+      <input id="edit-code" name="code" [(ngModel)]="form.code" required />
+    </div>
+    <div class="field">
+      <label for="edit-order">Ordre</label>
+      <input id="edit-order" name="order" type="number" min="1" [(ngModel)]="form.orderIndex" />
+    </div>
+    <div class="field">
+      <label for="edit-start">Début</label>
+      <input id="edit-start" name="start" type="time" [(ngModel)]="form.startTime" required />
+    </div>
+    <div class="field">
+      <label for="edit-end">Fin</label>
+      <input id="edit-end" name="end" type="time" [(ngModel)]="form.endTime" required />
+    </div>
+    <div class="field field-wide">
+      <label for="edit-type">Type</label>
+      <select id="edit-type" name="type" [(ngModel)]="form.type">
+        <option value="DAY">{{ types.DAY }}</option>
+        <option value="EVENING">{{ types.EVENING }}</option>
+      </select>
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="editOpen.set(false)">Annuler</button>
+    <button type="submit" class="btn" form="edit-slot-form">Enregistrer</button>
+  </div>
+</edu-modal>

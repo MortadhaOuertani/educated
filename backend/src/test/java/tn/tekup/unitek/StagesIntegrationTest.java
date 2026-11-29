@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -95,12 +96,26 @@ class StagesIntegrationTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jury.formatted(sessionId, "J-01", today.plusDays(12), teacherId, "SUPERVISOR")))
                 .andExpect(status().isCreated())), "$.id");
+        mvc.perform(put("/api/stages/juries/" + juryId).with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
+                        .content(jury.formatted(sessionId, "J-01", today.plusDays(13), teacherId, "SUPERVISOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.juryDate").value(today.plusDays(13).toString()));
+        mvc.perform(put("/api/stages/defense-sessions/" + sessionId).with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"name": "Session PFE juin", "academicYearId": "%s", "startDate": "%s", "endDate": "%s"}
+                                """.formatted(currentYearId(), today.plusDays(10), today.plusDays(20))))
+                .andExpect(jsonPath("$.name").value("Session PFE juin"));
 
         String defenseId = read(body(mvc.perform(post("/api/stages/defenses").with(as("superadmin"))
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"internshipId": "%s", "juryId": "%s", "startTime": "09:00", "endTime": "10:00"}
                                 """.formatted(internshipId, juryId)))
                 .andExpect(status().isCreated())), "$.id");
+        mvc.perform(put("/api/stages/defenses/" + defenseId).with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"internshipId": "%s", "juryId": "%s", "startTime": "10:00", "endTime": "11:00"}
+                                """.formatted(internshipId, juryId)))
+                .andExpect(status().isOk());
         mvc.perform(patch("/api/stages/defenses/" + defenseId + "/grade").with(as("superadmin"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"grade\": 15.5}"))
                 .andExpect(status().isOk())

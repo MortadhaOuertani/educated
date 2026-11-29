@@ -1,5 +1,6 @@
 package tn.tekup.unitek.vieetablissement.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -11,6 +12,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** Billet d'entrée after a late arrival or an absence. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "entry_ticket", schema = "vieetablissement")
 public class EntryTicket extends TenantEntity {
 

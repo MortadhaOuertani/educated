@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import tn.tekup.unitek.emploidutemps.domain.SessionOccurrence;
+import tn.tekup.unitek.emploidutemps.domain.SessionOccurrenceRepository;
 import tn.tekup.unitek.emploidutemps.domain.Timetable;
 import tn.tekup.unitek.emploidutemps.domain.TimetableSlot;
 import tn.tekup.unitek.parametrage.api.ParametrageDirectory;
@@ -23,39 +24,44 @@ import tn.tekup.unitek.shared.domain.SessionType;
 @Component
 class SessionViews {
 
-    record SessionDto(UUID id, LocalDate date, LocalTime startTime, LocalTime endTime, SessionType sessionType,
+    record SessionDto(UUID id, Long recordNumber, LocalDate date, LocalTime startTime, LocalTime endTime, SessionType sessionType,
             String status, boolean makeUp, String cancellationReason, UUID teachingAssignmentId, String subjectCode,
             String subjectName, UUID teacherId, String teacherName, UUID schoolClassId, String classCode,
-            UUID roomId, String roomCode) {
+            UUID roomId, String roomCode, UUID slotId) {
     }
 
-    record SlotDto(UUID id, UUID teachingAssignmentId, String subjectCode, String subjectName, String teacherName,
+    record SlotDto(UUID id, Long recordNumber, UUID teachingAssignmentId, String subjectCode, String subjectName, String teacherName,
             DayOfWeek dayOfWeek, LocalTime startTime, LocalTime endTime, String weekPattern, UUID roomId,
-            String roomCode) {
+            String roomCode, List<Integer> weeks) {
     }
 
-    record TimetableDto(UUID id, UUID schoolClassId, String classCode, UUID academicPeriodId, String name,
-            String status, Integer versionNumber, LocalDate validFrom, LocalDate validTo, List<SlotDto> slots) {
+    record TimetableDto(UUID id, Long recordNumber, UUID schoolClassId, String classCode, UUID academicPeriodId, String name,
+            String status, Integer versionNumber, LocalDate validFrom, LocalDate validTo, List<SlotDto> slots,
+            List<LocalDate> sessionDates) {
     }
 
     private final TeachingDirectory teaching;
     private final ParametrageDirectory parametrage;
 
-    SessionViews(TeachingDirectory teaching, ParametrageDirectory parametrage) {
+    private final SessionOccurrenceRepository occurrences;
+
+    SessionViews(TeachingDirectory teaching, ParametrageDirectory parametrage, SessionOccurrenceRepository occurrences) {
         this.teaching = teaching;
         this.parametrage = parametrage;
+        this.occurrences = occurrences;
     }
 
     List<SessionDto> sessions(List<SessionOccurrence> sessions) {
         Lookups lookups = new Lookups();
         return sessions.stream().map(s -> {
             Optional<TeachingAssignmentInfo> a = lookups.assignment(s.getTeachingAssignmentId());
-            return new SessionDto(s.getId(), s.getSessionDate(), s.getStartTime(), s.getEndTime(),
+            return new SessionDto(s.getId(), s.getRecordNumber(), s.getSessionDate(), s.getStartTime(), s.getEndTime(),
                     s.getSessionType(), s.getStatus().name(), s.isMakeUp(), s.getCancellationReason(),
                     s.getTeachingAssignmentId(), a.map(TeachingAssignmentInfo::subjectCode).orElse(null),
                     a.map(TeachingAssignmentInfo::subjectName).orElse(null), s.getTeacherId(),
                     a.map(TeachingAssignmentInfo::teacherName).orElse(null), s.getSchoolClassId(),
-                    lookups.classCode(s.getSchoolClassId()), s.getRoomId(), lookups.roomCode(s.getRoomId()));
+                    lookups.classCode(s.getSchoolClassId()), s.getRoomId(), lookups.roomCode(s.getRoomId()),
+                    s.getSlot() == null ? null : s.getSlot().getId());
         }).toList();
     }
 
@@ -66,9 +72,9 @@ class SessionViews {
                         : x.getStartTime().compareTo(y.getStartTime()))
                 .map(s -> slot(s, lookups))
                 .toList();
-        return new TimetableDto(t.getId(), t.getSchoolClassId(), lookups.classCode(t.getSchoolClassId()),
+        return new TimetableDto(t.getId(), t.getRecordNumber(), t.getSchoolClassId(), lookups.classCode(t.getSchoolClassId()),
                 t.getAcademicPeriodId(), t.getName(), t.getStatus().name(), t.getVersionNumber(), t.getValidFrom(),
-                t.getValidTo(), slots);
+                t.getValidTo(), slots, occurrences.sessionDatesOfTimetable(t.getId()));
     }
 
     SlotDto slot(TimetableSlot s) {
@@ -77,10 +83,11 @@ class SessionViews {
 
     private static SlotDto slot(TimetableSlot s, Lookups lookups) {
         Optional<TeachingAssignmentInfo> a = lookups.assignment(s.getTeachingAssignmentId());
-        return new SlotDto(s.getId(), s.getTeachingAssignmentId(), a.map(TeachingAssignmentInfo::subjectCode).orElse(null),
+        return new SlotDto(s.getId(), s.getRecordNumber(), s.getTeachingAssignmentId(), a.map(TeachingAssignmentInfo::subjectCode).orElse(null),
                 a.map(TeachingAssignmentInfo::subjectName).orElse(null),
                 a.map(TeachingAssignmentInfo::teacherName).orElse(null), s.getDayOfWeek(), s.getStartTime(),
-                s.getEndTime(), s.getWeekPattern().name(), s.getRoomId(), lookups.roomCode(s.getRoomId()));
+                s.getEndTime(), s.getWeekPattern().name(), s.getRoomId(), lookups.roomCode(s.getRoomId()),
+                List.copyOf(s.weekNumbers()));
     }
 
     /** Remembers lookups during one response so each assignment, class and room is read once. */

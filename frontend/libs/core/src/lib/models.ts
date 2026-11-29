@@ -45,6 +45,12 @@ export interface Establishment {
   id: string;
   code: string;
   name: LocalizedText;
+  legalName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  website?: string | null;
+  /** A link valid for a few hours; null without a logo. */
+  logoUrl?: string | null;
 }
 
 export interface PageResponse<T> {
@@ -63,6 +69,23 @@ export interface PersonInfo {
   email?: string | null;
   phone?: string | null;
   mobile?: string | null;
+  nationalIdNumber?: string | null;
+  passportNumber?: string | null;
+  firstNameAr?: string | null;
+  lastNameAr?: string | null;
+  birthPlace?: string | null;
+  nationality?: string | null;
+  address?: Address | null;
+  photoFileId?: string | null;
+}
+
+export interface Address {
+  line1: string | null;
+  line2: string | null;
+  city: string | null;
+  postalCode: string | null;
+  governorate: string | null;
+  country: string | null;
 }
 
 export type StudentStatus = 'ACTIVE' | 'SUSPENDED' | 'EXCLUDED' | 'GRADUATED' | 'WITHDRAWN';
@@ -73,6 +96,11 @@ export interface Student {
   status: StudentStatus;
   person: PersonInfo;
   admissionDate: string | null;
+  recordNumber?: number | null;
+  baccalaureateSection?: string | null;
+  baccalaureateAverage?: number | null;
+  baccalaureateYear?: number | null;
+  previousInstitution?: string | null;
 }
 
 export interface SchoolClassInfo {
@@ -96,6 +124,10 @@ export interface GuardianLink {
   kinship: LocalizedText;
   primaryContact: boolean;
   financialResponsible: boolean;
+  employer?: string | null;
+  workPhone?: string | null;
+  preferredLanguage?: string | null;
+  smsOptIn?: boolean;
 }
 
 export interface Enrollment {
@@ -149,6 +181,12 @@ export interface SchoolClass {
   capacity: number | null;
   studyLevelId: string;
   academicYearId: string;
+  active?: boolean;
+  siteId?: string | null;
+  /** Enseignant principal (a pedagogie teacher id). */
+  headTeacherId?: string | null;
+  defaultRoomId?: string | null;
+  externalId?: string | null;
 }
 
 export type DocumentRequestStatus = 'SUBMITTED' | 'IN_PROGRESS' | 'DONE' | 'REJECTED';
@@ -192,6 +230,8 @@ export interface RoleSummary {
   permissionPolicy: PermissionPolicy;
   preset: string;
   systemRole: boolean;
+  /** Accounts holding the role (the list only). */
+  members?: number | null;
 }
 
 export interface TypeRule {
@@ -218,4 +258,6 @@ export interface UserAccount {
   active: boolean;
   personType: PersonType | null;
   lastLoginAt: string | null;
+  /** The names of the roles held (the list only). */
+  roles?: string[];
 }

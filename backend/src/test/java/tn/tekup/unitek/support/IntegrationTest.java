@@ -14,6 +14,7 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import tn.tekup.unitek.administration.service.KeycloakAccounts;
 import tn.tekup.unitek.shared.files.FileStorage;
 
 /** Starts the whole application on embedded PostgreSQL. Requests carry a fake Keycloak token. */
@@ -28,6 +29,10 @@ public abstract class IntegrationTest {
     /** Uploads are not sent to SeaweedFS in tests; stub {@code store} where a test uploads a file. */
     @MockitoBean
     protected FileStorage fileStorage;
+
+    /** Sign-in accounts are not created in a real Keycloak in tests; stub {@code create} where a test adds a user. */
+    @MockitoBean
+    protected KeycloakAccounts keycloakAccounts;
 
     /** A token like the one Keycloak issues for this username. */
     protected static JwtRequestPostProcessor as(String username) {
@@ -49,7 +54,9 @@ public abstract class IntegrationTest {
 
     /** Id of the current academic year (2026-2027 in the demo data). */
     protected String currentYearId() throws Exception {
-        return read(body(mvc.perform(get("/api/parametrage/academic-years").with(as("superadmin")))), "$[0].id");
+        java.util.List<String> current = read(body(mvc.perform(get("/api/parametrage/academic-years")
+                .with(as("superadmin")))), "$[?(@.current == true)].id");
+        return current.getFirst();
     }
 
     /** The demo class ING-5-S-GLSI-B: the demo student is enrolled in it and the demo teacher teaches it. */

@@ -17,6 +17,7 @@ import tn.tekup.unitek.scolarite.domain.DocumentRequestStatus;
 import tn.tekup.unitek.scolarite.domain.DocumentType;
 import tn.tekup.unitek.scolarite.domain.DocumentTypeRepository;
 import tn.tekup.unitek.shared.security.CurrentUserProvider;
+import tn.tekup.unitek.scolarite.domain.DocumentLanguage;
 import tn.tekup.unitek.shared.web.BusinessRuleException;
 import tn.tekup.unitek.shared.web.NotFoundException;
 import tn.tekup.unitek.shared.events.WorkSubmitted;
@@ -51,6 +52,22 @@ public class DocumentRequestService {
     @Transactional(readOnly = true)
     public List<DocumentType> activeTypes() {
         return documentTypes.findAllByActiveTrueOrderByCodeAscLanguageAsc();
+    }
+
+    /** A document of the catalogue; one per code and language. Switching it off hides it from students. */
+    public DocumentType saveType(UUID id, String code, String label, DocumentLanguage language, boolean active) {
+        DocumentType type = id == null ? new DocumentType()
+                : documentTypes.findById(id).orElseThrow(() -> new NotFoundException("DocumentType", id));
+        boolean taken = documentTypes.findAll().stream().anyMatch(t -> t != type && t.getCode().equalsIgnoreCase(code.trim())
+                && t.getLanguage() == language);
+        if (taken) {
+            throw new BusinessRuleException("documentType.duplicate", "Document " + code + " already exists in this language.");
+        }
+        type.setCode(code.trim());
+        type.setLabel(tn.tekup.unitek.shared.domain.LocalizedText.of(label));
+        type.setLanguage(language);
+        type.setActive(active);
+        return documentTypes.save(type);
     }
 
     public DocumentRequest create(UUID studentId, UUID documentTypeId, String reason, UUID proofFileId) {

@@ -1,297 +1,660 @@
-<p><a routerLink="/apprenants">← Apprenants</a></p>
 @if (error()) {
-  <p class="edu-error">{{ error() }}</p>
+  <p class="edu-error" role="alert">{{ error() }}</p>
 }
 @if (student(); as s) {
-  <h1>{{ s.person.lastName?.toUpperCase() }} {{ s.person.firstName }}</h1>
+  <header class="record-head">
+    <a class="record-back" routerLink="/apprenants" aria-label="Retour aux étudiants" title="Retour aux étudiants">
+      <edu-icon name="chevron-left" />
+    </a>
+    <div class="record-head-text">
+      <h1>
+        {{ s.person.lastName?.toUpperCase() }} {{ s.person.firstName }}
+        <span class="badge" [class]="'badge ' + statusTone[s.status]">{{ statuses[s.status] }}</span>
+      </h1>
+      <p>
+        {{ s.matricule }}
+        @if (s.person.email) {
+          · {{ s.person.email }}
+        }
+        @if (s.person.mobile) {
+          · {{ s.person.mobile }}
+        }
+      </p>
+    </div>
+    @if (session.can('Student', 'WRITE')) {
+      <button type="button" class="btn record-quiet" (click)="newStatus = s.status; dialog.set('status')">
+        Changer le statut
+      </button>
+      <button type="button" class="btn" (click)="startEdit(s)">Modifier les informations</button>
+    }
+  </header>
+
   @if (notice()) {
     <p class="edu-success" role="status">{{ notice() }}</p>
   }
   @if (actionError()) {
     <p class="edu-error" role="alert">{{ actionError() }}</p>
   }
-  <section class="card">
-    <dl class="facts">
-      <dt>Matricule</dt>
-      <dd>{{ s.matricule }}</dd>
-      <dt>Statut</dt>
-      <dd>{{ statuses[s.status] }}</dd>
-      @if (s.person.email) {
-        <dt>E-mail</dt>
-        <dd>{{ s.person.email }}</dd>
+
+  <nav class="record-nav" aria-label="Parties du dossier">
+    @for (part of sections(); track part.key) {
+      <button type="button" [attr.aria-current]="shownSection() === part.key ? 'page' : null" (click)="show(part.key)">
+        <strong>{{ part.count ?? 'Dossier' }}</strong>
+        <span>{{ part.label }}</span>
+      </button>
+    }
+  </nav>
+
+  <div class="record-layout">
+    <div class="record-body">
+      @switch (shownSection()) {
+        @case ('info') {
+          <div class="record-facts">
+            <section class="list-panel" aria-labelledby="identity-title">
+              <div class="panel-head"><h2 id="identity-title">Informations personnelles</h2></div>
+              <dl class="facts">
+                <div>
+                  <dt>Nom</dt>
+                  <dd>{{ s.person.lastName || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>Prénom</dt>
+                  <dd>{{ s.person.firstName || '—' }}</dd>
+                </div>
+                @if (s.person.lastNameAr || s.person.firstNameAr) {
+                  <div>
+                    <dt>Nom en arabe</dt>
+                    <dd dir="rtl" lang="ar">{{ s.person.lastNameAr }} {{ s.person.firstNameAr }}</dd>
+                  </div>
+                }
+                <div>
+                  <dt>Sexe</dt>
+                  <dd>{{ s.person.gender ? genders[s.person.gender] : '—' }}</dd>
+                </div>
+                <div>
+                  <dt>Né(e) le</dt>
+                  <dd>{{ s.person.birthDate ? (s.person.birthDate | date: 'd MMMM y') : '—' }}</dd>
+                </div>
+                <div>
+                  <dt>Lieu de naissance</dt>
+                  <dd>{{ s.person.birthPlace || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>Nationalité</dt>
+                  <dd>{{ s.person.nationality || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>N° CIN</dt>
+                  <dd>{{ s.person.nationalIdNumber || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>N° passeport</dt>
+                  <dd>{{ s.person.passportNumber || '—' }}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section class="list-panel" aria-labelledby="contact-title">
+              <div class="panel-head"><h2 id="contact-title">Contact</h2></div>
+              <dl class="facts">
+                <div>
+                  <dt>E-mail</dt>
+                  <dd>
+                    @if (s.person.email) {
+                      <a [href]="'mailto:' + s.person.email">{{ s.person.email }}</a>
+                    } @else {
+                      —
+                    }
+                  </dd>
+                </div>
+                <div>
+                  <dt>Mobile</dt>
+                  <dd>
+                    @if (s.person.mobile) {
+                      <a [href]="'tel:' + s.person.mobile">{{ s.person.mobile }}</a>
+                    } @else {
+                      —
+                    }
+                  </dd>
+                </div>
+                <div>
+                  <dt>Téléphone fixe</dt>
+                  <dd>{{ s.person.phone || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>Adresse</dt>
+                  <dd>{{ addressLine(s.person.address) ?? '—' }}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section class="list-panel" aria-labelledby="schooling-title">
+              <div class="panel-head"><h2 id="schooling-title">Scolarité</h2></div>
+              <dl class="facts">
+                <div>
+                  <dt>Matricule</dt>
+                  <dd>{{ s.matricule }}</dd>
+                </div>
+                <div>
+                  <dt>Statut</dt>
+                  <dd>{{ statuses[s.status] }}</dd>
+                </div>
+                <div>
+                  <dt>Admis le</dt>
+                  <dd>{{ s.admissionDate ? (s.admissionDate | date: 'd MMMM y') : '—' }}</dd>
+                </div>
+                <div>
+                  <dt>Baccalauréat</dt>
+                  <dd>{{ baccalaureate(s) ?? '—' }}</dd>
+                </div>
+                <div>
+                  <dt>Établissement précédent</dt>
+                  <dd>{{ s.previousInstitution || '—' }}</dd>
+                </div>
+              </dl>
+            </section>
+          </div>
+        }
+        @case ('attendance') {
+          @if (absences(); as a) {
+            <section class="list-panel" aria-labelledby="attendance-title">
+              <div class="panel-head">
+                <h2 id="attendance-title">Assiduité par matière</h2>
+              </div>
+              <edu-filter-bar [fields]="statFields" [(values)]="statFilters" placeholder="Rechercher une matière" />
+              <div class="table-scroll">
+                <table class="data">
+                  <thead>
+                    <tr>
+                      <th scope="col">Matière</th>
+                      <th scope="col" class="num">Séances</th>
+                      <th scope="col" class="num">Absences non justifiées</th>
+                      <th scope="col" class="num">Taux</th>
+                      <th scope="col">Niveau</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (st of shownStats(); track st.teachingAssignmentId) {
+                      <tr>
+                        <td>{{ st.subjectName }}</td>
+                        <td class="num">{{ st.sessions }}</td>
+                        <td class="num">{{ st.unjustifiedAbsences }}</td>
+                        <td class="num">{{ st.absencePercent }} %</td>
+                        <td>
+                          <span class="badge {{ riskLevels[st.level]?.badge }}">{{
+                            riskLevels[st.level]?.label ?? st.level
+                          }}</span>
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="5" class="list-empty">
+                          <edu-empty-state icon="clipboard" title="Aucun appel confirmé" />
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          }
+        }
+        @case ('absences') {
+          @if (absences(); as a) {
+            <section class="list-panel" aria-labelledby="absences-title">
+              <div class="panel-head">
+                <h2 id="absences-title">
+                  Absences et retards <span class="page-count">{{ a.absences.length }}</span>
+                </h2>
+              </div>
+              <edu-filter-bar [fields]="absenceFields" [(values)]="absenceFilters" placeholder="Rechercher" />
+              <div class="table-scroll">
+                <table class="data">
+                  <thead>
+                    <tr>
+                      <th scope="col">Date</th>
+                      <th scope="col">Matière</th>
+                      <th scope="col">Type</th>
+                      <th scope="col">Justification</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (line of shownAbsences(); track line.recordId) {
+                      <tr>
+                        <td>{{ line.date | date: 'EEEE d MMM' }}</td>
+                        <td>{{ line.subjectName }}</td>
+                        <td>
+                          @if (line.status === 'LATE') {
+                            Retard de {{ line.lateMinutes }} min
+                          } @else {
+                            Absent
+                          }
+                        </td>
+                        <td>
+                          @if (line.justified) {
+                            <span class="badge badge-success">Justifiée</span>
+                          } @else {
+                            <span class="edu-muted">Non justifiée</span>
+                          }
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="4" class="list-empty">
+                          <edu-empty-state icon="approve" title="Aucune absence" />
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          }
+        }
+        @case ('sanctions') {
+          <section class="list-panel" aria-labelledby="sanctions-title">
+            <div class="panel-head">
+              <h2 id="sanctions-title">Sanctions</h2>
+              @if (session.can('Sanction', 'CREATE')) {
+                <button type="button" class="btn btn-sm" (click)="openSanction()">
+                  <edu-icon name="plus" /> Nouvelle sanction
+                </button>
+              }
+            </div>
+            <edu-filter-bar
+              [fields]="sanctionFields"
+              [(values)]="sanctionFilters"
+              placeholder="Rechercher une sanction"
+            />
+            <div class="table-scroll">
+              <table class="data">
+                <thead>
+                  <tr>
+                    <th scope="col">Type</th>
+                    <th scope="col">Date des faits</th>
+                    <th scope="col">Motif</th>
+                    <th scope="col" class="row-actions-cell">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (sanction of shownSanctions(); track sanction.id) {
+                    <tr>
+                      <td>
+                        <strong>{{ sanctionTypes[sanction.sanctionType] ?? sanction.sanctionType }}</strong>
+                      </td>
+                      <td>{{ sanction.incidentDate ? (sanction.incidentDate | date: 'd MMM y') : '—' }}</td>
+                      <td>{{ sanction.reason }}</td>
+                      <td class="row-actions-cell">
+                        <edu-row-actions [actions]="sanctionActions(sanction)" [of]="sanction.reason" />
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="4" class="list-empty"><edu-empty-state icon="ban" title="Aucune sanction" /></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+        @case ('guardians') {
+          <section class="list-panel" aria-labelledby="guardians-title">
+            <div class="panel-head">
+              <h2 id="guardians-title">Responsables</h2>
+              @if (session.can('Guardian', 'CREATE')) {
+                <button type="button" class="btn btn-sm" (click)="openGuardian()">
+                  <edu-icon name="plus" /> Ajouter un responsable
+                </button>
+              }
+            </div>
+            <edu-filter-bar
+              [fields]="guardianFields"
+              [(values)]="guardianFilters"
+              placeholder="Rechercher un responsable"
+            />
+            <div class="table-scroll">
+              <table class="data">
+                <thead>
+                  <tr>
+                    <th scope="col">Responsable</th>
+                    <th scope="col">Lien</th>
+                    <th scope="col">GSM</th>
+                    <th scope="col">Contact principal</th>
+                    <th scope="col" class="row-actions-cell">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (g of shownGuardians(); track g.guardianId) {
+                    <tr>
+                      <td>{{ g.person.lastName }} {{ g.person.firstName }}</td>
+                      <td>{{ g.kinship.fr }}</td>
+                      <td>{{ g.person.mobile ?? '—' }}</td>
+                      <td>
+                        @if (g.primaryContact) {
+                          <span class="badge badge-info">Contact principal</span>
+                        }
+                      </td>
+                      <td class="row-actions-cell">
+                        <edu-row-actions [actions]="guardianActions(g)" [of]="g.person.lastName ?? null" />
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="5" class="list-empty"><edu-empty-state icon="users" title="Aucun responsable" /></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+        @case ('enrollments') {
+          <section class="list-panel" aria-labelledby="enrollments-title">
+            <div class="panel-head">
+              <h2 id="enrollments-title">Inscriptions</h2>
+              @if (session.can('Enrollment', 'CREATE') && years().length > 0) {
+                <button type="button" class="btn btn-sm" (click)="startEnroll()">
+                  <edu-icon name="plus" /> Inscrire
+                </button>
+              }
+            </div>
+            <edu-filter-bar [fields]="enrollmentFields" [(values)]="enrollmentFilters" placeholder="Rechercher" />
+            <div class="table-scroll">
+              <table class="data">
+                <thead>
+                  <tr>
+                    <th scope="col">Inscrit le</th>
+                    <th scope="col">Statut</th>
+                    <th scope="col">Classes</th>
+                    <th scope="col" class="row-actions-cell">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (e of shownEnrollments(); track e.id) {
+                    <tr>
+                      <td>{{ e.enrollmentDate | date: 'dd/MM/yyyy' }}</td>
+                      <td>{{ enrollmentStatus[e.status] ?? e.status }}</td>
+                      <td>
+                        @for (a of e.assignments; track a.startDate) {
+                          <div>
+                            {{ classCode(a.schoolClassId) }}
+                            <span class="cell-person-detail">
+                              depuis le {{ a.startDate | date: 'dd/MM/yyyy' }}
+                              @if (a.endDate) {
+                                jusqu'au {{ a.endDate | date: 'dd/MM/yyyy' }}
+                              }
+                            </span>
+                          </div>
+                        }
+                      </td>
+                      <td class="row-actions-cell">
+                        <edu-row-actions [actions]="enrollmentActions(e)" [of]="e.enrollmentDate" />
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="4" class="list-empty"><edu-empty-state icon="cap" title="Aucune inscription" /></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+        @case ('requests') {
+          <section class="list-panel" aria-labelledby="requests-title">
+            <div class="panel-head">
+              <h2 id="requests-title">Demandes de documents</h2>
+            </div>
+            <edu-filter-bar [fields]="requestFields" [(values)]="requestFilters" placeholder="Rechercher une demande" />
+            <div class="table-scroll">
+              <table class="data">
+                <thead>
+                  <tr>
+                    <th scope="col">Document</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Statut</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of shownRequests(); track r.id) {
+                    <tr>
+                      <td>{{ r.documentType.label.fr }}</td>
+                      <td>{{ r.requestedAt | date: 'dd/MM/yyyy' }}</td>
+                      <td>
+                        <span class="badge {{ documentStatuses[r.status].badge }}">{{
+                          documentStatuses[r.status].label
+                        }}</span>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="3" class="list-empty"><edu-empty-state icon="file" title="Aucune demande" /></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
       }
-      @if (s.person.mobile) {
-        <dt>Mobile</dt>
-        <dd>{{ s.person.mobile }}</dd>
-      }
-    </dl>
-    @if (session.can('Student', 'WRITE')) {
-      @if (editing) {
-        <form class="form" (ngSubmit)="saveIdentity(s)">
-          <div class="field">
-            <label for="id-last">Nom</label
-            ><input id="id-last" name="lastName" [(ngModel)]="identity.lastName" required />
-          </div>
-          <div class="field">
-            <label for="id-first">Prénom</label
-            ><input id="id-first" name="firstName" [(ngModel)]="identity.firstName" required />
-          </div>
-          <div class="field">
-            <label for="id-email">E-mail</label
-            ><input id="id-email" name="email" type="email" [(ngModel)]="identity.email" />
-          </div>
-          <div class="field">
-            <label for="id-mobile">Mobile</label><input id="id-mobile" name="mobile" [(ngModel)]="identity.mobile" />
-          </div>
-          <div class="actions">
-            <button class="btn" type="submit" [disabled]="!identity.lastName.trim() || !identity.firstName.trim()">
-              Enregistrer
-            </button>
-            <button class="btn btn-secondary" type="button" (click)="editing = false">Annuler</button>
-          </div>
-        </form>
-      } @else {
-        <div class="actions">
-          <button type="button" class="btn btn-secondary" (click)="startEdit(s)">Modifier les informations</button>
-        </div>
-      }
-      <div class="actions">
-        <label for="status">Changer le statut</label>
+    </div>
+
+    @if (life().length > 0) {
+      <aside class="record-life" aria-labelledby="life-title">
+        <h2 id="life-title">Fil du dossier</h2>
+        <ol>
+          @for (e of life(); track $index) {
+            <li>
+              <button type="button" (click)="show(e.section)">
+                <span [class]="'rv-dot tone-' + e.tone" aria-hidden="true"></span>
+                <span class="record-life-text">
+                  <span>{{ e.date | date: 'd MMM y' }}</span>
+                  <strong>{{ e.title }}</strong>
+                  <span>{{ e.detail }}</span>
+                </span>
+              </button>
+            </li>
+          }
+        </ol>
+      </aside>
+    }
+  </div>
+
+  <edu-modal
+    icon="edit"
+    title="Modifier les informations"
+    size="wide"
+    [open]="isOpen('identity')"
+    (openChange)="closeDialog($event)"
+  >
+    <edu-student-form formId="identity-form" [draft]="draft" (submitted)="saveIdentity(s)" />
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+      <button type="submit" class="btn" form="identity-form" [disabled]="!draftValid(draft)">Enregistrer</button>
+    </div>
+  </edu-modal>
+
+  <edu-modal icon="edit" title="Changer le statut" [open]="isOpen('status')" (openChange)="closeDialog($event)">
+    <form id="status-form" (ngSubmit)="changeStatus()">
+      <div class="field">
+        <label for="status">Nouveau statut</label>
         <select id="status" name="status" [(ngModel)]="newStatus">
           @for (st of statusKeys; track st) {
             <option [value]="st">{{ statuses[st] }}</option>
           }
         </select>
-        <button type="button" class="btn btn-secondary" (click)="changeStatus()" [disabled]="newStatus === s.status">
-          Enregistrer
-        </button>
       </div>
-    }
-  </section>
-
-  @if (absences(); as a) {
-    <h2>Assiduité</h2>
-    <table class="data">
-      <thead>
-        <tr>
-          <th scope="col">Matière</th>
-          <th scope="col" class="num">Séances</th>
-          <th scope="col" class="num">Absences non justifiées</th>
-          <th scope="col" class="num">Taux</th>
-          <th scope="col">Niveau</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (st of a.statistics; track st.teachingAssignmentId) {
-          <tr>
-            <td>{{ st.subjectName }}</td>
-            <td class="num">{{ st.sessions }}</td>
-            <td class="num">{{ st.unjustifiedAbsences }}</td>
-            <td class="num">{{ st.absencePercent }} %</td>
-            <td>
-              <span class="badge" [class]="riskLevels[st.level]?.badge">{{
-                riskLevels[st.level]?.label ?? st.level
-              }}</span>
-            </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="5" class="edu-muted">Aucun appel confirmé pour le moment.</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-    @if (a.absences.length > 0) {
-      <details class="card">
-        <summary>{{ a.absences.length }} absence(s) ou retard(s) en détail</summary>
-        <ul class="edu-list">
-          @for (line of a.absences; track line.recordId) {
-            <li>
-              {{ line.date | date: 'EEEE d MMM' }} · {{ line.subjectName }} ·
-              @if (line.status === 'LATE') {
-                Retard de {{ line.lateMinutes }} min
-              } @else {
-                Absent
-              }
-              @if (line.justified) {
-                <span class="badge badge-success">Justifiée</span>
-              }
-            </li>
-          }
-        </ul>
-      </details>
-    }
-  }
-
-  @if (session.can('Sanction', 'READ')) {
-    <h2>Sanctions</h2>
-    @for (sanction of sanctions(); track sanction.id) {
-      <div class="card">
-        <strong>{{ sanctionTypes[sanction.sanctionType] ?? sanction.sanctionType }}</strong>
-        @if (sanction.incidentDate) {
-          <span class="edu-muted">· faits du {{ sanction.incidentDate | date: 'd MMM y' }}</span>
-        }
-        <p>{{ sanction.reason }}</p>
-      </div>
-    } @empty {
-      <p class="edu-muted">Aucune sanction.</p>
-    }
-    @if (session.can('Sanction', 'CREATE')) {
-      <form class="card" (ngSubmit)="issueSanction()">
-        <h3>Nouvelle sanction</h3>
-        <div class="form">
-          <div class="field">
-            <label for="sanction-type">Type</label>
-            <select id="sanction-type" name="sanctionType" [(ngModel)]="newSanction.sanctionType">
-              <option value="WARNING">Avertissement</option>
-              <option value="BLAME">Blâme</option>
-              <option value="TEMPORARY_EXCLUSION">Exclusion temporaire</option>
-              <option value="DEFINITIVE_EXCLUSION">Exclusion définitive</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="sanction-date">Date des faits</label>
-            <input id="sanction-date" name="incidentDate" type="date" [(ngModel)]="newSanction.incidentDate" required />
-          </div>
-          <div class="field">
-            <label for="sanction-reason">Motif</label>
-            <input id="sanction-reason" name="reason" [(ngModel)]="newSanction.reason" required />
-          </div>
-          <label class="choice">
-            <input type="checkbox" name="notify" [(ngModel)]="newSanction.notifyGuardians" /> Prévenir les responsables
-          </label>
-          <button class="btn" type="submit" [disabled]="!newSanction.reason.trim() || !newSanction.incidentDate">
-            Enregistrer
-          </button>
-        </div>
-      </form>
-    }
-  }
-
-  <h2>Responsables</h2>
-  @if (guardians().length === 0) {
-    <p class="edu-muted">Aucun responsable enregistré.</p>
-  }
-  @for (g of guardians(); track g.guardianId) {
-    <div class="card">
-      <strong>{{ g.person.lastName }} {{ g.person.firstName }}</strong> — {{ g.kinship.fr }}
-      @if (g.primaryContact) {
-        <span class="badge badge-info">Contact principal</span>
-      }
-      @if (g.person.mobile) {
-        <div class="edu-muted">{{ g.person.mobile }}</div>
-      }
+    </form>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+      <button type="submit" class="btn" form="status-form" [disabled]="newStatus === s.status">Enregistrer</button>
     </div>
-  }
-  @if (session.can('Guardian', 'CREATE')) {
-    <form class="card" (ngSubmit)="addGuardian()">
-      <div class="form">
-        <div class="field">
-          <label for="gLast">Nom</label><input id="gLast" name="gLast" [(ngModel)]="guardian.lastName" required />
-        </div>
-        <div class="field">
-          <label for="gFirst">Prénom</label
-          ><input id="gFirst" name="gFirst" [(ngModel)]="guardian.firstName" required />
-        </div>
-        <div class="field">
-          <label for="gMobile">GSM</label><input id="gMobile" name="gMobile" [(ngModel)]="guardian.mobile" />
-        </div>
-        <div class="field">
-          <label for="gKinship">Lien de parenté</label>
-          <select id="gKinship" name="gKinship" [(ngModel)]="guardian.kinshipCode" required>
-            @for (k of kinships(); track k.code) {
-              <option [value]="k.code">{{ k.label.fr }}</option>
-            }
-          </select>
-        </div>
-        <label><input type="checkbox" name="gPrimary" [(ngModel)]="guardian.primaryContact" /> Contact principal</label>
-        <button
-          class="btn"
-          type="submit"
-          [disabled]="!guardian.lastName || !guardian.firstName || !guardian.kinshipCode"
+  </edu-modal>
+
+  <edu-modal
+    icon="ban"
+    [title]="sanctionId ? 'Modifier la sanction' : 'Nouvelle sanction'"
+    [open]="isOpen('sanction')"
+    (openChange)="closeDialog($event)"
+  >
+    <form id="sanction-form" class="form" (ngSubmit)="issueSanction()">
+      <div class="field">
+        <label for="sanction-type">Type</label>
+        <select id="sanction-type" name="sanctionType" [(ngModel)]="newSanction.sanctionType">
+          <option value="WARNING">Avertissement</option>
+          <option value="BLAME">Blâme</option>
+          <option value="TEMPORARY_EXCLUSION">Exclusion temporaire</option>
+          <option value="DEFINITIVE_EXCLUSION">Exclusion définitive</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="sanction-date">Date des faits</label>
+        <input id="sanction-date" name="incidentDate" type="date" [(ngModel)]="newSanction.incidentDate" required />
+      </div>
+      <div class="field field-wide">
+        <label for="sanction-reason">Motif</label>
+        <input id="sanction-reason" name="reason" [(ngModel)]="newSanction.reason" required />
+      </div>
+      <label class="choice field-wide">
+        <input type="checkbox" name="notify" [(ngModel)]="newSanction.notifyGuardians" /> Prévenir les responsables
+      </label>
+    </form>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+      <button
+        type="submit"
+        class="btn"
+        form="sanction-form"
+        [disabled]="!newSanction.reason.trim() || !newSanction.incidentDate"
+      >
+        Enregistrer la sanction
+      </button>
+    </div>
+  </edu-modal>
+
+  <edu-modal
+    icon="users"
+    [title]="editedGuardian ? 'Modifier le responsable' : 'Ajouter un responsable'"
+    [open]="isOpen('guardian')"
+    (openChange)="closeDialog($event)"
+  >
+    <form id="guardian-form" class="form" (ngSubmit)="addGuardian()">
+      <div class="field">
+        <label for="gLast">Nom</label><input id="gLast" name="gLast" [(ngModel)]="guardian.lastName" required />
+      </div>
+      <div class="field">
+        <label for="gFirst">Prénom</label><input id="gFirst" name="gFirst" [(ngModel)]="guardian.firstName" required />
+      </div>
+      <div class="field">
+        <label for="gMobile">GSM</label><input id="gMobile" name="gMobile" [(ngModel)]="guardian.mobile" />
+      </div>
+      <div class="field">
+        <label for="gKinship">Lien de parenté</label>
+        <edu-combobox inputId="gKinship" name="gKinship" [(ngModel)]="guardian.kinshipCode" required>
+          @for (k of kinships(); track k.code) {
+            <option [value]="k.code">{{ k.label.fr }}</option>
+          }
+        </edu-combobox>
+      </div>
+      <div class="field">
+        <label for="gEmail">E-mail</label><input id="gEmail" name="gEmail" type="email" [(ngModel)]="guardian.email" />
+      </div>
+      <div class="field">
+        <label for="gJob">Profession</label><input id="gJob" name="gJob" [(ngModel)]="guardian.profession" />
+      </div>
+      <label class="choice field-wide"
+        ><input type="checkbox" name="gPrimary" [(ngModel)]="guardian.primaryContact" /> Contact principal</label
+      >
+    </form>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+      <button
+        type="submit"
+        class="btn"
+        form="guardian-form"
+        [disabled]="!guardian.lastName || !guardian.firstName || !guardian.kinshipCode"
+      >
+        {{ editedGuardian ? 'Enregistrer' : 'Ajouter' }}
+      </button>
+    </div>
+  </edu-modal>
+
+  <edu-modal icon="cap" title="Nouvelle inscription" [open]="isOpen('enroll')" (openChange)="closeDialog($event)">
+    <form id="enroll-form" class="form" (ngSubmit)="enroll()">
+      <div class="field">
+        <label for="enroll-year">Année universitaire</label>
+        <select
+          id="enroll-year"
+          name="year"
+          [ngModel]="enrollment.academicYearId"
+          (ngModelChange)="setEnrollYear($event)"
+          required
         >
-          Ajouter
-        </button>
-      </div>
-    </form>
-  }
-
-  <h2>Inscriptions</h2>
-  @for (e of enrollments(); track e.id) {
-    <div class="card">
-      Inscrit le {{ e.enrollmentDate | date: 'dd/MM/yyyy' }} · {{ enrollmentStatus[e.status] ?? e.status }}
-      @if (e.status === 'ENROLLED' && session.can('ClassAssignment', 'CREATE') && classes().length > 0) {
-        @if (classChange.enrollmentId === e.id) {
-          <form class="form" (ngSubmit)="changeClass()">
-            <div class="field">
-              <label for="new-class">Nouvelle classe</label>
-              <select id="new-class" name="newClass" [(ngModel)]="classChange.schoolClassId" required>
-                <option value="">Choisir…</option>
-                @for (c of classes(); track c.id) {
-                  <option [value]="c.id">{{ c.code }}</option>
-                }
-              </select>
-            </div>
-            <div class="field">
-              <label for="change-date">À partir du</label>
-              <input id="change-date" name="changeDate" type="date" [(ngModel)]="classChange.date" required />
-            </div>
-            <button class="btn" type="submit" [disabled]="!classChange.schoolClassId">Changer de classe</button>
-          </form>
-        } @else {
-          <div class="actions">
-            <button type="button" class="btn btn-secondary" (click)="startClassChange(e)">Changer de classe</button>
-          </div>
-        }
-      }
-      @for (a of e.assignments; track a.startDate) {
-        <div class="edu-muted">
-          Classe {{ classCode(a.schoolClassId) }} depuis le {{ a.startDate | date: 'dd/MM/yyyy' }}
-          @if (a.endDate) {
-            jusqu'au {{ a.endDate | date: 'dd/MM/yyyy' }}
+          <option value="">Choisir…</option>
+          @for (y of years(); track y.id) {
+            <option [value]="y.id">{{ y.code }}{{ y.current ? ' (en cours)' : '' }}</option>
           }
-        </div>
-      }
-    </div>
-  }
-  @if (session.can('Enrollment', 'CREATE') && classes().length > 0) {
-    <form class="card" (ngSubmit)="enroll()">
-      <div class="form">
-        <div class="field">
-          <label for="class">Classe ({{ currentYear()?.code }})</label>
-          <select id="class" name="class" [(ngModel)]="enrollment.schoolClassId" required>
-            @for (c of classes(); track c.id) {
-              <option [value]="c.id">{{ c.code }}</option>
-            }
-          </select>
-        </div>
-        <div class="field">
-          <label for="type">Type</label>
-          <select id="type" name="type" [(ngModel)]="enrollment.enrollmentType">
-            <option value="NEW">Nouvelle inscription</option>
-            <option value="RE_ENROLLMENT">Réinscription</option>
-            <option value="TRANSFER">Transfert</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="date">Date</label
-          ><input id="date" name="date" type="date" [(ngModel)]="enrollment.enrollmentDate" required />
-        </div>
-        <button class="btn" type="submit" [disabled]="!enrollment.schoolClassId || !enrollment.enrollmentDate">
-          Inscrire
-        </button>
+        </select>
+      </div>
+      <div class="field">
+        <label for="class">Classe</label>
+        <edu-combobox
+          inputId="class"
+          name="class"
+          [(ngModel)]="enrollment.schoolClassId"
+          [disabled]="!enrollment.academicYearId"
+          required
+        >
+          @for (c of enrollClasses(); track c.id) {
+            <option [value]="c.id">{{ c.code }}</option>
+          }
+        </edu-combobox>
+      </div>
+      <div class="field">
+        <label for="type">Type</label>
+        <select id="type" name="type" [(ngModel)]="enrollment.enrollmentType">
+          <option value="NEW">Nouvelle inscription</option>
+          <option value="RE_ENROLLMENT">Réinscription</option>
+          <option value="TRANSFER">Transfert</option>
+        </select>
       </div>
     </form>
-  }
-  @if (session.can('DocumentRequest', 'READ')) {
-    <h2>Demandes de documents</h2>
-    @for (r of requests(); track r.id) {
-      <div class="card">
-        {{ r.documentType.label.fr }} ·
-        <span [class]="'badge ' + documentStatuses[r.status].badge">{{ documentStatuses[r.status].label }}</span>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+      <button
+        type="submit"
+        class="btn"
+        form="enroll-form"
+        [disabled]="!enrollment.academicYearId || !enrollment.schoolClassId"
+      >
+        Inscrire
+      </button>
+    </div>
+  </edu-modal>
+
+  <edu-modal icon="edit" title="Changer de classe" [open]="isOpen('classChange')" (openChange)="closeDialog($event)">
+    <form id="class-change-form" class="form" (ngSubmit)="changeClass()">
+      <div class="field">
+        <label for="new-class">Nouvelle classe</label>
+        <edu-combobox inputId="new-class" name="newClass" [(ngModel)]="classChange.schoolClassId" required>
+          <option value="">Choisir…</option>
+          @for (c of classes(); track c.id) {
+            <option [value]="c.id">{{ c.code }}</option>
+          }
+        </edu-combobox>
       </div>
-    } @empty {
-      <p class="edu-muted">Aucune demande.</p>
-    }
-  }
+      <div class="field">
+        <label for="change-date">À partir du</label>
+        <input id="change-date" name="changeDate" type="date" [(ngModel)]="classChange.date" required />
+      </div>
+    </form>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+      <button type="submit" class="btn" form="class-change-form" [disabled]="!classChange.schoolClassId">
+        Changer de classe
+      </button>
+    </div>
+  </edu-modal>
 }

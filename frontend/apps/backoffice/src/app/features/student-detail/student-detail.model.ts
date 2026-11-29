@@ -12,6 +12,7 @@ export interface Sanction {
   incidentDate: string | null;
   startDate: string | null;
   endDate: string | null;
+  notifyGuardians?: boolean;
 }
 
 /** GET /api/assiduite/students/{id}/absences */

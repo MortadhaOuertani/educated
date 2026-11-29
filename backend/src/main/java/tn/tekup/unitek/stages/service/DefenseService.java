@@ -61,20 +61,28 @@ public class DefenseService {
     }
 
     public DefenseSession createSession(SessionData data) {
+        return sessions.save(applySession(new DefenseSession(), data));
+    }
+
+    public DefenseSession updateSession(UUID id, SessionData data) {
+        DefenseSession session = sessions.findById(id).orElseThrow(() -> new NotFoundException("DefenseSession", id));
+        return applySession(session, data);
+    }
+
+    private DefenseSession applySession(DefenseSession session, SessionData data) {
         if (parametrage.findAcademicYear(data.academicYearId()).isEmpty()) {
             throw new NotFoundException("AcademicYear", data.academicYearId());
         }
         if (data.endDate().isBefore(data.startDate())) {
             throw new BusinessRuleException("defenseSession.dates", "The session must end after it starts.");
         }
-        DefenseSession session = new DefenseSession();
         session.setName(data.name());
         session.setAcademicYearId(data.academicYearId());
         session.setStartDate(data.startDate());
         session.setEndDate(data.endDate());
         session.setRequestsOpenFrom(data.requestsOpenFrom());
         session.setRequestsOpenTo(data.requestsOpenTo());
-        return sessions.save(session);
+        return session;
     }
 
     @Transactional(readOnly = true)
@@ -89,9 +97,23 @@ public class DefenseService {
 
     /** A jury has exactly one president and meets on one day of the session. */
     public Jury createJury(UUID sessionId, String code, LocalDate juryDate, UUID roomId, List<MemberData> members) {
+        return juries.save(applyJury(new Jury(), sessionId, code, juryDate, roomId, members));
+    }
+
+    /** Changes the jury; its members are replaced by the given ones. */
+    public Jury updateJury(UUID id, UUID sessionId, String code, LocalDate juryDate, UUID roomId,
+            List<MemberData> members) {
+        Jury jury = juries.findById(id).orElseThrow(() -> new NotFoundException("Jury", id));
+        jury.getMembers().clear();
+        juries.flush(); // the old members go before the new ones come
+        return applyJury(jury, sessionId, code, juryDate, roomId, members);
+    }
+
+    private Jury applyJury(Jury jury, UUID sessionId, String code, LocalDate juryDate, UUID roomId,
+            List<MemberData> members) {
         DefenseSession session = sessions.findById(sessionId)
                 .orElseThrow(() -> new NotFoundException("DefenseSession", sessionId));
-        if (juries.findByCode(code).isPresent()) {
+        if (juries.findByCode(code).filter(other -> other != jury).isPresent()) {
             throw new BusinessRuleException("jury.code", "Jury " + code + " already exists.");
         }
         if (juryDate.isBefore(session.getStartDate()) || juryDate.isAfter(session.getEndDate())) {
@@ -101,7 +123,6 @@ public class DefenseService {
         if (presidents != 1) {
             throw new BusinessRuleException("jury.president", "A jury needs exactly one president.");
         }
-        Jury jury = new Jury();
         jury.setDefenseSession(session);
         jury.setCode(code);
         jury.setJuryDate(juryDate);
@@ -117,7 +138,7 @@ public class DefenseService {
             member.setRole(data.role());
             jury.getMembers().add(member);
         }
-        return juries.save(jury);
+        return jury;
     }
 
     @Transactional(readOnly = true)
@@ -158,6 +179,29 @@ public class DefenseService {
         return defenses.save(defense);
     }
 
+    /** Moves a defense not yet published to another jury or time. */
+    public Defense reschedule(UUID defenseId, UUID juryId, LocalTime startTime, LocalTime endTime) {
+        Defense defense = defense(defenseId);
+        if (defense.isPublished()) {
+            throw new BusinessRuleException("defense.published", "A published grade cannot be changed.");
+        }
+        if (!endTime.isAfter(startTime)) {
+            throw new BusinessRuleException("defense.time", "The defense must end after it starts.");
+        }
+        Jury jury = juries.findById(juryId).orElseThrow(() -> new NotFoundException("Jury", juryId));
+        boolean overlaps = defenses.findAllByJury_IdOrderByStartTime(juryId).stream()
+                .filter(d -> d != defense)
+                .anyMatch(d -> d.getStartTime().isBefore(endTime) && d.getEndTime().isAfter(startTime));
+        if (overlaps) {
+            throw new BusinessRuleException("defense.overlap", "The jury already has a defense at this time.");
+        }
+        defense.setJury(jury);
+        defense.setDefenseDate(jury.getJuryDate());
+        defense.setStartTime(startTime);
+        defense.setEndTime(endTime);
+        return defense;
+    }
+
     /** Records the grade (out of 20) after the defense; the mention follows from the grade. */
     public Defense recordGrade(UUID defenseId, BigDecimal grade) {
         Defense defense = defense(defenseId);
@@ -172,6 +216,21 @@ public class DefenseService {
         if (defense.getStatus() != DefenseStatus.HELD) {
             defense.setStatus(DefenseStatus.HELD);
             internships.move(defense.getInternship(), InternshipStatus.DEFENDED, null);
+        }
+        return defense;
+    }
+
+    /** Hides the grade again; an internship it had validated goes back to « defended ». */
+    public Defense unpublish(UUID defenseId) {
+        Defense defense = defense(defenseId);
+        if (!defense.isPublished()) {
+            throw new BusinessRuleException("defense.notPublished", "This grade is not published.");
+        }
+        defense.setPublished(false);
+        defense.setPublishedAt(null);
+        defense.setGradeValidated(false);
+        if (defense.getInternship().getStatus() == InternshipStatus.VALIDATED) {
+            internships.withdrawValidation(defense.getInternship());
         }
         return defense;
     }

@@ -1,8 +1,13 @@
 package tn.tekup.unitek.scolarite.web;
 
+import org.springframework.web.bind.annotation.DeleteMapping;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
+import tn.tekup.unitek.scolarite.domain.EnrollmentRepository;
+import tn.tekup.unitek.scolarite.domain.StudentRepository;
+import tn.tekup.unitek.shared.web.ListQuery;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -28,6 +33,7 @@ import tn.tekup.unitek.scolarite.web.ScolariteDtos.ChangeClassRequest;
 import tn.tekup.unitek.scolarite.web.ScolariteDtos.DocumentRequestDto;
 import tn.tekup.unitek.scolarite.web.ScolariteDtos.EnrollRequest;
 import tn.tekup.unitek.scolarite.web.ScolariteDtos.EnrollmentDto;
+import tn.tekup.unitek.scolarite.web.ScolariteDtos.EnrollmentRowDto;
 import tn.tekup.unitek.scolarite.web.ScolariteDtos.GuardianLinkDto;
 import tn.tekup.unitek.scolarite.web.ScolariteDtos.KinshipDto;
 import tn.tekup.unitek.scolarite.web.ScolariteDtos.NewGuardianRequest;
@@ -49,8 +55,34 @@ class StudentController {
     private final SanctionService sanctions;
     private final DocumentRequestService documentRequests;
 
+    private final StudentRepository studentRepository;
+    private final EnrollmentRepository enrollmentRepository;
+
+    // What each list can be filtered and sorted on (query key -> entity field); q searches the listed fields.
+    private static final ListQuery.Shape STUDENTS = new ListQuery.Shape(
+            Map.ofEntries(Map.entry("recordNumber", "recordNumber"), Map.entry("matricule", "matricule"),
+                    Map.entry("lastName", "person.lastName"), Map.entry("firstName", "person.firstName"),
+                    Map.entry("email", "person.email"), Map.entry("status", "status"),
+                    Map.entry("admissionDate", "admissionDate"), Map.entry("idNumber", "person.nationalIdNumber"),
+                    Map.entry("baccalaureateYear", "baccalaureateYear")),
+            List.of("matricule", "person.lastName", "person.firstName", "person.email", "person.nationalIdNumber",
+                    "person.passportNumber"),
+            Sort.by("person.lastName", "person.firstName"));
+    private static final ListQuery.Shape ENROLLMENTS = new ListQuery.Shape(
+            Map.ofEntries(Map.entry("recordNumber", "recordNumber"), Map.entry("academicYearId", "academicYearId"),
+                    Map.entry("studyLevelId", "studyLevelId"), Map.entry("status", "status"),
+                    Map.entry("enrollmentType", "enrollmentType"), Map.entry("enrollmentDate", "enrollmentDate"),
+                    Map.entry("studentId", "student.id"), Map.entry("matricule", "student.matricule"),
+                    Map.entry("studentName", "student.person.lastName")),
+            List.of("student.matricule", "student.person.lastName", "student.person.firstName",
+                    "student.person.nationalIdNumber"),
+            Sort.by("student.person.lastName", "student.person.firstName"));
+
     StudentController(StudentService students, EnrollmentService enrollments, SanctionService sanctions,
-            DocumentRequestService documentRequests) {
+            DocumentRequestService documentRequests, StudentRepository studentRepository,
+            EnrollmentRepository enrollmentRepository) {
+        this.studentRepository = studentRepository;
+        this.enrollmentRepository = enrollmentRepository;
         this.students = students;
         this.enrollments = enrollments;
         this.sanctions = sanctions;
@@ -59,10 +91,9 @@ class StudentController {
 
     @GetMapping("/students")
     @PreAuthorize("@perm.can('Student', 'READ')")
-    PageResponse<StudentDto> search(@RequestParam(required = false) String search,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        var pageable = PageRequest.of(page, Math.min(size, 100), Sort.by("person.lastName", "person.firstName"));
-        return PageResponse.of(students.search(search, pageable), StudentDto::from);
+    @Transactional(readOnly = true)
+    Object search(@RequestParam Map<String, String> params) {
+        return ListQuery.paged(params).answer(studentRepository, STUDENTS, StudentDto::from);
     }
 
     @GetMapping("/students/{id}")
@@ -107,10 +138,35 @@ class StudentController {
                 r.financialResponsible()));
     }
 
+    @DeleteMapping("/students/{id}/guardians/{guardianId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("@perm.can('Guardian', 'DELETE')")
+    void removeGuardian(@PathVariable UUID id, @PathVariable UUID guardianId) {
+        students.removeGuardian(id, guardianId);
+    }
+
+    @PutMapping("/students/{id}/guardians/{guardianId}")
+    @PreAuthorize("@perm.can('Guardian', 'WRITE')")
+    @Transactional
+    GuardianLinkDto updateGuardian(@PathVariable UUID id, @PathVariable UUID guardianId,
+            @Valid @RequestBody NewGuardianRequest r) {
+        var data = new GuardianData(r.person(), r.profession(), r.employer(), r.workPhone(), r.preferredLanguage(),
+                r.smsOptIn());
+        return GuardianLinkDto.from(students.updateGuardian(id, guardianId, data, r.kinshipCode(), r.primaryContact(),
+                r.financialResponsible()));
+    }
+
     @GetMapping("/kinships")
     @PreAuthorize("@perm.can('Kinship', 'READ')")
     List<KinshipDto> kinships() {
         return students.kinships().stream().map(KinshipDto::from).toList();
+    }
+
+    @GetMapping("/enrollments")
+    @PreAuthorize("@perm.can('Enrollment', 'READ')")
+    @Transactional(readOnly = true)
+    Object enrollmentsOfYear(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(enrollmentRepository, ENROLLMENTS, EnrollmentRowDto::from);
     }
 
     @GetMapping("/students/{id}/enrollments")
@@ -148,6 +204,14 @@ class StudentController {
     SanctionDto issueSanction(@PathVariable UUID id, @Valid @RequestBody SanctionRequest r) {
         return SanctionDto.from(sanctions.issue(id, r.sanctionType(), r.reason(), r.incidentDate(), r.startDate(),
                 r.endDate(), r.notifyGuardians()));
+    }
+
+    @PutMapping("/sanctions/{id}")
+    @PreAuthorize("@perm.can('Sanction', 'WRITE')")
+    @Transactional
+    SanctionDto updateSanction(@PathVariable UUID id, @Valid @RequestBody SanctionRequest r) {
+        return SanctionDto.from(sanctions.update(id, r.sanctionType(), r.reason(), r.incidentDate(), r.startDate(),
+                r.endDate()));
     }
 
     @GetMapping("/students/{id}/document-requests")

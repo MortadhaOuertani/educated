@@ -23,33 +23,33 @@ import tn.tekup.unitek.scolarite.api.StudentInfo;
 @Component
 class FinanceViews {
 
-    record FeeScheduleDto(UUID id, UUID academicYearId, UUID studyLevelId, String feeType, BigDecimal amount,
+    record FeeScheduleDto(UUID id, Long recordNumber, UUID academicYearId, UUID studyLevelId, String feeType, BigDecimal amount,
             Integer installmentsCount, boolean active) {
         static FeeScheduleDto from(FeeSchedule f) {
-            return new FeeScheduleDto(f.getId(), f.getAcademicYearId(), f.getStudyLevelId(), f.getFeeType().name(),
+            return new FeeScheduleDto(f.getId(), f.getRecordNumber(), f.getAcademicYearId(), f.getStudyLevelId(), f.getFeeType().name(),
                     f.getAmount().amount(), f.getInstallmentsCount(), f.isActive());
         }
     }
 
-    record InstallmentDto(UUID id, Integer number, LocalDate dueDate, BigDecimal amount, BigDecimal paidAmount,
+    record InstallmentDto(UUID id, Long recordNumber, Integer number, LocalDate dueDate, BigDecimal amount, BigDecimal paidAmount,
             String status, String matricule, String studentName) {
     }
 
-    record FeePlanDto(UUID id, UUID studentId, UUID enrollmentId, BigDecimal totalAmount, BigDecimal paidAmount,
+    record FeePlanDto(UUID id, Long recordNumber, UUID studentId, UUID enrollmentId, BigDecimal totalAmount, BigDecimal paidAmount,
             String status, List<InstallmentDto> installments) {
     }
 
-    record PaymentDto(UUID id, UUID studentId, BigDecimal amount, Instant paidAt, String method, String reference,
+    record PaymentDto(UUID id, Long recordNumber, UUID studentId, BigDecimal amount, Instant paidAt, String method, String reference,
             String receiptNumber) {
         static PaymentDto from(Payment p) {
-            return new PaymentDto(p.getId(), p.getStudentId(), p.getAmount().amount(), p.getPaidAt(),
+            return new PaymentDto(p.getId(), p.getRecordNumber(), p.getStudentId(), p.getAmount().amount(), p.getPaidAt(),
                     p.getMethod().name(), p.getReference(), p.getReceiptNumber());
         }
     }
 
-    record ReminderDto(UUID id, UUID installmentId, Integer level, String channel, String message, Instant sentAt) {
+    record ReminderDto(UUID id, Long recordNumber, UUID installmentId, Integer level, String channel, String message, Instant sentAt) {
         static ReminderDto from(PaymentReminder r) {
-            return new ReminderDto(r.getId(), r.getInstallment().getId(), r.getReminderLevel(), r.getChannel().name(),
+            return new ReminderDto(r.getId(), r.getRecordNumber(), r.getInstallment().getId(), r.getReminderLevel(), r.getChannel().name(),
                     r.getMessage(), r.getSentAt());
         }
     }
@@ -60,7 +60,7 @@ class FinanceViews {
     record TeacherPaymentLineDto(UUID teacherAttendanceId, LocalDate sessionDate, BigDecimal hours, BigDecimal amount) {
     }
 
-    record TeacherPaymentDto(UUID id, UUID teacherId, String teacherName, LocalDate periodFrom, LocalDate periodTo,
+    record TeacherPaymentDto(UUID id, Long recordNumber, UUID teacherId, String teacherName, LocalDate periodFrom, LocalDate periodTo,
             BigDecimal totalHours, BigDecimal hourlyRate, BigDecimal totalAmount, String status, Instant paidAt,
             List<TeacherPaymentLineDto> lines) {
     }
@@ -80,20 +80,20 @@ class FinanceViews {
                 .toList();
         BigDecimal paid = p.getInstallments().stream().map(i -> i.getPaidAmount().amount())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new FeePlanDto(p.getId(), p.getStudentId(), p.getEnrollmentId(), p.getTotalAmount().amount(), paid,
+        return new FeePlanDto(p.getId(), p.getRecordNumber(), p.getStudentId(), p.getEnrollmentId(), p.getTotalAmount().amount(), paid,
                 p.getStatus().name(), installments);
     }
 
     InstallmentDto installment(Installment i, boolean withStudent) {
         Optional<StudentInfo> student = withStudent ? students.findStudent(i.getFeePlan().getStudentId())
                 : Optional.empty();
-        return new InstallmentDto(i.getId(), i.getInstallmentNumber(), i.getDueDate(), i.getAmount().amount(),
+        return new InstallmentDto(i.getId(), i.getRecordNumber(), i.getInstallmentNumber(), i.getDueDate(), i.getAmount().amount(),
                 i.getPaidAmount().amount(), i.getStatus().name(), student.map(StudentInfo::matricule).orElse(null),
                 student.map(StudentInfo::fullName).orElse(null));
     }
 
     TeacherPaymentDto teacherPayment(TeacherPayment p) {
-        return new TeacherPaymentDto(p.getId(), p.getTeacherId(),
+        return new TeacherPaymentDto(p.getId(), p.getRecordNumber(), p.getTeacherId(),
                 teaching.findTeacher(p.getTeacherId()).map(TeacherInfo::fullName).orElse(null), p.getPeriodFrom(),
                 p.getPeriodTo(), p.getTotalHours(), p.getHourlyRate().amount(), p.getTotalAmount().amount(),
                 p.getStatus().name(), p.getPaidAt(),

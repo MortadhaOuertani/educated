@@ -27,8 +27,8 @@ class ScheduleAndAttendanceIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$[0].subjectCode").value("GL-ARCHI"))
                 .andExpect(jsonPath("$[0].startTime").value("08:45:00"));
 
-        String periodId = read(body(mvc.perform(get("/api/parametrage/academic-years").with(as("superadmin")))),
-                "$[0].periods[0].id");
+        String periodId = ((java.util.List<String>) read(body(mvc.perform(get("/api/parametrage/academic-years").with(as("superadmin")))),
+                "$[?(@.current == true)].periods[0].id")).getFirst();
         String timetable = body(mvc.perform(post("/api/emploidutemps/timetables").with(as("superadmin"))
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"schoolClassId": "%s", "academicPeriodId": "%s"}
@@ -61,6 +61,98 @@ class ScheduleAndAttendanceIntegrationTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\": \"Grève\"}"))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("session.notScheduled"));
+    }
+
+    @Test
+    void aDraftHasItsOwnNameAndCalendarAndTakesFreeTimes() throws Exception {
+        String year = body(mvc.perform(get("/api/parametrage/academic-years").with(as("superadmin"))));
+        String periodId = read(year, "$[0].periods[1].id");
+        String start = read(year, "$[0].periods[1].startDate");
+        java.time.LocalDate from = java.time.LocalDate.parse(start).plusWeeks(1);
+        String timetable = body(mvc.perform(post("/api/emploidutemps/timetables").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"schoolClassId": "%s", "academicPeriodId": "%s", "name": "Emploi Tekup",
+                                 "validFrom": "%s", "validTo": "%s"}
+                                """.formatted(demoClassId(), periodId, from, from.plusWeeks(8))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Emploi Tekup"))
+                .andExpect(jsonPath("$.validFrom").value(from.toString())));
+        String url = "/api/emploidutemps/timetables/" + read(timetable, "$.id");
+
+        mvc.perform(put(url).with(as("superadmin")).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name": "Emploi S2", "validFrom": "%s", "validTo": "%s"}
+                        """.formatted(from, from.plusWeeks(4))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Emploi S2"))
+                .andExpect(jsonPath("$.validTo").value(from.plusWeeks(4).toString()));
+        mvc.perform(put(url).with(as("superadmin")).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"validFrom": "%s"}
+                        """.formatted(java.time.LocalDate.parse(start).minusDays(1))))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("timetable.datesOutsidePeriod"));
+
+        String assignmentId = read(body(mvc.perform(get("/api/teacher/assignments").with(as("teacher.demo")))),
+                "$[0].id");
+        String saturday = """
+                {"teachingAssignmentId": "%s", "dayOfWeek": "SATURDAY", "startTime": "09:00",
+                 "endTime": "11:30", "weeks": %s}
+                """;
+        String slotId = read(body(mvc.perform(post(url + "/slots").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content(saturday.formatted(assignmentId, "[2]")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.endTime").value("11:30:00"))
+                .andExpect(jsonPath("$.weeks[0]").value(2))), "$.id");
+        // Same time on other weeks: allowed; on a shared week: the class is already busy.
+        mvc.perform(post(url + "/slots").with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
+                        .content(saturday.formatted(assignmentId, "[3, 5]")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.weeks.length()").value(2));
+        mvc.perform(post(url + "/slots").with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
+                        .content(saturday.formatted(assignmentId, "[5, 6]")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("slot.conflict"));
+
+        // One session published on its own: its date is created once, the draft stays a draft, and it can no
+        // longer be removed from the draft; publishing the whole draft does not create it twice.
+        String sessionsOfSlot = "/api/emploidutemps/sessions?schoolClassId=%s&from=%s&to=%s"
+                .formatted(demoClassId(), from, from.plusDays(20));
+        mvc.perform(post(url + "/slots/" + slotId + "/publish").with(as("superadmin")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sessions").value(1));
+        mvc.perform(get(url).with(as("superadmin"))).andExpect(jsonPath("$.status").value("DRAFT"));
+        mvc.perform(post(url + "/slots/" + slotId + "/publish").with(as("superadmin")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("slot.nothingToPublish"));
+        mvc.perform(delete(url + "/slots/" + slotId).with(as("superadmin")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("slot.published"));
+        mvc.perform(get(sessionsOfSlot).with(as("superadmin")))
+                .andExpect(jsonPath("$[?(@.slotId == '%s')]".formatted(slotId)).value(org.hamcrest.Matchers.hasSize(1)));
+        mvc.perform(post(url + "/publish").with(as("superadmin")).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isOk());
+        mvc.perform(get(sessionsOfSlot).with(as("superadmin")))
+                .andExpect(jsonPath("$[?(@.slotId == '%s')]".formatted(slotId)).value(org.hamcrest.Matchers.hasSize(1)));
+
+        // Unpublished: back to draft without its coming sessions; publishing it again creates them anew, once.
+        String timetableId = url.substring(url.lastIndexOf('/') + 1);
+        for (int expected : new int[] {204, 422}) {
+            mvc.perform(put("/api/states/Timetable/" + timetableId).with(as("superadmin"))
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"action\": \"UNPUBLISH\"}"))
+                    .andExpect(status().is(expected));
+        }
+        mvc.perform(get(url).with(as("superadmin"))).andExpect(jsonPath("$.status").value("DRAFT"));
+        mvc.perform(get(sessionsOfSlot).with(as("superadmin")))
+                .andExpect(jsonPath("$[?(@.slotId == '%s')]".formatted(slotId)).value(org.hamcrest.Matchers.hasSize(0)));
+        mvc.perform(post(url + "/publish").with(as("superadmin")).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isOk());
+        mvc.perform(get(sessionsOfSlot).with(as("superadmin")))
+                .andExpect(jsonPath("$[?(@.slotId == '%s')]".formatted(slotId)).value(org.hamcrest.Matchers.hasSize(1)));
+
+        mvc.perform(get("/api/emploidutemps/sessions?from=2026-11-16&to=2026-11-22").with(as("superadmin")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(org.hamcrest.Matchers.greaterThan(0)));
+        mvc.perform(get("/api/emploidutemps/sessions?from=2026-01-01&to=2026-06-01").with(as("superadmin")))
+                .andExpect(status().isUnprocessableContent());
     }
 
     @Test

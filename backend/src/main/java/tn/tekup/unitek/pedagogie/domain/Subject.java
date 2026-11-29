@@ -1,5 +1,7 @@
 package tn.tekup.unitek.pedagogie.domain;
 
+import tn.tekup.unitek.shared.domain.Activable;
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -11,8 +13,9 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** A subject (matière). */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "subject", schema = "pedagogie")
-public class Subject extends TenantEntity {
+public class Subject extends TenantEntity implements Activable {
 
     @Column(nullable = false, length = 40)
     private String code;
@@ -31,6 +34,41 @@ public class Subject extends TenantEntity {
     private Integer defaultCredits;
 
     private boolean active;
+
+    /** The label on report cards (empty = its name). */
+    @Column(length = 255)
+    private String reportLabel;
+
+    /** Fondamentale, transversale, optionnelle, pratique. */
+    @Column(length = 40)
+    private String nature;
+
+    /** Its usual hour volume. */
+    private Integer defaultHours;
+
+    public String getReportLabel() {
+        return reportLabel;
+    }
+
+    public void setReportLabel(String reportLabel) {
+        this.reportLabel = reportLabel;
+    }
+
+    public String getNature() {
+        return nature;
+    }
+
+    public void setNature(String nature) {
+        this.nature = nature;
+    }
+
+    public Integer getDefaultHours() {
+        return defaultHours;
+    }
+
+    public void setDefaultHours(Integer defaultHours) {
+        this.defaultHours = defaultHours;
+    }
 
     public Subject() {
     }

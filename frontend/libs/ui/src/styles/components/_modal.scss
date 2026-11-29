@@ -1,0 +1,459 @@
+// Pop-up (<edu-modal>): a native modal <dialog> with a title line, the content, and the buttons at the bottom.
+// Forms inside keep the .form grid (two columns at the normal width); .field-wide spans the whole line.
+
+.edu-modal {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 4rem);
+  padding: 0;
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius-lg);
+  background: var(--edu-surface);
+  color: var(--edu-text);
+  box-shadow: var(--edu-shadow-2);
+}
+
+.edu-modal[open] {
+  display: flex;
+  flex-direction: column;
+  animation: edu-pop 180ms var(--edu-ease);
+}
+
+.edu-modal-wide {
+  width: min(52rem, calc(100vw - 2rem));
+}
+
+.edu-modal-xl {
+  width: min(72rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+}
+
+// In the extra-wide size the form fields go three per line.
+.edu-modal-xl .form {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+}
+
+.edu-modal::backdrop {
+  background: oklch(0.2 0.03 262 / 45%);
+  backdrop-filter: blur(2px);
+}
+
+// Head: the icon tile, the title and its subtitle, the close button.
+.edu-modal-head {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  padding: var(--edu-space-4) var(--edu-space-3) var(--edu-space-4) var(--edu-space-5);
+  border-block-end: 1px solid var(--edu-border);
+  background: var(--edu-surface);
+}
+
+.edu-modal-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--edu-radius);
+  background: var(--edu-primary);
+  color: var(--edu-primary-text);
+  box-shadow: 0 4px 12px color-mix(in oklch, var(--edu-primary) 30%, transparent);
+}
+
+.edu-modal-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.edu-modal-head h2 {
+  margin: 0;
+  font-size: var(--edu-text-lg);
+  font-weight: 650;
+}
+
+.edu-modal-subtitle {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edu-modal-body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--edu-space-5);
+  overflow-y: auto;
+}
+
+.edu-modal-body > :last-child {
+  margin-block-end: 0;
+}
+
+.edu-modal-body .form {
+  align-items: start;
+}
+
+.edu-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--edu-space-3) var(--edu-space-5);
+  border-block-start: 1px solid var(--edu-border);
+  background: var(--edu-surface);
+}
+
+.edu-modal-foot > * {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--edu-space-2);
+}
+
+.field-wide {
+  grid-column: 1 / -1;
+}
+
+// A value shown once and meant to be copied (the temporary password of a new account).
+.secret {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--edu-space-3);
+  padding: var(--edu-space-3) var(--edu-space-4);
+  border: 1px dashed var(--edu-border-strong);
+  border-radius: var(--edu-radius);
+  background: var(--edu-surface-2);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: var(--edu-text-lg);
+  letter-spacing: 0.04em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edu-modal[open] {
+    animation: none;
+  }
+}
+
+// A one-line form (a select and its button) inside a pop-up or a panel.
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--edu-space-2);
+  margin-block: var(--edu-space-3);
+}
+
+.inline-form select,
+.inline-form input {
+  flex: 1;
+  min-width: 12rem;
+}
+
+// A list of named items with an action at the end (the roles of an account).
+.role-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+}
+
+.role-list .edu-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--edu-muted);
+}
+
+.role-list-name {
+  flex: 1;
+  font-weight: 500;
+}
+
+.role-list {
+  padding: 0;
+  list-style: none;
+}
+
+// A line under a pop-up's title: when and the state (an attendance sheet).
+.modal-subhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--edu-space-3);
+  margin-block-end: var(--edu-space-4);
+  color: var(--edu-muted);
+}
+
+// A table inside a pop-up keeps its frame but no shadow.
+.edu-modal .list-panel {
+  margin-block-end: var(--edu-space-3);
+  box-shadow: none;
+}
+
+// Selects and dates placed in a filter bar (class, day, teacher) stay compact.
+.filter-bar select,
+.filter-bar input[type='date'] {
+  width: auto;
+  max-width: 14rem;
+}
+
+// A pop-up without buttons (a pick list) has no bottom band.
+.edu-modal-foot:empty {
+  display: none;
+}
+
+// Choice cards (a radio group shown as cards): <div class="choice-cards" role="radiogroup">
+//   <label class="choice-card"><input type="radio" …><span class="choice-card-icon"><edu-icon/></span>
+//   <span class="choice-card-text"><strong>Title</strong><small>detail</small></span></label></div>
+.choice-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--edu-space-2);
+}
+
+.choice-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  padding: var(--edu-space-3);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius);
+  background: var(--edu-surface);
+  cursor: pointer;
+  transition:
+    border-color var(--edu-duration) var(--edu-ease),
+    background var(--edu-duration) var(--edu-ease),
+    box-shadow var(--edu-duration) var(--edu-ease);
+}
+
+.choice-card:hover {
+  border-color: var(--edu-border-strong);
+}
+
+.choice-card input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.choice-card:has(input:checked) {
+  border-color: var(--edu-primary);
+  background: color-mix(in srgb, var(--edu-primary) 6%, var(--edu-surface));
+  box-shadow: 0 0 0 3px var(--edu-primary-soft);
+}
+
+.choice-card:has(input:focus-visible) {
+  outline: 2px solid var(--edu-focus);
+  outline-offset: 2px;
+}
+
+.choice-card-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--edu-surface-2);
+  color: var(--edu-muted);
+}
+
+.choice-card:has(input:checked) .choice-card-icon {
+  background: var(--edu-primary);
+  color: var(--edu-primary-text);
+}
+
+.choice-card-text {
+  display: grid;
+  min-width: 0;
+}
+
+.choice-card-text strong {
+  font-size: var(--edu-text-sm);
+}
+
+.choice-card-text small {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+}
+
+// A summary of what a pop-up acts on: facts with icons in a tinted box.
+.modal-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--edu-space-1) var(--edu-space-4);
+  margin: 0 0 var(--edu-space-4);
+  padding: var(--edu-space-3) var(--edu-space-4);
+  border-radius: var(--edu-radius);
+  background: var(--edu-surface-2);
+  font-size: var(--edu-text-sm);
+  list-style: none;
+}
+
+.modal-summary li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.modal-summary .edu-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--edu-muted);
+}
+
+// An explanation under a form, with an icon.
+.modal-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--edu-space-2);
+  margin: 0;
+  padding: var(--edu-space-3);
+  border-radius: var(--edu-radius);
+  background: var(--edu-primary-soft);
+  color: var(--edu-text);
+  font-size: var(--edu-text-sm);
+}
+
+.modal-note .edu-icon {
+  flex-shrink: 0;
+  width: 1.1rem;
+  height: 1.1rem;
+  color: var(--edu-primary);
+}
+
+.edu-modal-icon-danger {
+  background: var(--edu-danger);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--edu-danger) 30%, transparent);
+}
+
+// "Affectation enseignants": the filters on one line, then a card per subject and kind of session.
+.board-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  align-items: end;
+  gap: var(--edu-space-2) var(--edu-space-3);
+  margin-block-end: var(--edu-space-3);
+  padding: var(--edu-space-3);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius);
+  background: var(--edu-surface-2);
+}
+
+.board-label {
+  font-size: var(--edu-text-sm);
+  font-weight: 600;
+}
+
+.board-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--edu-space-2);
+}
+
+.board-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--edu-space-2) var(--edu-space-3);
+  border: 1.5px solid color-mix(in srgb, var(--edu-primary) 45%, transparent);
+  border-radius: var(--edu-radius);
+  background: var(--edu-surface);
+  text-align: center;
+}
+
+.board-card-empty {
+  border-color: color-mix(in srgb, var(--edu-danger) 40%, transparent);
+}
+
+.board-card-add {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+}
+
+.board-card-type,
+.board-card-hours {
+  margin: 0;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+}
+
+.board-card-title {
+  margin: 0;
+  font-size: var(--edu-text-sm);
+  font-weight: 700;
+}
+
+.board-card-teacher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--edu-space-2);
+  margin-block-start: var(--edu-space-1);
+  padding: 2px var(--edu-space-2);
+  border-radius: var(--edu-radius);
+  background: var(--edu-surface-2);
+  font-size: var(--edu-text-xs);
+  text-align: start;
+}
+
+.board-card-dates {
+  margin-inline-start: var(--edu-space-1);
+  color: var(--edu-muted);
+}
+
+.board-card-none,
+.field-warning {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--edu-space-1);
+  margin: var(--edu-space-1) 0 0;
+  color: var(--edu-danger);
+  font-size: var(--edu-text-xs);
+  font-weight: 600;
+
+  .edu-icon {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+}
+
+.board-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--edu-space-1);
+  margin-block-end: var(--edu-space-3);
+}
+
+// In the board's filter band, each label sits above its field (not on its left as in the timetable form).
+.board-filters .tt-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--edu-space-1);
+  min-width: 0;
+}
+
+.board-filters .tt-field label,
+.board-filters .board-label {
+  font-size: var(--edu-text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.board-filters .segmented button {
+  min-width: 0;
+  flex: 1;
+  min-height: 2.25rem;
+  padding-block: var(--edu-space-1);
+}
+
+.board-filters .segmented {
+  display: flex;
+}
+
+.board-filters edu-combobox,
+.board-filters select {
+  width: 100%;
+}

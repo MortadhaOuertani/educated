@@ -28,40 +28,40 @@ import tn.tekup.unitek.stages.service.DefenseService;
 @Component
 class StagesViews {
 
-    record NatureDto(UUID id, String code, LocalizedText label, boolean requiresDefense, Integer minWeeks) {
+    record NatureDto(UUID id, Long recordNumber, String code, LocalizedText label, boolean requiresDefense, Integer minWeeks) {
         static NatureDto from(InternshipNature n) {
-            return new NatureDto(n.getId(), n.getCode(), n.getLabel(), n.isRequiresDefense(), n.getMinWeeks());
+            return new NatureDto(n.getId(), n.getRecordNumber(), n.getCode(), n.getLabel(), n.isRequiresDefense(), n.getMinWeeks());
         }
     }
 
-    record CompanyDto(UUID id, String name, String sector, String email, String phone, Address address,
-            boolean partner) {
+    record CompanyDto(UUID id, Long recordNumber, String name, String sector, String email, String phone, Address address,
+            boolean partner, boolean active) {
         static CompanyDto from(Company c) {
-            return new CompanyDto(c.getId(), c.getName(), c.getSector(), c.getEmail(), c.getPhone(), c.getAddress(),
-                    c.isPartner());
+            return new CompanyDto(c.getId(), c.getRecordNumber(), c.getName(), c.getSector(), c.getEmail(), c.getPhone(), c.getAddress(),
+                    c.isPartner(), c.isActive());
         }
     }
 
-    record SessionDto(UUID id, String name, UUID academicYearId, LocalDate startDate, LocalDate endDate,
+    record SessionDto(UUID id, Long recordNumber, String name, UUID academicYearId, LocalDate startDate, LocalDate endDate,
             LocalDate requestsOpenFrom, LocalDate requestsOpenTo) {
         static SessionDto from(DefenseSession s) {
-            return new SessionDto(s.getId(), s.getName(), s.getAcademicYearId(), s.getStartDate(), s.getEndDate(),
+            return new SessionDto(s.getId(), s.getRecordNumber(), s.getName(), s.getAcademicYearId(), s.getStartDate(), s.getEndDate(),
                     s.getRequestsOpenFrom(), s.getRequestsOpenTo());
         }
     }
 
-    record DocumentDto(UUID id, String documentType, UUID fileId, Instant createdAt) {
+    record DocumentDto(UUID id, Long recordNumber, String documentType, UUID fileId, Instant createdAt) {
     }
 
     record HistoryDto(String fromStatus, String toStatus, String comment, Instant at) {
     }
 
-    record DefenseDto(UUID id, UUID internshipId, String internshipTitle, String studentName, UUID juryId,
+    record DefenseDto(UUID id, Long recordNumber, UUID internshipId, String internshipTitle, String studentName, UUID juryId,
             String juryCode, LocalDate date, LocalTime startTime, LocalTime endTime, String status, BigDecimal grade,
             String mention, boolean published) {
     }
 
-    record InternshipDto(UUID id, String referenceNumber, String title, String objectives, LocalDate startDate,
+    record InternshipDto(UUID id, Long recordNumber, String referenceNumber, String title, String objectives, LocalDate startDate,
             LocalDate endDate, String status, String natureCode, LocalizedText nature, UUID companyId,
             String companyName, String companySupervisor, UUID studentId, String matricule, String studentName,
             UUID academicSupervisorId, String academicSupervisorName, String refusalReason, UUID requestedSessionId,
@@ -71,7 +71,7 @@ class StagesViews {
     record MemberDto(UUID teacherId, String name, String role) {
     }
 
-    record JuryDto(UUID id, String code, LocalDate juryDate, UUID roomId, UUID defenseSessionId,
+    record JuryDto(UUID id, Long recordNumber, String code, LocalDate juryDate, UUID roomId, UUID defenseSessionId,
             List<MemberDto> members, List<DefenseDto> defenses) {
     }
 
@@ -90,7 +90,7 @@ class StagesViews {
         Optional<StudentInfo> student = students.findStudent(i.getStudentId());
         CompanySupervisor supervisor = i.getCompanySupervisor();
         DefenseDto defense = defenses.defenseOf(i.getId()).map(d -> defense(d, forStudent)).orElse(null);
-        return new InternshipDto(i.getId(), i.getReferenceNumber(), i.getTitle(), i.getObjectives(), i.getStartDate(),
+        return new InternshipDto(i.getId(), i.getRecordNumber(), i.getReferenceNumber(), i.getTitle(), i.getObjectives(), i.getStartDate(),
                 i.getEndDate(), i.getStatus().name(), i.getNature().getCode(), i.getNature().getLabel(),
                 i.getCompany().getId(), i.getCompany().getName(),
                 supervisor == null ? null : (supervisor.getFirstName() + " " + supervisor.getLastName()).trim(),
@@ -98,7 +98,7 @@ class StagesViews {
                 student.map(StudentInfo::fullName).orElse(null), i.getAcademicSupervisorId(),
                 teacherName(i.getAcademicSupervisorId()), i.getRefusalReason(),
                 i.getRequestedSession() == null ? null : i.getRequestedSession().getId(),
-                i.getDocuments().stream().map(d -> new DocumentDto(d.getId(), d.getDocumentType().name(),
+                i.getDocuments().stream().map(d -> new DocumentDto(d.getId(), d.getRecordNumber(), d.getDocumentType().name(),
                         d.getFileId(), d.getCreatedAt())).toList(),
                 i.getStatusChanges().stream()
                         .sorted(Comparator.comparing(c -> c.getCreatedAt() == null ? Instant.now() : c.getCreatedAt()))
@@ -110,7 +110,7 @@ class StagesViews {
 
     DefenseDto defense(Defense d, boolean forStudent) {
         boolean showGrade = !forStudent || d.isPublished();
-        return new DefenseDto(d.getId(), d.getInternship().getId(), d.getInternship().getTitle(),
+        return new DefenseDto(d.getId(), d.getRecordNumber(), d.getInternship().getId(), d.getInternship().getTitle(),
                 students.findStudent(d.getInternship().getStudentId()).map(StudentInfo::fullName).orElse(null),
                 d.getJury().getId(), d.getJury().getCode(), d.getDefenseDate(), d.getStartTime(), d.getEndTime(),
                 d.getStatus().name(), showGrade ? d.getGrade() : null,
@@ -124,7 +124,7 @@ class StagesViews {
                         m.getRole().name()))
                 .toList();
         List<DefenseDto> planned = defenses.defensesOf(j.getId()).stream().map(d -> defense(d, false)).toList();
-        return new JuryDto(j.getId(), j.getCode(), j.getJuryDate(), j.getRoomId(), j.getDefenseSession().getId(),
+        return new JuryDto(j.getId(), j.getRecordNumber(), j.getCode(), j.getJuryDate(), j.getRoomId(), j.getDefenseSession().getId(),
                 members, planned);
     }
 

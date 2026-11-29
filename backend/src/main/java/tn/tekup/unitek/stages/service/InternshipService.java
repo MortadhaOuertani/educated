@@ -1,5 +1,6 @@
 package tn.tekup.unitek.stages.service;
 
+import tn.tekup.unitek.shared.domain.LocalizedText;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -84,6 +85,21 @@ public class InternshipService {
         this.events = events;
     }
 
+    /** Creates (id null) or changes a kind of internship. */
+    public InternshipNature saveNature(UUID id, String code, String label, boolean requiresDefense, Integer minWeeks) {
+        natures.findByCode(code).filter(other -> !other.getId().equals(id)).ifPresent(other -> {
+            throw new BusinessRuleException("internshipNature.code", "Another kind of internship has this code.");
+        });
+        InternshipNature nature = id == null ? new InternshipNature()
+                : natures.findById(id).orElseThrow(() -> new NotFoundException("InternshipNature", id));
+        nature.setCode(code);
+        LocalizedText before = nature.getLabel();
+        nature.setLabel(before == null ? LocalizedText.of(label) : new LocalizedText(label, before.en(), before.ar()));
+        nature.setRequiresDefense(requiresDefense);
+        nature.setMinWeeks(minWeeks);
+        return natures.save(nature);
+    }
+
     @Transactional(readOnly = true)
     public List<InternshipNature> natures() {
         return natures.findAllByOrderByCode();
@@ -95,18 +111,27 @@ public class InternshipService {
     }
 
     public Company createCompany(CompanyData data, boolean partner) {
+        Company company = applyCompany(new Company(), data, partner);
+        company.setActive(true);
+        return companies.save(company);
+    }
+
+    public Company updateCompany(UUID id, CompanyData data, boolean partner) {
+        return applyCompany(companies.findById(id).orElseThrow(() -> new NotFoundException("Company", id)), data,
+                partner);
+    }
+
+    private Company applyCompany(Company company, CompanyData data, boolean partner) {
         if (data.name() == null || data.name().isBlank()) {
             throw new BusinessRuleException("company.name", "The company name is required.");
         }
-        Company company = new Company();
         company.setName(data.name().trim());
         company.setSector(data.sector());
         company.setEmail(data.email());
         company.setPhone(data.phone());
         company.setAddress(data.address());
         company.setPartner(partner);
-        company.setActive(true);
-        return companies.save(company);
+        return company;
     }
 
     @Transactional(readOnly = true)
@@ -258,6 +283,12 @@ public class InternshipService {
     }
 
     /** Moves the internship to the next step, keeps the history and tells other modules. */
+    /** A published defense grade was taken back: the internship is « defended » again. */
+    void withdrawValidation(Internship internship) {
+        internship.getStatusChanges().add(change(internship, internship.getStatus(), InternshipStatus.DEFENDED, null));
+        internship.setStatus(InternshipStatus.DEFENDED);
+    }
+
     void move(Internship internship, InternshipStatus to, String comment) {
         InternshipStatus from = internship.getStatus();
         if (!NEXT.get(from).contains(to)) {

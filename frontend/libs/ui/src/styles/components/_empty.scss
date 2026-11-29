@@ -19,3 +19,44 @@
 .empty-state p {
   margin: 0;
 }
+
+// Centred variant (with an icon): the page has nothing to show until something is chosen.
+.empty-state-center {
+  align-items: center;
+  gap: var(--edu-space-2);
+  padding: 3.5rem var(--edu-space-5);
+  border-width: 2px;
+  border-color: var(--edu-border);
+  background: var(--edu-surface-2);
+  text-align: center;
+}
+
+.empty-state-center strong {
+  font-size: var(--edu-text-lg);
+  font-weight: 600;
+}
+
+.empty-state-center p {
+  max-width: 34rem;
+  font-size: var(--edu-text-sm);
+}
+
+.empty-state-center .btn {
+  margin-block-start: var(--edu-space-3);
+}
+
+.empty-state-icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  margin-block-end: var(--edu-space-2);
+  border-radius: var(--edu-radius);
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+}
+
+.empty-state-icon .edu-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}

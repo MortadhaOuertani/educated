@@ -1,5 +1,7 @@
 package tn.tekup.unitek.parametrage.domain;
 
+import tn.tekup.unitek.shared.domain.Activable;
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -12,8 +14,9 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** A filière, e.g. Informatique. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "program", schema = "parametrage")
-public class Program extends TenantEntity {
+public class Program extends TenantEntity implements Activable {
 
     @Column(nullable = false, length = 20)
     private String code;
@@ -24,6 +27,10 @@ public class Program extends TenantEntity {
     private String diplomaTitle;
 
     private boolean active;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "diploma_id")
+    private Diploma diploma;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "department_id")
@@ -62,6 +69,16 @@ public class Program extends TenantEntity {
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    public Diploma getDiploma() {
+        return diploma;
+    }
+
+    /** Sets the diploma and keeps its title on the filière, so it stays readable if the diploma is deleted. */
+    public void setDiploma(Diploma diploma) {
+        this.diploma = diploma;
+        this.diplomaTitle = diploma == null ? null : diploma.getName();
     }
 
     public Department getDepartment() {

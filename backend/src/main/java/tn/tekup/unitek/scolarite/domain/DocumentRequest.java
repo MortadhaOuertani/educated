@@ -8,12 +8,14 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.SQLRestriction;
 import java.time.Instant;
 import java.util.UUID;
 import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** Demande de document (Déposée → En traitement → Traitée). */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "document_request", schema = "scolarite")
 public class DocumentRequest extends TenantEntity {
 

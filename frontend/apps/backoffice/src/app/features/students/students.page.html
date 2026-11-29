@@ -1,80 +1,172 @@
-<h1>Apprenants</h1>
-
-<div class="actions">
-  <input name="search" [(ngModel)]="search" (keyup.enter)="load(0)" placeholder="Nom, prénom ou matricule" />
-  <button type="button" class="btn btn-secondary" (click)="load(0)">Rechercher</button>
-</div>
-
-@if (error()) {
-  <p class="edu-error">{{ error() }}</p>
-}
-@if (page(); as p) {
-  <p class="edu-muted">{{ p.totalElements }} apprenant(s)</p>
-  <table class="data">
-    <thead>
-      <tr>
-        <th>Matricule</th>
-        <th>Nom</th>
-        <th>Prénom</th>
-        <th>Statut</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (student of p.content; track student.id) {
-        <tr>
-          <td>
-            <a [routerLink]="['/apprenants', student.id]">{{ student.matricule }}</a>
-          </td>
-          <td>{{ student.person.lastName }}</td>
-          <td>{{ student.person.firstName }}</td>
-          <td>{{ statuses[student.status] }}</td>
-        </tr>
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>
+      Étudiants
+      @if (students(); as list) {
+        <span class="page-count">{{ list.length }}</span>
       }
-    </tbody>
-  </table>
-  <div class="actions">
-    <button type="button" class="btn btn-secondary" [disabled]="p.page === 0" (click)="load(p.page - 1)">
-      Précédent
-    </button>
-    <span class="edu-muted">Page {{ p.page + 1 }} / {{ p.totalPages || 1 }}</span>
-    <button type="button" class="btn btn-secondary" [disabled]="p.page + 1 >= p.totalPages" (click)="load(p.page + 1)">
-      Suivant
-    </button>
+    </h1>
   </div>
-}
-@if (session.can('Student', 'CREATE')) {
-  <form class="card" (ngSubmit)="create()">
-    <h2>Nouvel apprenant</h2>
-    <div class="form">
-      <div class="field">
-        <label for="matricule">Matricule</label
-        ><input id="matricule" name="matricule" [(ngModel)]="newStudent.matricule" required />
-      </div>
-      <div class="field">
-        <label for="lastName">Nom</label
-        ><input id="lastName" name="lastName" [(ngModel)]="newStudent.lastName" required />
-      </div>
-      <div class="field">
-        <label for="firstName">Prénom</label
-        ><input id="firstName" name="firstName" [(ngModel)]="newStudent.firstName" required />
-      </div>
-      <div class="field">
-        <label for="email">E-mail</label><input id="email" name="email" type="email" [(ngModel)]="newStudent.email" />
-      </div>
-      <div class="field">
-        <label for="birthDate">Date de naissance</label
-        ><input id="birthDate" name="birthDate" type="date" [(ngModel)]="newStudent.birthDate" />
-      </div>
-      <button
-        class="btn"
-        type="submit"
-        [disabled]="!newStudent.matricule || !newStudent.lastName || !newStudent.firstName"
-      >
-        Créer
+  @if (session.can('Student', 'CREATE')) {
+    <div class="page-actions">
+      <button type="button" class="btn" (click)="startCreate()">
+        <edu-icon name="plus" />
+        Nouvel étudiant
       </button>
     </div>
-    @if (createError()) {
-      <p class="edu-error">{{ createError() }}</p>
-    }
-  </form>
+  }
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
 }
+
+<section class="list-panel" aria-label="Liste des étudiants">
+  <edu-record-views
+    name="etudiants"
+    emptyText="Aucun étudiant"
+    emptyIcon="users"
+    [loading]="!students()"
+    [rows]="shown()"
+    [card]="card"
+    [views]="['table']"
+  >
+    <edu-filter-bar [fields]="filterFields" [(values)]="filters" placeholder="Nom, prénom, matricule…">
+      @if (students()) {
+        <span class="filter-result">{{ shown().length }} sur {{ students()?.length }}</span>
+      }
+    </edu-filter-bar>
+
+    <div recordTable>
+      <div class="table-scroll">
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col" class="num">#</th>
+              <th scope="col">Matricule</th>
+              <th scope="col">Étudiant</th>
+              <th scope="col">Classe/Inscription</th>
+              <th scope="col" class="hide-phone">E-mail</th>
+              <th scope="col" class="hide-phone">N° pièce ident.</th>
+              <th scope="col">Statut</th>
+              <th scope="col" class="row-actions-cell">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (students()) {
+              @for (student of pageRows(); track student.id; let i = $index) {
+                <tr>
+                  <td class="num">{{ pageIndex() * pageSize + i + 1 }}</td>
+                  <td>{{ student.matricule }}</td>
+                  <td>
+                    <a class="cell-person" [routerLink]="['/apprenants', student.id]">
+                      <span class="initials {{ tone(student.id) }}" aria-hidden="true">{{ initials(student) }}</span>
+                      <span class="cell-person-text">
+                        <strong>{{ student.person.lastName | uppercase }} {{ student.person.firstName }}</strong>
+                      </span>
+                    </a>
+                  </td>
+                  <td>
+                    <strong>{{ student.classCode || '—' }}</strong>
+                  </td>
+                  <td class="hide-phone">{{ student.person.email || '—' }}</td>
+                  <td class="hide-phone">{{ student.idNumber || '—' }}</td>
+                  <td>
+                    <span class="badge {{ statusTone[student.status] }}">{{ statuses[student.status] }}</span>
+                  </td>
+                  <td class="row-actions-cell">
+                    <edu-row-actions [actions]="studentActions(student)" [of]="student.matricule" />
+                  </td>
+                </tr>
+              }
+            } @else {
+              @for (row of [1, 2, 3, 4, 5, 6]; track row) {
+                <tr class="skeleton-row" aria-hidden="true">
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td class="hide-phone"></td>
+                  <td class="hide-phone"></td>
+                  <td></td>
+                  <td></td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (students()) {
+        <footer class="list-foot">
+          <span>
+            @if (shown().length > 0) {
+              {{ pageIndex() * pageSize + 1 }}–{{ pageIndex() * pageSize + pageRows().length }} sur {{ shown().length }}
+            }
+          </span>
+          <div class="pager">
+            <button
+              type="button"
+              class="icon-btn"
+              [disabled]="pageIndex() === 0"
+              (click)="pageIndex.set(pageIndex() - 1)"
+              aria-label="Page précédente"
+              title="Page précédente"
+            >
+              <edu-icon name="chevron-left" />
+            </button>
+            <span>Page {{ pageIndex() + 1 }} / {{ pageCount() }}</span>
+            <button
+              type="button"
+              class="icon-btn"
+              [disabled]="pageIndex() + 1 >= pageCount()"
+              (click)="pageIndex.set(pageIndex() + 1)"
+              aria-label="Page suivante"
+              title="Page suivante"
+            >
+              <edu-icon name="chevron-right" />
+            </button>
+          </div>
+        </footer>
+      }
+    </div>
+  </edu-record-views>
+</section>
+
+<edu-modal
+  [icon]="editId ? 'edit' : 'plus'"
+  [title]="editId ? 'Modifier l\'étudiant' : 'Nouvel étudiant'"
+  size="wide"
+  [(open)]="creating"
+>
+  <edu-student-form formId="new-student-form" [draft]="newStudent" (submitted)="create()">
+    @if (createError()) {
+      <p class="edu-error field-wide" role="alert">{{ createError() }}</p>
+    }
+  </edu-student-form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="creating.set(false)">Annuler</button>
+    <button type="submit" class="btn" form="new-student-form" [disabled]="!draftValid(newStudent)">
+      {{ editId ? 'Enregistrer' : "Créer l'étudiant" }}
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal icon="refresh" title="Changer le statut" [open]="!!statusOf()" (openChange)="statusOf.set(null)">
+  @if (statusOf(); as s) {
+    <p>
+      <strong>{{ s.person.lastName | uppercase }} {{ s.person.firstName }}</strong> ({{ s.matricule }})
+    </p>
+    <div class="field">
+      <label for="student-status">Statut</label>
+      <select id="student-status" [value]="s.status" #chosen>
+        @for (o of statusOptions; track o.value) {
+          <option [value]="o.value" [selected]="o.value === s.status">{{ o.label }}</option>
+        }
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn" (click)="saveStatus(s, $any(chosen.value))">Enregistrer</button>
+    </div>
+  }
+</edu-modal>

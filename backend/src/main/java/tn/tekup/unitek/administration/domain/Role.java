@@ -10,10 +10,12 @@ import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.SQLRestriction;
 import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** A back-office profile built by the Super Admin (6-layer role model). */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "role", schema = "administration")
 public class Role extends TenantEntity {
 

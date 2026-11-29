@@ -1,0 +1,257 @@
+/* Unitek sign-in, "Clair": the logo on a sky panel, the form beside it on a light page. */
+
+@font-face { font-family: 'Figtree'; font-weight: 400; font-display: swap; src: url('../fonts/figtree-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Figtree'; font-weight: 600; font-display: swap; src: url('../fonts/figtree-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Figtree'; font-weight: 700; font-display: swap; src: url('../fonts/figtree-latin-700-normal.woff2') format('woff2'); }
+
+:root {
+  --u-page: #f7fafe;
+  --u-sky: #e2f0fc;
+  --u-text: #1e2a44;
+  --u-muted: #5a6782;
+  --u-border: #c5d3e6;
+  --u-blue: #2c56d6;
+  --u-blue-hover: #2348bd;
+  --keycloak-card-top-color: transparent;
+  --pf-v5-global--FontFamily--text: 'Figtree', system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading: 'Figtree', system-ui, sans-serif;
+  --pf-v5-global--primary-color--100: var(--u-blue);
+  --pf-v5-global--link--Color: var(--u-blue);
+  --pf-v5-global--link--Color--hover: var(--u-blue-hover);
+}
+
+.login-pf body {
+  min-height: 100vh;
+  background: var(--u-page);
+  color: var(--u-text);
+  font-family: 'Figtree', system-ui, sans-serif;
+}
+
+.pf-v5-c-login {
+  display: block;
+  min-height: 100vh;
+  padding: 0;
+}
+
+.pf-v5-c-login__container {
+  display: grid;
+  grid-template-areas: none;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  width: 100%;
+  max-width: none;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+}
+
+/* ---- Brand panel ---- */
+
+#kc-header.pf-v5-c-login__header {
+  grid-area: auto;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 3rem;
+  background: url('../img/steps.svg') no-repeat right 2.5rem bottom 2.5rem / 14rem, var(--u-sky);
+}
+
+#kc-header-wrapper.pf-v5-c-brand {
+  width: min(100%, 34rem);
+  aspect-ratio: 1297 / 450;
+  overflow: hidden;
+  background: url('../img/unitek-logo.png') no-repeat center / contain;
+  text-indent: 200%;
+  white-space: nowrap;
+}
+
+/* ---- Form ---- */
+
+.pf-v5-c-login__main {
+  grid-area: auto;
+  align-self: center;
+  justify-self: center;
+  width: min(100%, 27rem);
+  margin: 0;
+  padding: 2rem 1.5rem;
+  background: transparent;
+  box-shadow: none;
+}
+
+.pf-v5-c-login__main-header,
+div.pf-v5-c-login__main-header:has(.pf-v5-c-login__main-header-utilities) {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 0 0 1.75rem;
+  border: 0;
+}
+
+.pf-v5-c-login__main-header-utilities {
+  order: -1;
+  align-self: flex-end;
+  width: 11rem;
+}
+
+.pf-v5-c-title.pf-m-3xl {
+  color: var(--u-text);
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.pf-v5-c-login__main-body {
+  padding: 0;
+}
+
+.pf-v5-c-form__label-text {
+  color: var(--u-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--before--BorderWidth: 0;
+  --pf-v5-c-form-control--after--BorderWidth: 0;
+  --pf-v5-c-form-control--BackgroundColor: #fff;
+  min-height: 2.875rem;
+  overflow: hidden;
+  border: 1px solid var(--u-border);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after,
+.pf-v5-c-button::after {
+  display: none;
+}
+
+.pf-v5-c-form-control > input,
+.pf-v5-c-form-control > select {
+  padding-inline: 0.875rem;
+  color: var(--u-text);
+  font-size: 1rem;
+  outline: 0;
+}
+
+.pf-v5-c-form-control:focus-within {
+  border-color: var(--u-blue);
+  box-shadow: 0 0 0 4px var(--u-sky);
+}
+
+.pf-v5-c-form-control.pf-m-error {
+  border-color: #e5606c;
+}
+
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control {
+  min-height: 2.5rem;
+  border-color: #dce6f2;
+}
+
+.pf-v5-c-login__main-header-utilities select {
+  color: var(--u-muted);
+  font-size: 0.875rem;
+}
+
+/* The password and its "show" button read as one field. */
+.pf-v5-c-input-group {
+  position: relative;
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
+  position: absolute;
+  inset-block: 1px;
+  inset-inline-end: 1px;
+  min-width: 2.75rem;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--u-muted);
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control:hover {
+  background: var(--u-sky);
+  color: var(--u-blue);
+}
+
+.pf-v5-c-input-group .pf-m-fill input {
+  padding-inline-end: 3.25rem;
+}
+
+.pf-v5-c-button.pf-m-primary {
+  min-height: 2.875rem;
+  border-radius: 10px;
+  background: var(--u-blue);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.pf-v5-c-button.pf-m-primary:hover {
+  background: var(--u-blue-hover);
+}
+
+.pf-v5-c-button.pf-m-secondary {
+  min-height: 2.875rem;
+  border-radius: 10px;
+  background: var(--u-sky);
+  color: #1f43b5;
+  font-weight: 600;
+}
+
+:is(a, button, select, input[type='checkbox']):focus-visible {
+  outline: 3px solid #6fb3ec;
+  outline-offset: 2px;
+}
+
+.pf-v5-c-check__input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--u-blue);
+}
+
+.pf-v5-c-form a {
+  font-weight: 600;
+}
+
+.pf-v5-c-alert {
+  border: 0;
+  border-radius: 12px;
+  background: var(--u-sky);
+  box-shadow: none;
+}
+
+.pf-v5-c-alert.pf-m-danger {
+  --pf-v5-c-alert__title--Color: #a3232f;
+  background: #fdecee;
+}
+
+.pf-v5-c-helper-text__item-text.pf-m-error {
+  color: #c0313f;
+}
+
+.pf-v5-c-login__main-footer,
+.pf-v5-c-login__main-footer-band {
+  padding-inline: 0;
+  background: transparent;
+}
+
+@media (max-width: 900px) {
+  .pf-v5-c-login__container {
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #kc-header.pf-v5-c-login__header {
+    padding: 2rem 1.5rem;
+    background: var(--u-sky);
+  }
+
+  #kc-header-wrapper.pf-v5-c-brand {
+    width: min(100%, 20rem);
+  }
+
+  .pf-v5-c-login__main {
+    align-self: start;
+  }
+}

@@ -1,5 +1,10 @@
 package tn.tekup.unitek.pedagogie.api;
 
+import tn.tekup.unitek.pedagogie.domain.MakeUpRequestRepository;
+import tn.tekup.unitek.pedagogie.domain.MakeUpRequest;
+import java.util.stream.Collectors;
+import java.util.Set;
+import java.util.Collection;
 import java.math.BigDecimal;
 import java.util.EnumMap;
 import java.util.List;
@@ -25,12 +30,14 @@ public class TeachingDirectory {
     private final TeacherRepository teachers;
     private final TeachingAssignmentRepository assignments;
     private final StudyPlanSubjectRepository studyPlanSubjects;
+    private final MakeUpRequestRepository makeUps;
 
     TeachingDirectory(TeacherRepository teachers, TeachingAssignmentRepository assignments,
-            StudyPlanSubjectRepository studyPlanSubjects) {
+            StudyPlanSubjectRepository studyPlanSubjects, MakeUpRequestRepository makeUps) {
         this.teachers = teachers;
         this.assignments = assignments;
         this.studyPlanSubjects = studyPlanSubjects;
+        this.makeUps = makeUps;
     }
 
     public Optional<TeacherInfo> findTeacher(UUID id) {
@@ -55,6 +62,12 @@ public class TeachingDirectory {
 
     public Optional<StudyPlanSubjectInfo> findStudyPlanSubject(UUID id) {
         return studyPlanSubjects.findById(id).map(TeachingDirectory::toInfo);
+    }
+
+    /** Which of these sessions a teacher asked to make up. */
+    public Set<UUID> sessionsWithMakeUp(Collection<UUID> sessionIds) {
+        return makeUps.findAllByOriginalOccurrenceIdIn(sessionIds).stream().map(MakeUpRequest::getOriginalOccurrenceId)
+                .collect(Collectors.toSet());
     }
 
     private static TeacherInfo toInfo(Teacher t) {

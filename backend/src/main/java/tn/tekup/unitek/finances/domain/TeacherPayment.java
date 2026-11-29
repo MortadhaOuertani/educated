@@ -8,6 +8,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.SQLRestriction;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -19,6 +20,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** Payment of a teacher's validated hours (Payer / Annuler paiements). */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "teacher_payment", schema = "finances")
 public class TeacherPayment extends TenantEntity {
 

@@ -1,5 +1,7 @@
 package tn.tekup.unitek.parametrage.domain;
 
+import tn.tekup.unitek.shared.domain.Activable;
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -14,8 +16,9 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** A study level, e.g. ING-5-S-GLSI (year 5, rhythm S, specialization GLSI). */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "study_level", schema = "parametrage")
-public class StudyLevel extends TenantEntity {
+public class StudyLevel extends TenantEntity implements Activable {
 
     @Column(nullable = false, length = 40)
     private String code;

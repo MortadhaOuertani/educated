@@ -21,8 +21,6 @@ export class App {
     { label: 'Demandes de documents', link: '/demandes', icon: 'file' },
     { label: 'Paiements', link: '/paiements', icon: 'wallet' },
     { label: 'Vie du campus', link: '/vie-campus', icon: 'coffee' },
-    { label: 'Messages', link: '/messages', icon: 'message', main: true },
-    { label: 'Notifications', link: '/notifications', icon: 'bell' },
     { label: 'Mon profil', link: '/profil', icon: 'user' },
   ];
 

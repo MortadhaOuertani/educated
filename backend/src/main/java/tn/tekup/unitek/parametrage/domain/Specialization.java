@@ -1,5 +1,7 @@
 package tn.tekup.unitek.parametrage.domain;
 
+import tn.tekup.unitek.shared.domain.Activable;
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -12,8 +14,9 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** An option such as GLSI or SSIR. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "specialization", schema = "parametrage")
-public class Specialization extends TenantEntity {
+public class Specialization extends TenantEntity implements Activable {
 
     @Column(nullable = false, length = 20)
     private String code;
@@ -24,6 +27,8 @@ public class Specialization extends TenantEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "program_id", nullable = false)
     private Program program;
+
+    private boolean active = true;
 
     public Specialization() {
     }
@@ -42,6 +47,14 @@ public class Specialization extends TenantEntity {
 
     public void setName(LocalizedText name) {
         this.name = name;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 
     public Program getProgram() {

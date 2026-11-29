@@ -6,14 +6,15 @@
   align-items: center;
   justify-content: center;
   gap: var(--edu-space-2);
-  min-height: 2.5rem;
+  min-height: var(--edu-control);
   padding: 0 var(--edu-space-4);
   border: 1px solid var(--edu-primary);
   border-radius: var(--edu-radius);
   background: var(--edu-primary);
   color: var(--edu-primary-text);
   font: inherit;
-  font-weight: 500;
+  font-size: var(--edu-text-sm);
+  font-weight: 600;
   line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
@@ -30,7 +31,12 @@
 }
 
 .btn:active {
-  transform: translateY(1px);
+  transform: scale(0.98);
+}
+
+.btn .edu-icon {
+  width: 1rem;
+  height: 1rem;
 }
 
 .btn:disabled {
@@ -45,24 +51,102 @@
   border-color: var(--edu-border-strong);
   background: var(--edu-surface);
   color: var(--edu-text);
-  font-weight: 600;
+  box-shadow: var(--edu-shadow-1);
 }
 
 .btn-secondary:hover {
-  border-color: var(--edu-primary);
-  background: var(--edu-primary-soft);
+  border-color: var(--edu-border-strong);
+  background: var(--edu-surface-hover);
   color: var(--edu-text);
 }
 
+// A quiet button for secondary actions in a toolbar or a row: no frame until hovered.
+.btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--edu-text);
+}
+
+.btn-ghost:hover {
+  border-color: transparent;
+  background: var(--edu-surface-hover);
+}
+
+// Smaller button inside table rows and dense toolbars.
+.btn-sm {
+  min-height: 1.875rem;
+  padding: 0 var(--edu-space-3);
+  font-size: var(--edu-text-xs);
+}
+
 .btn-danger {
-  border-color: var(--edu-danger);
+  border-color: var(--edu-border-strong);
   background: var(--edu-surface);
   color: var(--edu-danger);
-  font-weight: 600;
 }
 
 .btn-danger:hover {
   border-color: var(--edu-danger);
   background: var(--edu-danger-soft);
   color: var(--edu-danger);
+}
+
+// Icon button: an action of a row or a title line, shown as its icon only. Always give it aria-label and title.
+// .icon-btn-primary keeps the blue; -success / -danger tint on hover (approve, delete).
+.icon-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--edu-radius);
+  background: transparent;
+  color: var(--edu-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--edu-duration) var(--edu-ease),
+    color var(--edu-duration) var(--edu-ease);
+}
+
+.icon-btn .edu-icon {
+  width: 1.0625rem;
+  height: 1.0625rem;
+}
+
+.icon-btn:hover {
+  background: var(--edu-surface-hover);
+  color: var(--edu-text);
+}
+
+.icon-btn-primary {
+  color: var(--edu-primary);
+}
+
+.icon-btn-primary:hover {
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+}
+
+.icon-btn-success:hover {
+  background: var(--edu-success-soft);
+  color: var(--edu-success);
+}
+
+.icon-btn-danger:hover {
+  background: var(--edu-danger-soft);
+  color: var(--edu-danger);
+}
+
+.icon-btn:disabled {
+  background: transparent;
+  color: var(--edu-muted);
+  opacity: 0.4;
+  cursor: default;
+}
+
+a.icon-btn {
+  text-decoration: none;
 }

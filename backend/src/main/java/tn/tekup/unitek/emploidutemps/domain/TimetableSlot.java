@@ -41,6 +41,10 @@ public class TimetableSlot extends TenantEntity {
     @Column(nullable = false, length = 40)
     private WeekPattern weekPattern;
 
+    /** The semester weeks this slot is limited to ("1,2,5"); null = every week of the timetable. */
+    @Column(length = 255)
+    private String weeks;
+
     private boolean outOfControl;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -142,4 +146,27 @@ public class TimetableSlot extends TenantEntity {
         this.timeSlotTemplate = timeSlotTemplate;
     }
 
+
+    public String getWeeks() {
+        return weeks;
+    }
+
+    public void setWeeks(String weeks) {
+        this.weeks = weeks;
+    }
+
+    /** The week numbers the slot is limited to; empty = every week. */
+    public java.util.Set<Integer> weekNumbers() {
+        if (weeks == null || weeks.isBlank()) {
+            return java.util.Set.of();
+        }
+        return java.util.Arrays.stream(weeks.split(",")).map(String::trim).filter(w -> !w.isEmpty())
+                .map(Integer::valueOf).collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
+    }
+
+    /** Whether the slot takes place in this week of the semester. */
+    public boolean coversWeek(int week) {
+        java.util.Set<Integer> numbers = weekNumbers();
+        return numbers.isEmpty() || numbers.contains(week);
+    }
 }

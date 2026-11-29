@@ -1,0 +1,151 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>
+      Inscriptions
+      @if (enrollments(); as list) {
+        <span class="page-count">{{ list.length }}</span>
+      }
+    </h1>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+
+<section class="list-panel" aria-label="Inscriptions">
+  <edu-filter-bar [fields]="fields()" [values]="filters()" (valuesChange)="setFilters($event)" placeholder="Rechercher">
+    <label class="visually-hidden" for="enrollment-year">Année</label>
+    <edu-combobox inputId="enrollment-year" [ngModel]="yearId()" (ngModelChange)="selectYear($event)">
+      @for (y of years(); track y.id) {
+        <option [value]="y.id">{{ y.code }}</option>
+      }
+    </edu-combobox>
+    @if (enrollments()) {
+      <span class="filter-result">{{ shown().length }} sur {{ enrollments()?.length }}</span>
+    }
+  </edu-filter-bar>
+
+  <div class="table-scroll">
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col" class="num">#</th>
+          <th scope="col">Matricule</th>
+          <th scope="col">Étudiant</th>
+          <th scope="col">Niveau</th>
+          <th scope="col">Classe</th>
+          <th scope="col">État d'inscription</th>
+          <th scope="col" class="row-actions-cell">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (enrollments()) {
+          @for (e of pageRows(); track e.id; let i = $index) {
+            <tr>
+              <td class="num">{{ pageIndex() * pageSize + i + 1 }}</td>
+              <td>{{ e.matricule }}</td>
+              <td>
+                <a class="cell-person" [routerLink]="['/apprenants', e.studentId]">
+                  <span class="initials {{ tone(e.studentId) }}" aria-hidden="true">{{ initials(e.studentName) }}</span>
+                  <span class="cell-person-text">
+                    <strong>{{ e.studentName }}</strong>
+                    @if (e.repeating) {
+                      <span class="cell-person-detail">Redoublant</span>
+                    }
+                  </span>
+                </a>
+              </td>
+              <td>
+                <strong>{{ e.level }}</strong>
+                @if (e.diploma) {
+                  <div class="cell-person-detail">{{ e.diploma }}</div>
+                }
+              </td>
+              <td>{{ e.classCode }}</td>
+              <td>
+                <span class="badge {{ statusTone[e.status] ?? '' }}">{{ statuses[e.status] ?? e.status }}</span>
+              </td>
+              <td class="row-actions-cell">
+                <edu-row-actions [actions]="enrollmentActions(e)" [of]="e.studentName" />
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="list-empty">
+                <edu-empty-state icon="clipboard" title="Aucune inscription" />
+              </td>
+            </tr>
+          }
+        } @else {
+          @for (row of [1, 2, 3, 4, 5]; track row) {
+            <tr class="skeleton-row" aria-hidden="true">
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (enrollments() && pageCount() > 1) {
+    <footer class="list-foot">
+      <span>
+        {{ pageIndex() * pageSize + 1 }}–{{ pageIndex() * pageSize + pageRows().length }} sur {{ shown().length }}
+      </span>
+      <div class="pager">
+        <button
+          type="button"
+          class="icon-btn"
+          [disabled]="pageIndex() === 0"
+          (click)="pageIndex.set(pageIndex() - 1)"
+          aria-label="Page précédente"
+        >
+          <edu-icon name="chevron-left" />
+        </button>
+        <span>{{ pageIndex() + 1 }} / {{ pageCount() }}</span>
+        <button
+          type="button"
+          class="icon-btn"
+          [disabled]="pageIndex() + 1 >= pageCount()"
+          (click)="pageIndex.set(pageIndex() + 1)"
+          aria-label="Page suivante"
+        >
+          <edu-icon name="chevron-right" />
+        </button>
+      </div>
+    </footer>
+  }
+</section>
+
+<edu-modal icon="refresh" title="Changer de classe" [open]="!!moving()" (openChange)="moving.set(null)">
+  @if (moving(); as e) {
+    <p>
+      <strong>{{ e.studentName }}</strong> ({{ e.matricule }}), actuellement en {{ e.classCode }}.
+    </p>
+    <form id="move-form" class="form" (ngSubmit)="move(e.id)">
+      <div class="field">
+        <label for="move-class">Nouvelle classe</label>
+        <edu-combobox inputId="move-class" name="class" [(ngModel)]="moveClassId" required>
+          <option value="">Choisir…</option>
+          @for (c of classes(); track c.id) {
+            <option [value]="c.id">{{ c.code }}</option>
+          }
+        </edu-combobox>
+      </div>
+      <div class="field">
+        <label for="move-date">À partir du</label>
+        <input id="move-date" name="date" type="date" [(ngModel)]="moveDate" required />
+      </div>
+    </form>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="moving.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="move-form" [disabled]="!moveClassId || !moveDate">Changer de classe</button>
+  </div>
+</edu-modal>

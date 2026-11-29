@@ -30,6 +30,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tn.tekup.unitek.emploidutemps.domain.SessionOccurrence;
+import tn.tekup.unitek.emploidutemps.domain.Timetable;
+import tn.tekup.unitek.shared.web.BusinessRuleException;
 import tn.tekup.unitek.emploidutemps.domain.TimeSlotTemplate;
 import tn.tekup.unitek.emploidutemps.domain.TimeSlotType;
 import tn.tekup.unitek.emploidutemps.domain.WeekPattern;
@@ -76,11 +78,25 @@ class TimetableController {
         }
     }
 
-    record NewTimetableRequest(@NotNull UUID schoolClassId, @NotNull UUID academicPeriodId, String name) {
+    record NewTimetableRequest(@NotNull UUID schoolClassId, @NotNull UUID academicPeriodId,
+            @Size(max = 255) String name,
+            @Schema(description = "First day of the calendar; empty = start of the period") LocalDate validFrom,
+            @Schema(description = "Last day of the calendar; empty = end of the period") LocalDate validTo) {
+    }
+
+    record TimetableUpdateRequest(@Size(max = 255) String name, LocalDate validFrom, LocalDate validTo) {
     }
 
     record SlotRequest(@NotNull UUID teachingAssignmentId, UUID roomId, @NotNull DayOfWeek dayOfWeek,
-            LocalTime startTime, LocalTime endTime, WeekPattern weekPattern, String timeSlotCode) {
+            LocalTime startTime, LocalTime endTime, WeekPattern weekPattern, String timeSlotCode,
+            @Schema(description = "Semester weeks the slot is limited to; empty = every week", example = "[1, 2, 5]")
+            List<Integer> weeks,
+            @Schema(description = "Allowed at the same time as another session of the class: they alternate")
+            boolean shareWeeks) {
+    }
+
+    /** The weeks of each slot of a draft (slot id → week numbers; empty = every week). */
+    record SlotWeeksRequest(@NotNull java.util.Map<UUID, List<Integer>> weeks) {
     }
 
     /** Weeks to fill with the timetable: week numbers of the semester, or a part (P1 / P2). Empty = whole semester. */
@@ -149,8 +165,16 @@ class TimetableController {
     @GetMapping("/timetables")
     @PreAuthorize("@perm.can('Timetable', 'READ')")
     @Transactional(readOnly = true)
-    List<TimetableDto> timetables(@RequestParam UUID schoolClassId) {
-        return timetables.timetablesOfClass(schoolClassId).stream().map(views::timetable).toList();
+    List<TimetableDto> timetables(@RequestParam(required = false) UUID schoolClassId,
+            @RequestParam(required = false) UUID academicPeriodId) {
+        if (schoolClassId == null && academicPeriodId == null) {
+            throw new BusinessRuleException("timetable.filter", "Give a class or an academic period.");
+        }
+        List<Timetable> found = schoolClassId != null ? timetables.timetablesOfClass(schoolClassId)
+                : timetables.timetablesOfPeriod(academicPeriodId);
+        return found.stream()
+                .filter(t -> academicPeriodId == null || academicPeriodId.equals(t.getAcademicPeriodId()))
+                .map(views::timetable).toList();
     }
 
     @GetMapping("/timetables/{id}")
@@ -165,7 +189,16 @@ class TimetableController {
     @PreAuthorize("@perm.can('Timetable', 'CREATE')")
     @Transactional
     TimetableDto create(@Valid @RequestBody NewTimetableRequest r) {
-        return views.timetable(timetables.create(r.schoolClassId(), r.academicPeriodId(), r.name()));
+        return views.timetable(timetables.create(r.schoolClassId(), r.academicPeriodId(), r.name(), r.validFrom(),
+                r.validTo()));
+    }
+
+    @PutMapping("/timetables/{id}")
+    @PreAuthorize("@perm.can('Timetable', 'WRITE')")
+    @Transactional
+    @Operation(summary = "Rename a draft timetable or change its calendar (dates inside its period)")
+    TimetableDto update(@PathVariable UUID id, @Valid @RequestBody TimetableUpdateRequest r) {
+        return views.timetable(timetables.update(id, r.name(), r.validFrom(), r.validTo()));
     }
 
     @PostMapping("/timetables/{id}/slots")
@@ -174,7 +207,28 @@ class TimetableController {
     @Transactional
     SlotDto addSlot(@PathVariable UUID id, @Valid @RequestBody SlotRequest r) {
         return views.slot(timetables.addSlot(id, new SlotData(r.teachingAssignmentId(), r.roomId(), r.dayOfWeek(),
-                r.startTime(), r.endTime(), r.weekPattern(), r.timeSlotCode())));
+                r.startTime(), r.endTime(), r.weekPattern(), r.timeSlotCode(), r.weeks(), r.shareWeeks())));
+    }
+
+    @PutMapping("/timetables/{id}/slot-weeks")
+    @PreAuthorize("@perm.can('Timetable', 'WRITE')")
+    @Transactional
+    @Operation(summary = "Spread the draft over the semester: the weeks of each of its sessions")
+    TimetableDto setSlotWeeks(@PathVariable UUID id, @Valid @RequestBody SlotWeeksRequest r) {
+        return views.timetable(timetables.setSlotWeeks(id, r.weeks()));
+    }
+
+    record SlotPublished(int sessions) {
+    }
+
+    @PostMapping("/timetables/{id}/slots/{slotId}/publish")
+    @PreAuthorize("@perm.can('Timetable', 'WRITE')")
+    @Transactional
+    @Operation(summary = "Publish one session of a draft on its own",
+            description = "Creates the session's dates (its weeks, in the timetable's calendar, days off skipped) "
+                    + "without publishing the rest of the draft.")
+    SlotPublished publishSlot(@PathVariable UUID id, @PathVariable UUID slotId) {
+        return new SlotPublished(timetables.publishSlot(id, slotId));
     }
 
     @DeleteMapping("/timetables/{id}/slots/{slotId}")
@@ -192,7 +246,7 @@ class TimetableController {
                 : timetables.publish(id, r.part(), r.weeks()));
     }
 
-    /** Programme des séances of a class or a teacher between two dates. */
+    /** Programme des séances of a class, of a teacher, or of the whole establishment (62 days at most) between two dates. */
     @GetMapping("/sessions")
     @PreAuthorize("@perm.can('SessionOccurrence', 'READ')")
     @Transactional(readOnly = true)
@@ -201,7 +255,8 @@ class TimetableController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         List<SessionOccurrence> found = schoolClassId != null ? timetables.sessionsOfClass(schoolClassId, from, to)
-                : teacherId != null ? timetables.sessionsOfTeacher(teacherId, from, to) : List.of();
+                : teacherId != null ? timetables.sessionsOfTeacher(teacherId, from, to)
+                : timetables.sessionsBetween(from, to);
         return views.sessions(found);
     }
 

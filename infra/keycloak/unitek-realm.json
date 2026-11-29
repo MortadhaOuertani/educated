@@ -2,6 +2,7 @@
   "realm": "unitek",
   "enabled": true,
   "displayName": "Unitek",
+  "loginTheme": "unitek",
   "internationalizationEnabled": true,
   "supportedLocales": ["fr", "en", "ar"],
   "defaultLocale": "fr",
@@ -20,6 +21,19 @@
     "fromDisplayName": "Unitek"
   },
   "clients": [
+    {
+      "clientId": "unitek-admin",
+      "name": "Unitek back office (creates sign-in accounts)",
+      "enabled": true,
+      "publicClient": false,
+      "bearerOnly": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "Dev-unitek-admin-7Qm2xR",
+      "defaultClientScopes": ["web-origins", "service_account", "acr", "profile", "roles", "basic", "email", "kc-admin-api"]
+    },
     {
       "clientId": "unitek-api",
       "name": "Unitek API (audience only)",
@@ -67,6 +81,12 @@
     }
   ],
   "users": [
+    {
+      "username": "service-account-unitek-admin",
+      "enabled": true,
+      "serviceAccountClientId": "unitek-admin",
+      "clientRoles": { "realm-management": ["manage-users", "view-users", "query-users"] }
+    },
     {
       "username": "superadmin",
       "email": "superadmin@unitek.local",

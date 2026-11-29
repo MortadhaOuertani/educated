@@ -2,50 +2,60 @@
 // Components never write a raw colour or pixel value; they use these variables,
 // so light and dark mode (and a future restyle) only change this file.
 //
-// The look is a classic student portal: a white side menu under a blue brand block, a light blue-grey page,
-// white cards, and soft tinted squares behind the icons of the figures (blue, green, violet, amber, red, cyan).
+// The look is a sober work tool: a dark ink rail with the modules, a quiet menu panel, a light grey page, white
+// surfaces separated by thin borders rather than shadows, and the Tekup blue kept for actions and the selection.
 
 :root {
   // Grounds and text
-  --edu-bg: #f5f7fb;
-  --edu-surface: #ffffff;
-  --edu-surface-2: #f8fafd; // table heads, quiet panels
-  --edu-text: #1f2a44;
-  --edu-muted: #6b7690;
-  --edu-border: #e6eaf2;
-  --edu-border-strong: #cfd6e4;
+  --edu-bg: oklch(0.972 0.007 262);
+  --edu-surface: oklch(1 0 0);
+  --edu-surface-2: oklch(0.965 0.006 260); // table heads, toolbars, quiet panels
+  --edu-surface-hover: oklch(0.955 0.008 260);
+  --edu-text: oklch(0.25 0.03 262);
+  --edu-muted: oklch(0.5 0.025 262);
+  --edu-border: oklch(0.915 0.008 260);
+  --edu-border-strong: oklch(0.84 0.014 260);
 
-  // Main colour (buttons, links, selection, the brand block)
-  --edu-primary: #1d5fd6;
-  --edu-primary-hover: #1449ad;
-  --edu-primary-text: #ffffff;
-  --edu-primary-soft: #eaf1fd;
-  --edu-link: #1d5fd6;
-  --edu-focus: #3b82f6;
+  // Main colour (buttons, links, selection)
+  --edu-primary: oklch(0.52 0.19 262);
+  --edu-primary-hover: oklch(0.46 0.19 262);
+  --edu-primary-text: oklch(1 0 0);
+  --edu-primary-soft: oklch(0.955 0.025 262);
+  --edu-link: oklch(0.5 0.19 262);
+  --edu-focus: oklch(0.6 0.18 262);
 
   // Welcome banner at the top of a home page
-  --edu-banner: #eef4fe;
-  --edu-banner-border: #dbe6fb;
+  --edu-banner: oklch(0.965 0.02 262);
+  --edu-banner-border: oklch(0.9 0.04 262);
 
-  // Side menu
-  --edu-side: #ffffff;
-  --edu-side-text: #44506b;
-  --edu-side-brand: #1d5fd6;
-  --edu-side-brand-text: #ffffff;
-  --edu-side-brand-muted: #d6e3fb;
+  // Module rail (dark ink) and menu panel
+  --edu-side: oklch(0.985 0.003 260);
+  --edu-side-text: oklch(0.36 0.03 262);
+  --edu-side-active: oklch(0.94 0.035 262);
 
   // States and the tints behind icons: text colour + soft ground
-  --edu-success: #1a8a4a;
-  --edu-success-soft: #e4f6ec;
-  --edu-warning: #a86400;
-  --edu-warning-soft: #fdf3dd;
-  --edu-danger: #d1303d;
-  --edu-danger-soft: #fde8ea;
-  --edu-on-danger: #ffffff; // text on a solid danger ground (the bell counter)
-  --edu-info: #0b7d9c;
-  --edu-info-soft: #e1f5f9;
-  --edu-violet: #6d3fd0;
-  --edu-violet-soft: #efe9fc;
+  --edu-success: oklch(0.52 0.13 152);
+  --edu-success-soft: oklch(0.96 0.035 152);
+  --edu-warning: oklch(0.55 0.13 65);
+  --edu-warning-soft: oklch(0.965 0.045 80);
+  --edu-danger: oklch(0.55 0.2 25);
+  --edu-danger-soft: oklch(0.96 0.025 20);
+  --edu-on-danger: oklch(1 0 0); // text on a solid danger ground (the bell counter)
+  --edu-info: oklch(0.52 0.1 220);
+  --edu-info-soft: oklch(0.96 0.025 220);
+  --edu-violet: oklch(0.5 0.19 295);
+  --edu-violet-soft: oklch(0.96 0.025 295);
+
+  // Chart series, in fixed order (validated: lightness band, colour-blind separation, contrast with labels)
+  --edu-chart-1: #2e5bd0;
+  --edu-chart-2: #d9822b;
+  --edu-chart-grid: oklch(0.93 0.008 260);
+
+  // Dark banner at the top of the back-office home
+  --edu-hero: oklch(0.24 0.05 264);
+  --edu-hero-text: oklch(0.98 0.005 262);
+  --edu-hero-muted: oklch(0.8 0.02 262);
+  --edu-hero-ring: oklch(0.52 0.19 262 / 45%);
 
   // Small coloured squares (attendance and grade tiles)
   --edu-tile-1: #1449ad;
@@ -68,8 +78,8 @@
   --edu-space-6: 1.5rem;
   --edu-space-8: 2rem;
 
-  // Text
-  --edu-font: 'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  // Text: one family (Inter), a tight scale for a dense work tool
+  --edu-font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --edu-font-size: 0.875rem;
   --edu-text-xl: 1.375rem;
   --edu-text-lg: 1.0625rem;
@@ -79,15 +89,17 @@
   --edu-text-2xs: 0.6875rem; // counters and bottom bar labels only
   --edu-stat: 1.5rem;
 
-  // Shapes and depth
-  --edu-radius: 8px;
+  // Shapes and depth: thin borders do the separating, shadows only for what floats
+  --edu-radius: 6px;
   --edu-radius-lg: 12px;
   --edu-radius-pill: 999px;
   --edu-tile-size: 0.875rem;
-  --edu-icon-box: 2.875rem;
-  --edu-shadow-1: 0 1px 2px rgb(31 42 68 / 4%);
-  --edu-shadow-2: 0 6px 18px rgb(31 42 68 / 10%), 0 1px 3px rgb(31 42 68 / 6%);
-  --edu-shadow-up: 0 -2px 10px rgb(31 42 68 / 6%);
+  --edu-icon-box: 2.5rem;
+  --edu-control: 2.25rem; // height of buttons and inputs
+  --edu-row: 2.75rem; // height of a table row
+  --edu-shadow-1: 0 1px 2px oklch(0.25 0.03 262 / 4%);
+  --edu-shadow-2: 0 8px 24px oklch(0.25 0.03 262 / 12%), 0 2px 6px oklch(0.25 0.03 262 / 6%);
+  --edu-shadow-up: 0 -2px 10px oklch(0.25 0.03 262 / 6%);
   --edu-logo-plate: #ffffff; // the logo PNG has a light ground: it always sits on white
 
   // Motion: short, state only
@@ -95,50 +107,61 @@
   --edu-duration: 160ms;
 
   // Layout
+  --edu-side-closed: 64px;
   --edu-nav-width: 240px;
-  --edu-topbar-height: 4rem;
-  --edu-content-width: 1240px;
+  --edu-topbar-height: 3.5rem;
+  --edu-content-width: 1440px;
   --edu-bottom-bar: 4rem;
+
+  // Stacking order
+  --edu-z-sticky: 10;
+  --edu-z-menu: 20;
+  --edu-z-overlay: 30;
+  --edu-z-dialog: 40;
+  --edu-z-toast: 50;
 
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --edu-bg: #0f1420;
-  --edu-surface: #171d2b;
-  --edu-surface-2: #1d2435;
-  --edu-text: #e7ecf5;
-  --edu-muted: #9aa5bb;
-  --edu-border: #283148;
-  --edu-border-strong: #3a4561;
+  --edu-chart-1: #5b84e6;
+  --edu-chart-2: #c97b33;
+  --edu-chart-grid: oklch(0.3 0.02 262);
+  --edu-hero: oklch(0.26 0.04 264);
+  --edu-bg: oklch(0.17 0.015 262);
+  --edu-surface: oklch(0.205 0.018 262);
+  --edu-surface-2: oklch(0.235 0.02 262);
+  --edu-surface-hover: oklch(0.255 0.022 262);
+  --edu-text: oklch(0.93 0.01 262);
+  --edu-muted: oklch(0.72 0.02 262);
+  --edu-border: oklch(0.3 0.022 262);
+  --edu-border-strong: oklch(0.38 0.025 262);
 
-  --edu-primary: #5b93f5;
-  --edu-primary-hover: #7ba8f7;
-  --edu-primary-text: #0b1220;
-  --edu-primary-soft: #1b2b4d;
-  --edu-link: #7ba8f7;
-  --edu-focus: #7ba8f7;
+  --edu-primary: oklch(0.68 0.15 262);
+  --edu-primary-hover: oklch(0.74 0.13 262);
+  --edu-primary-text: oklch(0.17 0.03 262);
+  --edu-primary-soft: oklch(0.29 0.06 262);
+  --edu-link: oklch(0.76 0.12 262);
+  --edu-focus: oklch(0.74 0.13 262);
 
-  --edu-banner: #16213a;
-  --edu-banner-border: #233257;
+  --edu-banner: oklch(0.24 0.04 262);
+  --edu-banner-border: oklch(0.32 0.06 262);
 
-  --edu-side: #141a27;
-  --edu-side-text: #c3cbdb;
-  --edu-side-brand: #1b3f86;
-  --edu-side-brand-text: #ffffff;
-  --edu-side-brand-muted: #b6c8ee;
+  --edu-side: oklch(0.19 0.017 262);
+  --edu-side-text: oklch(0.82 0.015 262);
+  --edu-side-active: oklch(0.29 0.06 262);
 
-  --edu-success: #5fd394;
-  --edu-success-soft: #15301f;
-  --edu-warning: #f0b44c;
-  --edu-warning-soft: #3a2a10;
-  --edu-danger: #f27c86;
-  --edu-danger-soft: #3d1820;
-  --edu-on-danger: #1a0b0e;
-  --edu-info: #5cc6e0;
-  --edu-info-soft: #10313a;
-  --edu-violet: #ae92f3;
-  --edu-violet-soft: #2a2147;
+  --edu-success: oklch(0.78 0.14 152);
+  --edu-success-soft: oklch(0.28 0.05 152);
+  --edu-warning: oklch(0.8 0.13 75);
+  --edu-warning-soft: oklch(0.3 0.05 75);
+  --edu-danger: oklch(0.72 0.15 22);
+  --edu-danger-soft: oklch(0.29 0.06 22);
+  --edu-on-danger: oklch(0.17 0.03 22);
+  --edu-info: oklch(0.78 0.1 220);
+  --edu-info-soft: oklch(0.28 0.05 220);
+  --edu-violet: oklch(0.76 0.13 295);
+  --edu-violet-soft: oklch(0.29 0.07 295);
 
   --edu-tile-1: #9cbdf7;
   --edu-tile-2: #5b93f5;
@@ -152,7 +175,7 @@
   --edu-tile-empty: #2a3349;
 
   --edu-shadow-1: 0 1px 2px rgb(0 0 0 / 30%);
-  --edu-shadow-2: 0 6px 16px rgb(0 0 0 / 40%), 0 1px 3px rgb(0 0 0 / 30%);
+  --edu-shadow-2: 0 10px 28px rgb(0 0 0 / 45%), 0 2px 6px rgb(0 0 0 / 30%);
   --edu-shadow-up: 0 -2px 10px rgb(0 0 0 / 35%);
 
   color-scheme: dark;

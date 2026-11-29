@@ -1,0 +1,137 @@
+// <edu-data-table>: a table.data in its own scroll box (header stuck at the top), the selection bar above it and
+// the rows-per-page and pager below. Usually inside a .list-panel, after the <edu-filter-bar>.
+
+.edu-data-table {
+  display: block;
+}
+
+.dt-scroll {
+  max-height: 70vh;
+  overflow: auto;
+}
+
+table.data.dt {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+}
+
+table.data.dt thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--edu-z-sticky);
+  background: var(--edu-surface);
+}
+
+// A sortable header is a button reading like the header text; the chevron shows on hover and when sorted.
+.dt-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--edu-space-1);
+  margin: 0 calc(var(--edu-space-1) * -1);
+  padding: var(--edu-space-1);
+  border: none;
+  border-radius: var(--edu-radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dt-sort:hover {
+  color: var(--edu-text);
+}
+
+.dt-sort-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  opacity: 0;
+  transition: transform var(--edu-duration) var(--edu-ease);
+}
+
+.dt-sort:hover .dt-sort-icon,
+.dt-sort:focus-visible .dt-sort-icon {
+  opacity: 0.5;
+}
+
+th[aria-sort='ascending'] .dt-sort,
+th[aria-sort='descending'] .dt-sort {
+  color: var(--edu-text);
+}
+
+th[aria-sort='ascending'] .dt-sort-icon,
+th[aria-sort='descending'] .dt-sort-icon {
+  opacity: 1;
+}
+
+th[aria-sort='ascending'] .dt-sort-icon {
+  transform: rotate(180deg);
+}
+
+table.data th.dt-check,
+table.data td.dt-check {
+  width: 1%;
+  padding-inline-end: 0;
+}
+
+.dt-check input {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--edu-primary);
+  cursor: pointer;
+}
+
+table.data th.dt-number,
+table.data td.dt-number {
+  width: 1%;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+}
+
+table.data th.dt-actions {
+  width: 1%;
+  text-align: end;
+}
+
+table.data.dt tbody tr.row-selected td {
+  background: var(--edu-side-active);
+}
+
+// The selection bar: how many rows are chosen and what to do with them.
+.dt-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--edu-space-2);
+  padding: var(--edu-space-2) var(--edu-space-4);
+  border-block-end: 1px solid var(--edu-banner-border);
+  background: var(--edu-primary-soft);
+  animation: edu-pop 120ms var(--edu-ease);
+}
+
+.dt-bulk-count {
+  color: var(--edu-primary);
+  font-size: var(--edu-text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-size {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--edu-space-2);
+}
+
+.dt-size select {
+  width: auto;
+  min-height: 2rem;
+  padding-block: 0;
+}
+
+.dt-range {
+  margin-inline-end: var(--edu-space-1);
+}

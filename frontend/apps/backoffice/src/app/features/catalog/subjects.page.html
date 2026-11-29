@@ -1,0 +1,115 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>
+      Matières
+      @if (subjects(); as list) {
+        <span class="page-count">{{ list.length }}</span>
+      }
+    </h1>
+  </div>
+  <div class="page-actions">
+    @if (session.can('Subject', 'CREATE')) {
+      <button type="button" class="btn" (click)="open()"><edu-icon name="plus" /> Nouvelle matière</button>
+    }
+  </div>
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<section class="list-panel" aria-label="Matières">
+  <edu-filter-bar [fields]="fields" [values]="filters()" (valuesChange)="filters.set($event)" placeholder="Rechercher"
+    ><span class="filter-result">{{ shown().length }} sur {{ subjects()?.length ?? 0 }}</span></edu-filter-bar
+  >
+
+  <div class="line-list">
+    @for (s of shown(); track s.id; let i = $index) {
+      <edu-line-row
+        [lead]="i + 1"
+        [name]="s.name.fr ?? s.code"
+        [detail]="
+          s.code + (s.reportLabel ? ' · bulletin : ' + s.reportLabel : '') + (s.name.ar ? ' · ' + s.name.ar : '')
+        "
+        [cells]="cells(s)"
+      >
+        <span lineExtra class="badge" [class.badge-success]="s.active">{{ s.active ? 'Active' : 'Inactive' }}</span>
+        <edu-row-actions [actions]="subjectActions(s)" [of]="s.code" />
+      </edu-line-row>
+    } @empty {
+      @if (subjects()) {
+        <edu-empty-state icon="book" title="Aucune matière" />
+      }
+    }
+  </div>
+</section>
+
+<edu-modal
+  [icon]="isEditing() ? 'edit' : 'plus'"
+  [title]="isEditing() ? 'Modifier la matière' : 'Nouvelle matière'"
+  size="wide"
+  [open]="!!editing()"
+  (openChange)="close($event)"
+>
+  <form id="subject-form" class="form" (ngSubmit)="save()">
+    <div class="field">
+      <label for="subject-code">Code *</label
+      ><input id="subject-code" name="code" maxlength="40" [(ngModel)]="form.code" required />
+    </div>
+    <div class="field field-wide">
+      <label for="subject-name">Libellé matière *</label
+      ><input id="subject-name" name="name" [(ngModel)]="form.name" required />
+    </div>
+    <div class="field field-wide">
+      <label for="subject-report">Libellé bulletin de notes</label
+      ><input
+        id="subject-report"
+        name="report"
+        maxlength="255"
+        [(ngModel)]="form.reportLabel"
+        [placeholder]="form.name || 'Le libellé de la matière'"
+      />
+    </div>
+    <div class="field field-wide">
+      <label for="subject-second">Libellé en deuxième langue</label
+      ><input id="subject-second" name="second" dir="auto" [(ngModel)]="form.secondName" />
+    </div>
+    <div class="field">
+      <label for="subject-nature">Nature matière</label>
+      <select id="subject-nature" name="nature" [(ngModel)]="form.nature">
+        <option value="">—</option>
+        @for (n of natureKeys; track n) {
+          <option [value]="n">{{ natures[n] }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="subject-hours">Nb. heures</label
+      ><input id="subject-hours" name="hours" type="number" min="0" [(ngModel)]="form.defaultHours" />
+    </div>
+    <div class="field">
+      <label for="subject-coef">Coefficient</label
+      ><input id="subject-coef" name="coef" type="number" min="0" step="0.5" [(ngModel)]="form.defaultCoefficient" />
+    </div>
+    <div class="field">
+      <label for="subject-credits">Crédits</label
+      ><input id="subject-credits" name="credits" type="number" min="0" [(ngModel)]="form.defaultCredits" />
+    </div>
+    <div class="field field-wide">
+      <label for="subject-description">Description</label
+      ><textarea id="subject-description" name="description" rows="2" [(ngModel)]="form.description"></textarea>
+    </div>
+    @if (isEditing()) {
+      <label class="choice field-wide"><input type="checkbox" name="active" [(ngModel)]="form.active" /> Active</label>
+    }
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="editing.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="subject-form" [disabled]="!form.code.trim() || !form.name.trim()">
+      {{ isEditing() ? 'Enregistrer' : 'Ajouter la matière' }}
+    </button>
+  </div>
+</edu-modal>

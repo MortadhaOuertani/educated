@@ -1,0 +1,72 @@
+<edu-admin-head
+  icon="home"
+  title="Établissement"
+  hint="Le nom et le logo affichés en haut de tous les portails."
+/>
+
+@if (school(); as s) {
+  <div class="school-page">
+    <section class="adm-card school-logo" aria-labelledby="logo-title">
+      <h2 id="logo-title">Logo</h2>
+      @if (s.logoUrl) {
+        <img [src]="s.logoUrl" [alt]="'Logo de ' + (s.name.fr ?? s.code)" />
+      } @else {
+        <span class="school-logo-none" aria-hidden="true"><edu-icon name="upload" /></span>
+      }
+      <p class="edu-muted">Image PNG, JPEG ou WebP, 2 Mo au plus. Un carré sur fond clair rend le mieux.</p>
+      @if (canWrite) {
+        <div class="school-logo-actions">
+          <input
+            #file
+            class="visually-hidden"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            aria-label="Choisir un logo"
+            (change)="upload(file)"
+          />
+          <button type="button" class="btn" [disabled]="saving()" (click)="file.click()">
+            <edu-icon name="upload" /> {{ s.logoUrl ? 'Changer le logo' : 'Ajouter un logo' }}
+          </button>
+          @if (s.logoUrl) {
+            <button type="button" class="btn btn-secondary" [disabled]="saving()" (click)="removeLogo()">
+              <edu-icon name="trash" /> Retirer
+            </button>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="adm-card" aria-labelledby="school-title">
+      <h2 id="school-title">Informations</h2>
+      <form id="school-form" class="form" (ngSubmit)="save()">
+        <div class="field field-wide">
+          <label for="school-name">Nom</label>
+          <input id="school-name" name="name" [(ngModel)]="form.name" [disabled]="!canWrite" required maxlength="255" />
+        </div>
+        <div class="field field-wide">
+          <label for="school-legal">Raison sociale</label>
+          <input id="school-legal" name="legalName" [(ngModel)]="form.legalName" [disabled]="!canWrite" />
+        </div>
+        <div class="field">
+          <label for="school-email">E-mail</label>
+          <input id="school-email" name="email" type="email" [(ngModel)]="form.email" [disabled]="!canWrite" />
+        </div>
+        <div class="field">
+          <label for="school-phone">Téléphone</label>
+          <input id="school-phone" name="phone" [(ngModel)]="form.phone" [disabled]="!canWrite" maxlength="30" />
+        </div>
+        <div class="field field-wide">
+          <label for="school-website">Site web</label>
+          <input id="school-website" name="website" [(ngModel)]="form.website" [disabled]="!canWrite" />
+        </div>
+      </form>
+      @if (canWrite) {
+        <div class="school-logo-actions">
+          <button type="submit" class="btn" form="school-form" [disabled]="!form.name.trim() || saving()">
+            Enregistrer
+          </button>
+        </div>
+      }
+    </section>
+  </div>
+}

@@ -1,0 +1,136 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>{{ tab() === 'class' ? 'Absences par classe' : 'Absences par matière' }}</h1>
+    @if (pilot(); as p) {
+      <p>
+        {{ classId ? 'Une classe' : 'Toutes les classes' }} · du {{ p.from | date: 'd MMM' }} au
+        {{ p.to | date: 'd MMM y' }} · appels confirmés seulement · seuil {{ p.atRiskPercent | number: '1.0-1' }} %
+      </p>
+    }
+  </div>
+</header>
+
+<div class="period-bar" role="radiogroup" aria-label="Période">
+  @for (p of presets; track p.value) {
+    <button
+      type="button"
+      class="chip-toggle"
+      role="radio"
+      [attr.aria-checked]="preset() === p.value"
+      [class.on]="preset() === p.value"
+      (click)="choose(p.value)"
+    >
+      {{ p.label }}
+    </button>
+  }
+  @if (preset() === 'custom') {
+    <label class="visually-hidden" for="from">Du</label>
+    <input id="from" type="date" [(ngModel)]="from" (change)="load()" />
+    <label class="visually-hidden" for="to">Au</label>
+    <input id="to" type="date" [(ngModel)]="to" [min]="from" (change)="load()" />
+  }
+  <span class="toolbar-spacer"></span>
+  <label class="visually-hidden" for="class">Classe</label>
+  <edu-combobox inputId="class" [(ngModel)]="classId" (ngModelChange)="load()">
+    <option value="">Toutes les classes</option>
+    @for (c of year.classes(); track c.id) {
+      <option [value]="c.id">{{ c.code }}</option>
+    }
+  </edu-combobox>
+</div>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+
+@if (pilot(); as p) {
+  <div class="kpi-row">
+    <div
+      class="kpi"
+      [class.kpi-critical]="level(p.overall) === 'critical'"
+      [class.kpi-risk]="level(p.overall) === 'risk'"
+    >
+      <span class="kpi-label">Taux d'absence</span>
+      <span class="kpi-value">{{ p.overall.percent | number: '1.0-1' }} %</span>
+      <span class="kpi-hint"
+        >seuil {{ p.atRiskPercent | number: '1.0-1' }} % · critique {{ p.criticalPercent | number: '1.0-1' }} %</span
+      >
+    </div>
+    <div class="kpi" [class.kpi-risk]="callsPercent() !== null && callsPercent()! < 100">
+      <span class="kpi-label">Appels faits</span>
+      <span class="kpi-value">{{ callsPercent() === null ? '—' : callsPercent() + ' %' }}</span>
+      <span class="kpi-hint">{{ p.callsDone }} sur {{ p.callsDue }} · {{ p.callsDue - p.callsDone }} non fait(s)</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Absences</span>
+      <span class="kpi-value">{{ p.overall.absences }}</span>
+      <span class="kpi-hint">dont {{ p.overall.unjustified }} non justifiée(s) · {{ p.overall.late }} retard(s)</span>
+    </div>
+    <div class="kpi" [class.kpi-risk]="aboveThreshold() > 0">
+      <span class="kpi-label">Classes au-dessus du seuil</span>
+      <span class="kpi-value">{{ aboveThreshold() }}</span>
+      <span class="kpi-hint">sur {{ p.byClass.length }} classe(s) avec des appels</span>
+    </div>
+  </div>
+
+  <section class="list-panel" aria-label="Taux d'absence">
+    <edu-record-views
+      name="pilotage"
+      emptyText="Aucune absence"
+      emptyIcon="trend"
+      [rows]="rows()"
+      [card]="card"
+      [views]="['ladder', 'table']"
+    >
+      <edu-filter-bar
+        [fields]="fields()"
+        [(values)]="filters"
+        [placeholder]="tab() === 'class' ? 'Rechercher une classe' : 'Rechercher une matière'"
+      >
+        <span class="filter-result">{{ rows().length }} ligne(s)</span>
+      </edu-filter-bar>
+      <div class="table-scroll" recordTable>
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">{{ tab() === 'class' ? 'Classe' : 'Matière' }}</th>
+              <th scope="col" class="num">Présences comptées</th>
+              <th scope="col" class="num">Absences</th>
+              <th scope="col" class="num hide-phone">Non justifiées</th>
+              <th scope="col" class="num hide-phone">Retards</th>
+              <th scope="col" class="rate-col">Taux</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of rows(); track r.id) {
+              <tr>
+                <td>
+                  <span class="cell-person-text">
+                    <strong>{{ r.label }}</strong>
+                    @if (r.detail) {
+                      <span class="cell-person-detail">{{ r.detail }}</span>
+                    }
+                  </span>
+                </td>
+                <td class="num">{{ r.lines }}</td>
+                <td class="num">{{ r.absences }}</td>
+                <td class="num hide-phone">{{ r.unjustified }}</td>
+                <td class="num hide-phone">{{ r.late }}</td>
+                <td class="rate-col">
+                  <span class="rate">
+                    <span class="rate-bar"
+                      ><span class="rate-fill rate-{{ level(r) }}" [style.width.%]="barWidth(r)"></span
+                    ></span>
+                    <span class="rate-value rate-{{ level(r) }}">{{ r.percent | number: '1.0-1' }} %</span>
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </edu-record-views>
+  </section>
+} @else if (loading()) {
+  <p class="list-empty">Calcul…</p>
+}

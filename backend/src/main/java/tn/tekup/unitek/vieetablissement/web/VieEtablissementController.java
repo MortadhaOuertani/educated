@@ -9,13 +9,24 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import org.springframework.data.domain.Sort;
+import tn.tekup.unitek.shared.web.ListQuery;
+import tn.tekup.unitek.vieetablissement.domain.AccessEventRepository;
+import tn.tekup.unitek.vieetablissement.domain.AccessPointRepository;
+import tn.tekup.unitek.vieetablissement.domain.CanteenMenuRepository;
+import tn.tekup.unitek.vieetablissement.domain.EntryTicketRepository;
+import tn.tekup.unitek.vieetablissement.domain.InfirmaryVisitRepository;
+import tn.tekup.unitek.vieetablissement.domain.SurveyRepository;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -71,7 +82,48 @@ class VieEtablissementController {
     private final SurveyService surveys;
     private final CampusService campus;
 
-    VieEtablissementController(SurveyService surveys, CampusService campus) {
+    private final SurveyRepository surveyRepository;
+    private final CanteenMenuRepository menuRepository;
+    private final InfirmaryVisitRepository visitRepository;
+    private final EntryTicketRepository ticketRepository;
+    private final AccessPointRepository accessPointRepository;
+    private final AccessEventRepository accessEventRepository;
+
+    // What each list can be filtered and sorted on (query key -> entity field); q searches the listed fields.
+    private static final ListQuery.Shape SURVEYS = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "title", "title", "purpose", "purpose", "audience", "audience",
+                    "opensAt", "opensAt", "closesAt", "closesAt"),
+            List.of("title", "description"), Sort.by(Sort.Direction.DESC, "createdAt"));
+    private static final ListQuery.Shape MENUS = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "menuDate", "menuDate", "mealType", "mealType",
+                    "price", "price.amount"),
+            List.of("items"), Sort.by("menuDate", "mealType"));
+    private static final ListQuery.Shape VISITS = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "studentId", "studentId", "visitedAt", "visitedAt"),
+            List.of("reason", "careGiven", "followUp"), Sort.by(Sort.Direction.DESC, "visitedAt"));
+    private static final ListQuery.Shape TICKETS = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "studentId", "studentId", "reason", "reason",
+                    "validForDate", "validForDate"),
+            List.of("note"), Sort.by("createdAt"));
+    private static final ListQuery.Shape ACCESS_POINTS = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "code", "code", "name", "name", "siteId", "siteId"),
+            List.of("code", "name"), Sort.by("code"));
+    private static final ListQuery.Shape ACCESS_EVENTS = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "personType", "personType", "personId", "personId",
+                    "occurredAt", "occurredAt", "direction", "direction", "method", "method",
+                    "accessPointId", "accessPoint.id"),
+            List.of("accessPoint.code", "accessPoint.name"), Sort.by(Sort.Direction.DESC, "occurredAt"));
+
+    VieEtablissementController(SurveyService surveys, CampusService campus, SurveyRepository surveyRepository,
+            CanteenMenuRepository menuRepository, InfirmaryVisitRepository visitRepository,
+            EntryTicketRepository ticketRepository, AccessPointRepository accessPointRepository,
+            AccessEventRepository accessEventRepository) {
+        this.surveyRepository = surveyRepository;
+        this.menuRepository = menuRepository;
+        this.visitRepository = visitRepository;
+        this.ticketRepository = ticketRepository;
+        this.accessPointRepository = accessPointRepository;
+        this.accessEventRepository = accessEventRepository;
         this.surveys = surveys;
         this.campus = campus;
     }
@@ -79,8 +131,9 @@ class VieEtablissementController {
     @GetMapping("/surveys")
     @PreAuthorize("@perm.can('Survey', 'READ')")
     @Transactional(readOnly = true)
-    List<SurveyDto> surveys() {
-        return surveys.all().stream().map(s -> SurveyDto.from(s, surveys.responseCount(s.getId()), null)).toList();
+    Object surveys(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(surveyRepository, SURVEYS,
+                s -> SurveyDto.from(s, surveys.responseCount(s.getId()), null));
     }
 
     @PostMapping("/surveys")
@@ -92,11 +145,19 @@ class VieEtablissementController {
                 r.teachingAssignmentId(), r.opensAt(), r.closesAt(), r.anonymous(), r.questions())), 0L, null);
     }
 
+    @PutMapping("/surveys/{id}")
+    @PreAuthorize("@perm.can('Survey', 'WRITE')")
+    @Transactional
+    SurveyDto updateSurvey(@PathVariable UUID id, @Valid @RequestBody SurveyRequest r) {
+        return SurveyDto.from(surveys.update(id, new SurveyData(r.title(), r.description(), r.purpose(), r.audience(),
+                r.teachingAssignmentId(), r.opensAt(), r.closesAt(), r.anonymous(), r.questions())),
+                surveys.responseCount(id), null);
+    }
+
     @GetMapping("/canteen-menus")
     @PreAuthorize("@perm.can('CanteenMenu', 'READ')")
-    List<MenuDto> menus(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return campus.menus(from, to).stream().map(m -> MenuDto.from(m, campus.reservedCount(m.getId()))).toList();
+    Object menus(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(menuRepository, MENUS, m -> MenuDto.from(m, campus.reservedCount(m.getId())));
     }
 
     @PostMapping("/canteen-menus")
@@ -106,10 +167,18 @@ class VieEtablissementController {
         return MenuDto.from(campus.createMenu(r.menuDate(), r.mealType(), r.items(), r.price()), 0L);
     }
 
+    @PutMapping("/canteen-menus/{id}")
+    @PreAuthorize("@perm.can('CanteenMenu', 'WRITE')")
+    @Transactional
+    MenuDto updateMenu(@PathVariable UUID id, @Valid @RequestBody MenuRequest r) {
+        return MenuDto.from(campus.updateMenu(id, r.menuDate(), r.mealType(), r.items(), r.price()),
+                campus.reservedCount(id));
+    }
+
     @GetMapping("/infirmary-visits")
     @PreAuthorize("@perm.can('InfirmaryVisit', 'READ')")
-    List<VisitDto> visits(@RequestParam(required = false) UUID studentId) {
-        return campus.visits(studentId).stream().map(VisitDto::from).toList();
+    Object visits(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(visitRepository, VISITS, VisitDto::from);
     }
 
     @PostMapping("/infirmary-visits")
@@ -120,10 +189,18 @@ class VieEtablissementController {
                 r.guardiansNotified(), r.followUp()));
     }
 
+    @PutMapping("/infirmary-visits/{id}")
+    @PreAuthorize("@perm.can('InfirmaryVisit', 'WRITE')")
+    @Transactional
+    VisitDto updateVisit(@PathVariable UUID id, @Valid @RequestBody VisitRequest r) {
+        return VisitDto.from(campus.updateVisit(id, r.studentId(), r.visitedAt(), r.reason(), r.careGiven(),
+                r.guardiansNotified(), r.followUp()));
+    }
+
     @GetMapping("/entry-tickets")
     @PreAuthorize("@perm.can('EntryTicket', 'READ')")
-    List<TicketDto> tickets(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return campus.ticketsOn(date).stream().map(TicketDto::from).toList();
+    Object tickets(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(ticketRepository, TICKETS, TicketDto::from);
     }
 
     @PostMapping("/entry-tickets")
@@ -134,10 +211,17 @@ class VieEtablissementController {
                 r.attendanceRecordId()));
     }
 
+    @PutMapping("/entry-tickets/{id}")
+    @PreAuthorize("@perm.can('EntryTicket', 'WRITE')")
+    @Transactional
+    TicketDto updateTicket(@PathVariable UUID id, @Valid @RequestBody TicketRequest r) {
+        return TicketDto.from(campus.updateTicket(id, r.studentId(), r.reason(), r.validForDate(), r.note()));
+    }
+
     @GetMapping("/access-points")
     @PreAuthorize("@perm.can('AccessPoint', 'READ')")
-    List<AccessPointDto> accessPoints() {
-        return campus.accessPoints().stream().map(AccessPointDto::from).toList();
+    Object accessPoints(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(accessPointRepository, ACCESS_POINTS, AccessPointDto::from);
     }
 
     @PostMapping("/access-points")
@@ -147,11 +231,18 @@ class VieEtablissementController {
         return AccessPointDto.from(campus.createAccessPoint(r.code(), r.name(), r.siteId()));
     }
 
+    @PutMapping("/access-points/{id}")
+    @PreAuthorize("@perm.can('AccessPoint', 'WRITE')")
+    @Transactional
+    AccessPointDto updateAccessPoint(@PathVariable UUID id, @Valid @RequestBody AccessPointRequest r) {
+        return AccessPointDto.from(campus.updateAccessPoint(id, r.code(), r.name(), r.siteId()));
+    }
+
     @GetMapping("/access-events")
     @PreAuthorize("@perm.can('AccessEvent', 'READ')")
     @Transactional(readOnly = true)
-    List<AccessEventDto> accessEvents(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return campus.accessEventsOn(date).stream().map(AccessEventDto::from).toList();
+    Object accessEvents(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(accessEventRepository, ACCESS_EVENTS, AccessEventDto::from);
     }
 
     @PostMapping("/access-events")

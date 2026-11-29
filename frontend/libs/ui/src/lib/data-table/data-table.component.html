@@ -1,0 +1,140 @@
+@if (selectable() && selected().length > 0) {
+  <div class="dt-bulk" role="region" aria-label="Lignes sélectionnées">
+    <span class="dt-bulk-count" aria-live="polite">
+      {{ selected().length }} {{ selected().length > 1 ? 'lignes sélectionnées' : 'ligne sélectionnée' }}
+    </span>
+    <button type="button" class="btn btn-ghost btn-sm" (click)="clearSelection()">Désélectionner</button>
+    <span class="toolbar-spacer"></span>
+    @if (bulk(); as b) {
+      <ng-container *ngTemplateOutlet="b.template; context: { $implicit: selected() }" />
+    }
+  </div>
+}
+<div class="dt-scroll">
+  <table class="data dt" [attr.aria-label]="label() || null" [attr.aria-busy]="loading()">
+    <thead>
+      <tr>
+        @if (selectable()) {
+          <th class="dt-check" scope="col">
+            <input
+              type="checkbox"
+              aria-label="Sélectionner les lignes de la page"
+              [checked]="pageChecked() === 'all'"
+              [indeterminate]="pageChecked() === 'some'"
+              [disabled]="loading() || rows().length === 0"
+              (change)="togglePage()"
+            />
+          </th>
+        }
+        <th class="num dt-number" scope="col" [attr.aria-sort]="ariaSort(recordNumber)">
+          <button type="button" class="dt-sort" (click)="sortBy(recordNumber)">
+            # <edu-icon name="chevron-down" class="dt-sort-icon" />
+          </button>
+        </th>
+        @for (c of columns(); track c.key) {
+          <th
+            scope="col"
+            [class.num]="c.type === 'number'"
+            [style.width]="c.width ?? null"
+            [attr.aria-sort]="c.sortable ? ariaSort(c.key) : null"
+          >
+            @if (c.sortable) {
+              <button type="button" class="dt-sort" (click)="sortBy(c.key)">
+                {{ c.label }}
+                <edu-icon name="chevron-down" class="dt-sort-icon" />
+              </button>
+            } @else {
+              {{ c.label }}
+            }
+          </th>
+        }
+        @if (actions()) {
+          <th class="dt-actions" scope="col">Actions</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @if (loading()) {
+        @for (i of skeleton; track i) {
+          <tr class="skeleton-row" aria-hidden="true">
+            @for (j of cols(); track j) {
+              <td></td>
+            }
+          </tr>
+        }
+      } @else {
+        @for (row of rows(); track key(row)) {
+          <tr [class.row-selected]="isSelected(row)">
+            @if (selectable()) {
+              <td class="dt-check">
+                <input
+                  type="checkbox"
+                  [attr.aria-label]="'Sélectionner la ligne ' + (value(row, recordNumber) ?? '')"
+                  [checked]="isSelected(row)"
+                  (change)="toggle(row)"
+                />
+              </td>
+            }
+            <td class="num dt-number">{{ value(row, recordNumber) ?? '—' }}</td>
+            @for (c of columns(); track c.key) {
+              <td [class.num]="c.type === 'number'">
+                @if (cell(c.key); as template) {
+                  <ng-container *ngTemplateOutlet="template; context: { $implicit: row }" />
+                } @else {
+                  @switch (c.type) {
+                    @case ('date') {
+                      {{ $any(value(row, c.key) ?? null) | date: 'dd/MM/yyyy' }}
+                    }
+                    @case ('badge') {
+                      @let tone = c.tones?.[$any(value(row, c.key))];
+                      <span class="badge {{ tone ? 'badge-' + tone : '' }}">{{ text(row, c) }}</span>
+                    }
+                    @default {
+                      {{ text(row, c) }}
+                    }
+                  }
+                }
+              </td>
+            }
+            @if (actions(); as a) {
+              <td class="row-actions-cell">
+                <div class="row-actions">
+                  <ng-container *ngTemplateOutlet="a.template; context: { $implicit: row }" />
+                </div>
+              </td>
+            }
+          </tr>
+        } @empty {
+          <tr>
+            <td class="list-empty" [attr.colspan]="colCount()">{{ emptyText() }}</td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>
+<footer class="list-foot dt-foot">
+  <label class="dt-size">
+    Lignes par page
+    <select [value]="size()" (change)="setSize($any($event.target).value)">
+      @for (s of pageSizes; track s) {
+        <option [value]="s" [selected]="s === size()">{{ s }}</option>
+      }
+    </select>
+  </label>
+  <div class="pager">
+    <span class="dt-range">{{ range() }}</span>
+    <button type="button" class="icon-btn" aria-label="Page précédente" [disabled]="page() === 0" (click)="go(-1)">
+      <edu-icon name="chevron-left" />
+    </button>
+    <button
+      type="button"
+      class="icon-btn"
+      aria-label="Page suivante"
+      [disabled]="page() >= pageCount() - 1"
+      (click)="go(1)"
+    >
+      <edu-icon name="chevron-right" />
+    </button>
+  </div>
+</footer>

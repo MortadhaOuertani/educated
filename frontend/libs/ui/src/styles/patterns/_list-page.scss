@@ -1,0 +1,519 @@
+// A list screen (apprenants, demandes, utilisateurs…):
+//   <header class="page-head"> h1 + .page-count, then .page-actions (the main button)
+//   <section class="list-panel">
+//     <div class="list-toolbar"> .search-input, filter selects, .chip…  </div>
+//     <div class="table-scroll"><table class="data">…</table></div>
+//     <footer class="list-foot"> count + pager </footer>
+//   </section>
+@use '../settings/breakpoints' as *;
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--edu-space-3);
+  margin-block-end: var(--edu-space-5);
+}
+
+.page-head h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  margin: 0;
+}
+
+.page-head-text p {
+  margin: var(--edu-space-1) 0 0;
+  color: var(--edu-muted);
+}
+
+// Number of items beside the title.
+.page-count {
+  padding: 0 var(--edu-space-2);
+  border-radius: var(--edu-radius-pill);
+  background: var(--edu-surface-2);
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5rem;
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--edu-space-2);
+}
+
+.list-panel {
+  margin-block-end: var(--edu-space-5);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius-lg);
+  background: var(--edu-surface);
+  overflow: hidden;
+  box-shadow: var(--edu-shadow-1);
+}
+
+// An open filter menu or combobox list may be taller than a short panel: do not cut it.
+.list-panel:has(.edu-combobox-list) {
+  overflow: visible;
+}
+
+.list-panel table.data {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+}
+
+.list-panel table.data th:first-child,
+.list-panel table.data td:first-child {
+  padding-inline-start: var(--edu-space-5);
+}
+
+// Status tabs at the top of the panel (Déposées, En traitement…).
+.list-panel > .tabs {
+  margin: 0;
+  padding: 0 var(--edu-space-4);
+}
+
+// The row whose details are open below the list.
+.list-panel tr.row-selected td {
+  background: var(--edu-side-active);
+}
+
+// Buttons at the end of a row (icon buttons), aligned right.
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+  justify-content: flex-end;
+}
+
+// Each action keeps its colour; the column stays in view when the table scrolls sideways.
+.row-actions .icon-btn {
+  &.tone-primary,
+  &.icon-btn-primary {
+    color: var(--edu-link);
+  }
+  &.tone-success,
+  &.icon-btn-success {
+    color: var(--edu-success);
+  }
+  &.tone-warning {
+    color: var(--edu-warning);
+  }
+  &.tone-danger,
+  &.icon-btn-danger {
+    color: var(--edu-danger);
+  }
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, currentcolor 12%, transparent);
+  }
+}
+
+th.row-actions-cell,
+td.row-actions-cell {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 1;
+  background: var(--edu-surface);
+}
+
+// On a phone the pinned column would hide the rest of the row.
+@media (max-width: $edu-phone) {
+  th.row-actions-cell,
+  td.row-actions-cell {
+    position: static;
+  }
+}
+
+td.row-actions-cell {
+  width: 1%;
+  padding-inline-end: var(--edu-space-3);
+}
+
+// <edu-filter-bar>: the search line, then every filter with its label; the ones in use are tinted.
+.filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edu-space-3);
+  padding: var(--edu-space-3) var(--edu-space-4);
+  border-block-end: 1px solid var(--edu-border);
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--edu-space-3);
+}
+
+.filter-row .search-input {
+  flex: 1 1 16rem;
+}
+
+.filter-row .search-input input {
+  border-color: transparent;
+  background: var(--edu-surface-2);
+}
+
+.filter-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.25rem), 1fr));
+  gap: var(--edu-space-2) var(--edu-space-3);
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edu-space-1);
+  min-width: 0;
+}
+
+.filter-field label {
+  overflow: hidden;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-2xs);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-field input {
+  width: 100%;
+  min-width: 0;
+  border-color: var(--edu-border);
+  font-size: var(--edu-text-sm);
+}
+
+.filter-field.on input {
+  border-color: var(--edu-primary);
+  background: var(--edu-primary-soft);
+}
+
+.filter-reset {
+  min-height: 2.25rem;
+  padding: 0 var(--edu-space-2);
+  border: none;
+  background: none;
+  color: var(--edu-link);
+  font: inherit;
+  font-size: var(--edu-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-reset:hover {
+  text-decoration: underline;
+}
+
+// The number of filters in use (the timetable's « Filtre » head).
+.filter-count {
+  min-width: 1.15rem;
+  padding: 0 5px;
+  border-radius: var(--edu-radius-pill);
+  background: var(--edu-primary);
+  color: var(--edu-primary-text);
+  font-size: var(--edu-text-2xs);
+  font-weight: 700;
+  line-height: 1.15rem;
+  text-align: center;
+}
+
+// The number of rows shown after filtering, at the end of the filter bar.
+.filter-result {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--edu-space-2);
+  padding: var(--edu-space-3) var(--edu-space-4);
+  border-block-end: 1px solid var(--edu-border);
+}
+
+// A search input with its magnifier icon inside.
+.search-input {
+  position: relative;
+  display: flex;
+  flex: 0 1 20rem;
+  align-items: center;
+}
+
+.search-input .edu-icon {
+  position: absolute;
+  inset-inline-start: var(--edu-space-3);
+  width: 1rem;
+  height: 1rem;
+  color: var(--edu-muted);
+  pointer-events: none;
+}
+
+.search-input input {
+  width: 100%;
+  padding-inline-start: 2.25rem;
+}
+
+// An active filter: label and a button to remove it.
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--edu-space-1);
+  height: 1.75rem;
+  padding: 0 var(--edu-space-1) 0 var(--edu-space-3);
+  border: 1px solid var(--edu-banner-border);
+  border-radius: var(--edu-radius-pill);
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+  font-size: var(--edu-text-xs);
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.chip button:hover {
+  background: var(--edu-surface);
+}
+
+.chip .edu-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.toolbar-spacer {
+  flex: 1;
+}
+
+.list-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--edu-space-3);
+  padding: var(--edu-space-2) var(--edu-space-4) var(--edu-space-2) var(--edu-space-5);
+  border-block-start: 1px solid var(--edu-border);
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-2);
+}
+
+// The list has nothing to show (no result for the search, or nothing yet).
+.list-empty {
+  padding: var(--edu-space-8) var(--edu-space-4);
+  color: var(--edu-muted);
+  text-align: center;
+}
+
+// Rows while the first page loads: grey bars of the table's height, no spinner.
+.skeleton-row td::after {
+  content: '';
+  display: block;
+  height: 0.75rem;
+  border-radius: var(--edu-radius);
+  background: var(--edu-surface-2);
+  animation: edu-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes edu-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (max-width: $edu-phone) {
+  .search-input {
+    flex-basis: 100%;
+  }
+
+  .list-panel table.data th:first-child,
+  .list-panel table.data td:first-child {
+    padding-inline-start: var(--edu-space-3);
+  }
+}
+
+// A list that waits for a decision (requests to approve): tinted frame, above the main list.
+.list-panel-attention {
+  border-color: var(--edu-banner-border);
+}
+
+.list-panel-attention .panel-head {
+  background: var(--edu-banner);
+}
+
+.list-panel .panel-head {
+  border-block-end: 1px solid var(--edu-border);
+}
+
+.list-panel .panel-head h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-2);
+}
+
+// A row opened on its details (Unités: the subjects of a unit), and the details drawn under it in a nested table.
+.data tr.row-open > td {
+  background: var(--edu-primary-soft);
+  font-weight: 600;
+}
+
+.data tr.row-detail > td {
+  padding: 0 var(--edu-space-3) var(--edu-space-3);
+  background: var(--edu-primary-soft);
+}
+
+.data-nested {
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius);
+  background: var(--edu-surface);
+  font-weight: 400;
+}
+
+// The colour of a row (Types séances), and the colour picker of its form.
+.color-swatch {
+  display: inline-block;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--edu-radius);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentcolor 15%, transparent);
+  vertical-align: middle;
+}
+
+input.color-input {
+  width: 4rem;
+  height: 2.25rem;
+  padding: 2px;
+  cursor: pointer;
+}
+
+// The fixed facts of a record above its form (a class: diplôme, filière, niveau...), label over value.
+.record-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--edu-space-3) var(--edu-space-4);
+  margin: 0 0 var(--edu-space-4);
+}
+
+.record-facts dt {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+  font-weight: 600;
+}
+
+.record-facts dd {
+  margin: 0;
+}
+
+// A fieldset that only groups fields to disable them together; its fields stay in the form's grid.
+.fieldset-contents {
+  display: contents;
+}
+
+// Numbered dots of semester weeks in a table cell (Emplois du temps: weeks planned, weeks published).
+.week-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-width: 22rem;
+}
+
+.week-dot {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 4px;
+  border-radius: var(--edu-radius-pill);
+  font-size: var(--edu-text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.week-dot-planned {
+  background: var(--edu-primary);
+  color: var(--edu-primary-text);
+}
+
+.week-dot-published {
+  background: var(--edu-success);
+  color: var(--edu-surface);
+}
+
+// A row heading a group of rows (Semestre 1), folding its rows.
+.data tr.row-group > td {
+  padding-block: var(--edu-space-2);
+  background: var(--edu-surface-2);
+}
+
+.row-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--edu-space-2);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--edu-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+
+  .edu-icon {
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+// A search field under a table header (Enseignant, Matière).
+.th-search {
+  display: block;
+  width: 100%;
+  min-width: 8rem;
+  margin-block-start: var(--edu-space-1);
+  font-weight: 400;
+}
+
+// The line of actions above a table inside a tab (count on the left, buttons on the right).
+.panel-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--edu-space-3);
+  padding: var(--edu-space-2) var(--edu-space-3);
+}
+
+// A labelled choice in the search row of a list (the status of document requests or internships).
+.filter-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--edu-space-2);
+  font-size: var(--edu-text-sm);
+  font-weight: 600;
+
+  select {
+    font-weight: 400;
+  }
+}

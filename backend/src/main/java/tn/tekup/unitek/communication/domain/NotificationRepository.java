@@ -12,4 +12,6 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     long countByRecipientUserIdAndReadAtIsNull(UUID recipientUserId);
 
     List<Notification> findAllByRecipientUserIdAndReadAtIsNull(UUID recipientUserId);
+
+    void deleteAllByTargetTypeAndTargetId(String targetType, UUID targetId);
 }

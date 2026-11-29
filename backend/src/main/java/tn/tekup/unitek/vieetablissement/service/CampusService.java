@@ -65,12 +65,25 @@ public class CampusService {
         if (menus.existsByMenuDateAndMealType(date, mealType)) {
             throw new BusinessRuleException("canteen.menuExists", "There is already a menu for this meal.");
         }
-        CanteenMenu menu = new CanteenMenu();
+        return menus.save(applyMenu(new CanteenMenu(), date, mealType, items, price));
+    }
+
+    public CanteenMenu updateMenu(UUID id, LocalDate date, MealType mealType, String items, BigDecimal price) {
+        CanteenMenu menu = menus.findById(id).orElseThrow(() -> new NotFoundException("CanteenMenu", id));
+        boolean moved = !menu.getMenuDate().equals(date) || menu.getMealType() != mealType;
+        if (moved && menus.existsByMenuDateAndMealType(date, mealType)) {
+            throw new BusinessRuleException("canteen.menuExists", "There is already a menu for this meal.");
+        }
+        return applyMenu(menu, date, mealType, items, price);
+    }
+
+    private static CanteenMenu applyMenu(CanteenMenu menu, LocalDate date, MealType mealType, String items,
+            BigDecimal price) {
         menu.setMenuDate(date);
         menu.setMealType(mealType);
         menu.setItems(items);
         menu.setPrice(price == null ? null : Money.tnd(price));
-        return menus.save(menu);
+        return menu;
     }
 
     @Transactional(readOnly = true)
@@ -130,6 +143,45 @@ public class CampusService {
         visit.setGuardiansNotified(guardiansNotified);
         visit.setFollowUp(followUp);
         return visits.save(visit);
+    }
+
+    public InfirmaryVisit updateVisit(UUID id, UUID studentId, Instant visitedAt, String reason, String careGiven,
+            boolean guardiansNotified, String followUp) {
+        requireStudent(studentId);
+        InfirmaryVisit visit = visits.findById(id).orElseThrow(() -> new NotFoundException("InfirmaryVisit", id));
+        visit.setStudentId(studentId);
+        if (visitedAt != null) {
+            visit.setVisitedAt(visitedAt);
+        }
+        visit.setReason(reason);
+        visit.setCareGiven(careGiven);
+        visit.setGuardiansNotified(guardiansNotified);
+        visit.setFollowUp(followUp);
+        return visit;
+    }
+
+    public EntryTicket updateTicket(UUID id, UUID studentId, EntryTicketReason reason, LocalDate validForDate,
+            String note) {
+        requireStudent(studentId);
+        EntryTicket ticket = tickets.findById(id).orElseThrow(() -> new NotFoundException("EntryTicket", id));
+        ticket.setStudentId(studentId);
+        ticket.setReason(reason);
+        if (validForDate != null) {
+            ticket.setValidForDate(validForDate);
+        }
+        ticket.setNote(note);
+        return ticket;
+    }
+
+    public AccessPoint updateAccessPoint(UUID id, String code, String name, UUID siteId) {
+        AccessPoint point = accessPoints.findById(id).orElseThrow(() -> new NotFoundException("AccessPoint", id));
+        if (accessPoints.findByCode(code).filter(other -> other != point).isPresent()) {
+            throw new BusinessRuleException("accessPoint.code", "Access point " + code + " already exists.");
+        }
+        point.setCode(code);
+        point.setName(name);
+        point.setSiteId(siteId);
+        return point;
     }
 
     /** Billet d'entrée: lets a late or returning student into class on the given day. */

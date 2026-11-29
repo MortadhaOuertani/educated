@@ -12,6 +12,7 @@ export interface Survey {
   title: string;
   audience: string;
   anonymous: boolean;
+  closesAt: string | null;
   responseCount: number;
   questions: { id: string; text: string }[];
 }

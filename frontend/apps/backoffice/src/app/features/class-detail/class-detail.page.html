@@ -1,0 +1,313 @@
+@if (schoolClass(); as c) {
+  <header class="page-head">
+    <div class="page-head-text">
+      <h1>
+        <a class="icon-btn" routerLink="/classes" aria-label="Retour aux classes" title="Retour aux classes">
+          <edu-icon name="chevron-left" />
+        </a>
+        Classe {{ c.code }}
+        @if (!(c.active ?? true)) {
+          <span class="badge">Désactivée</span>
+        }
+      </h1>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-secondary" routerLink="/emplois-du-temps/classe" [queryParams]="{ classe: c.id }">
+        <edu-icon name="calendar" /> Emploi du temps
+      </a>
+      @if (archive.canDelete('SchoolClass')) {
+        <button type="button" class="btn btn-secondary" (click)="remove()"><edu-icon name="trash" /> Supprimer</button>
+      }
+      @if (session.can('SchoolClass', 'WRITE')) {
+        <button type="submit" class="btn" form="class-form" [disabled]="!form.code.trim()">
+          <edu-icon name="check" /> Enregistrer
+        </button>
+      }
+    </div>
+  </header>
+}
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+@if (schoolClass()) {
+  <section class="list-panel" aria-label="Informations de la classe">
+    <div class="panel-body">
+      <dl class="record-facts">
+        @for (f of facts(); track f.label) {
+          <div>
+            <dt>{{ f.label }}</dt>
+            <dd>{{ f.value }}</dd>
+          </div>
+        }
+      </dl>
+      <form id="class-form" class="form" (ngSubmit)="save()">
+        <fieldset class="fieldset-contents" [disabled]="!session.can('SchoolClass', 'WRITE')">
+          <div class="field">
+            <label for="class-name">Classe</label><input id="class-name" name="name" [(ngModel)]="form.name" />
+          </div>
+          <div class="field">
+            <label for="class-code">Code *</label
+            ><input id="class-code" name="code" maxlength="40" [(ngModel)]="form.code" required />
+          </div>
+          <div class="field">
+            <label for="class-capacity">Capacité</label
+            ><input id="class-capacity" name="capacity" type="number" min="1" [(ngModel)]="form.capacity" />
+          </div>
+          <div class="field">
+            <label for="class-room">Salle par défaut</label>
+            <edu-combobox inputId="class-room" name="room" [(ngModel)]="form.defaultRoomId">
+              <option value="">Aucune</option>
+              @for (r of rooms(); track r.id) {
+                <option [value]="r.id">{{ roomLabel(r) }}</option>
+              }
+            </edu-combobox>
+          </div>
+          <div class="field">
+            <label for="class-head">Enseignant principal</label>
+            <edu-combobox inputId="class-head" name="head" [(ngModel)]="form.headTeacherId">
+              <option value="">Aucun</option>
+              @for (t of teachers(); track t.id) {
+                <option [value]="t.id">{{ teacherName(t) }}</option>
+              }
+            </edu-combobox>
+          </div>
+          <div class="field">
+            <label for="class-external">Identifiant externe</label
+            ><input id="class-external" name="external" maxlength="80" [(ngModel)]="form.externalId" />
+          </div>
+          <div class="field">
+            <label class="choice"><input type="checkbox" name="active" [(ngModel)]="form.active" /> Active</label>
+          </div>
+        </fieldset>
+      </form>
+    </div>
+  </section>
+
+  <section class="list-panel" aria-label="Étudiants, enseignants et groupements">
+    <div class="tabs" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.active]="tab() === 'students'"
+        [attr.aria-selected]="tab() === 'students'"
+        (click)="tab.set('students')"
+      >
+        <edu-icon name="cap" /> Étudiants <span class="badge">{{ students().length }}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.active]="tab() === 'teachers'"
+        [attr.aria-selected]="tab() === 'teachers'"
+        (click)="tab.set('teachers')"
+      >
+        <edu-icon name="users" /> Enseignants <span class="badge">{{ assignments().length }}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.active]="tab() === 'groups'"
+        [attr.aria-selected]="tab() === 'groups'"
+        (click)="tab.set('groups')"
+      >
+        <edu-icon name="grid" /> Groupements <span class="badge">{{ groups().length }}</span>
+      </button>
+    </div>
+
+    @switch (tab()) {
+      @case ('students') {
+        <edu-record-views
+          name="classe-etudiants"
+          emptyText="Aucun étudiant dans cette classe"
+          emptyIcon="users"
+          [rows]="shownStudents()"
+          [card]="studentCard"
+          [views]="['table']"
+        >
+          <edu-filter-bar [fields]="studentFields" [(values)]="studentFilters" placeholder="Rechercher un étudiant" />
+          <div class="table-scroll" recordTable>
+            <table class="data">
+              <thead>
+                <tr>
+                  <th scope="col" class="num">#</th>
+                  <th scope="col">Étudiant</th>
+                  <th scope="col">Matricule</th>
+                  <th scope="col">N° pièce ident.</th>
+                  <th scope="col">Groupe</th>
+                  <th scope="col" class="row-actions-cell">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of shownStudents(); track s.id; let i = $index) {
+                  <tr>
+                    <td class="num">{{ i + 1 }}</td>
+                    <td>
+                      <a class="cell-person" [routerLink]="['/apprenants', s.studentId]">
+                        <span class="initials {{ tone(s.studentId) }}" aria-hidden="true">{{
+                          initials(s.studentName)
+                        }}</span>
+                        <span class="cell-person-text">
+                          <strong>{{ s.studentName }}</strong>
+                          <span class="cell-person-detail">{{ enrollmentStatus[s.status] ?? s.status }}</span>
+                        </span>
+                      </a>
+                    </td>
+                    <td>{{ s.matricule }}</td>
+                    <td>{{ s.idNumber || '—' }}</td>
+                    <td>{{ s.groupCode || '—' }}</td>
+                    <td class="row-actions-cell">
+                      <edu-row-actions [actions]="studentActions(s)" [of]="s.studentName" />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </edu-record-views>
+      }
+      @case ('teachers') {
+        <div class="panel-toolbar">
+          <span class="cell-person-detail">{{ assignments().length }} affectation(s)</span>
+          @if (session.can('TeachingAssignment', 'CREATE')) {
+            <button type="button" class="btn btn-sm" (click)="newAssignment()">
+              <edu-icon name="plus" /> Affectation
+            </button>
+          }
+        </div>
+        <div class="table-scroll">
+          <table class="data">
+            <thead>
+              <tr>
+                <th scope="col" class="num">#</th>
+                <th scope="col">
+                  Enseignant
+                  <input
+                    type="search"
+                    class="th-search"
+                    aria-label="Rechercher un enseignant"
+                    [value]="teacherSearch()"
+                    (input)="teacherSearch.set($any($event.target).value)"
+                  />
+                </th>
+                <th scope="col">
+                  Matière
+                  <input
+                    type="search"
+                    class="th-search"
+                    aria-label="Rechercher une matière"
+                    [value]="subjectSearch()"
+                    (input)="subjectSearch.set($any($event.target).value)"
+                  />
+                </th>
+                <th scope="col">Type séance</th>
+                <th scope="col">Période</th>
+                <th scope="col">Groupe</th>
+                <th scope="col" class="num">Heures prévues</th>
+                <th scope="col" class="row-actions-cell">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (g of semesterGroups(); track g.semester) {
+                <tr class="row-group">
+                  <td colspan="8">
+                    <button
+                      type="button"
+                      class="row-group-toggle"
+                      [attr.aria-expanded]="!folded().has(g.semester)"
+                      (click)="toggleSemester(g.semester)"
+                    >
+                      <edu-icon [name]="folded().has(g.semester) ? 'chevron-right' : 'chevron-down'" />
+                      {{ g.semester ? 'Semestre ' + g.semester : 'Sans semestre' }}
+                      <span class="badge">{{ g.rows.length }}</span>
+                    </button>
+                  </td>
+                </tr>
+                @if (!folded().has(g.semester)) {
+                  @for (a of g.rows; track a.id; let i = $index) {
+                    <tr>
+                      <td class="num">{{ i + 1 }}</td>
+                      <td>{{ a.teacherName || 'Non affecté' }}</td>
+                      <td>
+                        <strong>{{ a.subjectName.fr ?? a.subjectCode }}</strong>
+                        <div class="cell-person-detail">{{ a.subjectCode }}</div>
+                      </td>
+                      <td>{{ sessionTypes[a.sessionType] ?? a.sessionType }}</td>
+                      <td>
+                        @if (g.period; as p) {
+                          {{ p.startDate | date: 'dd/MM/yyyy' }}<br />{{ p.endDate | date: 'dd/MM/yyyy' }}
+                        } @else {
+                          —
+                        }
+                      </td>
+                      <td>Classe entière</td>
+                      <td class="num">{{ a.plannedHours ?? '—' }}</td>
+                      <td class="row-actions-cell">
+                        <edu-row-actions [actions]="assignmentActions(a)" [of]="a.subjectName.fr" />
+                      </td>
+                    </tr>
+                  }
+                }
+              } @empty {
+                <tr>
+                  <td colspan="8" class="list-empty">
+                    <edu-empty-state icon="clipboard" title="Aucune affectation" />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @case ('groups') {
+        <div class="table-scroll">
+          <table class="data">
+            <thead>
+              <tr>
+                <th scope="col" class="num">#</th>
+                <th scope="col">Groupe</th>
+                <th scope="col" class="num">Nombre d'étudiants</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (g of groups(); track g.code; let i = $index) {
+                <tr>
+                  <td class="num">{{ i + 1 }}</td>
+                  <td>
+                    <strong>{{ g.code || 'Sans groupe' }}</strong>
+                  </td>
+                  <td class="num">{{ g.count }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="3" class="list-empty"><edu-empty-state icon="users" title="Aucun groupe" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </section>
+}
+
+@if (schoolClass(); as c) {
+  <edu-assignment-board
+    [(open)]="boardOpen"
+    [schoolClass]="c"
+    [periods]="classPeriods()"
+    [plans]="plans()"
+    [assignments]="assignments()"
+    [teachers]="teachers()"
+    [groups]="groupCodes()"
+    [startWith]="boardStart()"
+    (changed)="loadAssignments()"
+  />
+}

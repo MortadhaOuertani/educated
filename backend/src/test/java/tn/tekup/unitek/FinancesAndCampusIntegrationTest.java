@@ -183,7 +183,7 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
         mvc.perform(post("/api/me/meal-reservations").with(as("student.demo"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"menuId\": \"" + todayMenu + "\"}"))
                 .andExpect(jsonPath("$.code").value("canteen.tooLate"));
-        mvc.perform(get("/api/vie-etablissement/canteen-menus?from=" + tomorrow + "&to=" + tomorrow)
+        mvc.perform(get("/api/vie-etablissement/canteen-menus?menuDateFrom=" + tomorrow + "&menuDateTo=" + tomorrow)
                         .with(as("superadmin")))
                 .andExpect(jsonPath("$[0].reserved").value(1));
         mvc.perform(delete("/api/me/meal-reservations/" + reservation).with(as("student.demo")))

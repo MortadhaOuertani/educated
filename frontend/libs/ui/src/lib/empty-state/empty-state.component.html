@@ -1,4 +1,7 @@
-<div class="empty-state" role="status">
+<div class="empty-state" [class.empty-state-center]="icon()" role="status">
+  @if (icon(); as name) {
+    <span class="empty-state-icon" aria-hidden="true"><edu-icon [name]="name" /></span>
+  }
   <strong>{{ title() }}</strong>
   @if (hint()) {
     <p>{{ hint() }}</p>

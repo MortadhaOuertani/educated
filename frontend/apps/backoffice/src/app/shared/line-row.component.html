@@ -1,0 +1,47 @@
+<div class="line-row-main">
+  @if (expandable()) {
+    <button
+      type="button"
+      class="line-row-toggle"
+      [attr.aria-expanded]="open()"
+      [attr.aria-label]="'Matières de ' + name()"
+      (click)="open.set(!open())"
+    >
+      <edu-icon name="chevron-right" />
+    </button>
+  }
+  @if (color(); as c) {
+    <span class="line-row-lead" [style.background]="c" [title]="c"></span>
+  } @else if (lead() !== null) {
+    <span class="line-row-lead">{{ lead() }}</span>
+  }
+  <div class="line-row-name">
+    <strong>{{ name() }}</strong>
+    <span>{{ detail() }}</span>
+  </div>
+  <dl class="line-row-cells">
+    @for (c of cells(); track c[0]) {
+      <div>
+        <dt>{{ c[0] }}</dt>
+        <dd>{{ c[1] ?? '—' }}</dd>
+      </div>
+    }
+  </dl>
+  @if (bar(); as b) {
+    <div class="line-row-bar">
+      <div aria-hidden="true">
+        @for (p of b.parts; track $index) {
+          @if (p > 0) {
+            <span [class]="'part-' + $index" [style.width.%]="(p / b.total) * 100"></span>
+          }
+        }
+      </div>
+      <span>{{ b.text }}</span>
+    </div>
+  }
+  <ng-content select="[lineExtra]" />
+  <div class="row-actions"><ng-content /></div>
+</div>
+@if (expandable() && open()) {
+  <div class="line-row-kids"><ng-content select="edu-line-row, [lineEmpty]" /></div>
+}

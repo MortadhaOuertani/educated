@@ -1,152 +1,279 @@
-// The page frame on desktop: the side menu beside the page (a top bar over the content).
-// Side menu: the blue brand block with the Tekup logo, the sections with their icon, then "Se déconnecter".
+// The page frame on desktop: one side menu (logo, screens, other portals, "Se déconnecter"), then the page.
+// In the back office each module (.edu-nav-folder) opens and closes on its screens. The page column starts
+// with where the page sits (.edu-breadcrumb).
+// .edu-app-collapsed closes the menu down to its icons.
 
 .edu-app {
+  --edu-side-current: var(--edu-nav-width);
+
   display: grid;
-  grid-template-columns: var(--edu-nav-width) minmax(0, 1fr);
+  grid-template-columns: var(--edu-side-current) minmax(0, 1fr);
   min-height: 100vh;
+  transition: grid-template-columns 220ms var(--edu-ease);
 }
 
-.edu-side {
-  position: sticky;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  overflow-y: auto;
-  border-inline-end: 1px solid var(--edu-border);
-  background: var(--edu-side);
+.edu-app-collapsed {
+  --edu-side-current: var(--edu-side-closed);
 }
 
-.edu-side-brand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--edu-space-1);
-  padding: var(--edu-space-5) var(--edu-space-4);
-  background: var(--edu-side-brand);
-  color: var(--edu-side-brand-text);
-  text-align: center;
+// Link for keyboard users to jump over the menus, visible only when focused.
+.edu-skip {
+  position: absolute;
+  top: var(--edu-space-2);
+  inset-inline-start: var(--edu-space-2);
+  z-index: var(--edu-z-toast);
+  padding: var(--edu-space-2) var(--edu-space-3);
+  border-radius: var(--edu-radius);
+  background: var(--edu-primary);
+  color: var(--edu-primary-text);
+  transform: translateY(-200%);
+}
+
+.edu-skip:focus {
+  transform: none;
 }
 
 // The logo is a PNG on a light ground: it sits on its own white plate.
 .edu-logo {
   flex-shrink: 0;
-  padding: 3px;
+  padding: 2px;
   border-radius: var(--edu-radius);
   background: var(--edu-logo-plate);
   object-fit: contain;
 }
 
-.edu-side-brand .edu-logo {
-  margin-block-end: var(--edu-space-1);
+// ---- Side menu ----
+
+.edu-side {
+  position: sticky;
+  top: 0;
+  z-index: var(--edu-z-menu);
+  display: flex;
+  flex-direction: column;
+  width: var(--edu-side-current);
+  height: 100vh;
+  overflow: hidden auto;
+  border-inline-end: 1px solid var(--edu-border);
+  background: var(--edu-side);
+  scrollbar-width: thin;
+  transition: width 220ms var(--edu-ease);
+}
+
+.edu-side-portal {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+}
+
+.edu-side-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  min-height: var(--edu-topbar-height);
+  padding: 0 var(--edu-space-4);
+  border-block-end: 1px solid var(--edu-border);
+  color: var(--edu-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.edu-side-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
 }
 
 .edu-brand {
-  font-size: var(--edu-text-lg);
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.edu-portal {
-  color: var(--edu-side-brand-muted);
-  font-size: var(--edu-text-xs);
+  font-size: var(--edu-text-md);
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .edu-nav {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   padding: var(--edu-space-3);
 }
 
-.edu-nav a {
+.edu-nav a,
+.edu-side-action {
   display: flex;
   align-items: center;
   gap: var(--edu-space-3);
-  min-height: 2.5rem;
-  padding: var(--edu-space-2) var(--edu-space-3);
+  min-height: 2.25rem;
+  padding: 0 var(--edu-space-3);
+  border: none;
   border-radius: var(--edu-radius);
+  background: transparent;
   color: var(--edu-side-text);
+  font: inherit;
   font-size: var(--edu-text-sm);
+  font-weight: 500;
+  text-align: start;
   text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
   transition:
     background-color var(--edu-duration) var(--edu-ease),
     color var(--edu-duration) var(--edu-ease);
 }
 
-.edu-nav a:hover {
-  background: var(--edu-primary-soft);
-  color: var(--edu-primary);
+.edu-nav a:hover,
+.edu-side-action:hover {
+  background: var(--edu-surface-hover);
+  color: var(--edu-text);
 }
 
 .edu-nav a.active {
-  background: var(--edu-primary);
-  color: var(--edu-primary-text);
-  font-weight: 500;
+  background: var(--edu-side-active);
+  color: var(--edu-primary);
+  font-weight: 600;
 }
 
-.edu-nav .edu-icon {
-  width: 1.15rem;
-  height: 1.15rem;
+.edu-nav .edu-icon,
+.edu-side-action .edu-icon {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.edu-nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// A module of the menu (Scolarité, Parcours académique...): a line like a link that opens on its screens, set in.
+.edu-nav-folder > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  min-height: 2.25rem;
+  padding: 0 var(--edu-space-3);
+  border-radius: var(--edu-radius);
+  color: var(--edu-side-text);
+  font-size: var(--edu-text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+  transition:
+    background-color var(--edu-duration) var(--edu-ease),
+    color var(--edu-duration) var(--edu-ease);
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:hover {
+    background: var(--edu-surface-hover);
+    color: var(--edu-text);
+  }
+}
+
+.edu-nav .edu-nav-chevron {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-inline-start: auto;
+  // Set into the padding, so the longest module name (Parcours académique) fits.
+  margin-inline-end: calc(-1 * var(--edu-space-2));
+  transition: transform var(--edu-duration) var(--edu-ease);
+}
+
+.edu-nav-folder[open] > summary .edu-nav-chevron {
+  transform: rotate(180deg);
+}
+
+.edu-nav-folder-items {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-inline-start: calc(var(--edu-space-3) + 0.5rem);
+  padding-inline-start: var(--edu-space-2);
+  border-inline-start: 1px solid var(--edu-border);
+}
+
+// ---- Back office: one section per module, its title then its screens ----
+
+.edu-nav-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.edu-nav-section + .edu-nav-section {
+  margin-block-start: 1px;
+}
+
+// The module of the page shown keeps its title in the primary colour, even closed.
+.edu-nav-folder:has(a.active) > summary {
+  color: var(--edu-primary);
+  font-weight: 600;
 }
 
 .edu-side-foot {
   display: flex;
   flex-direction: column;
-  gap: var(--edu-space-2);
+  gap: var(--edu-space-1);
   padding: var(--edu-space-3);
   border-block-start: 1px solid var(--edu-border);
 }
 
-// Link to another portal the person may use (a teacher with a back-office role sees "Espace de gestion").
-.edu-portal-link {
-  display: flex;
-  align-items: center;
-  gap: var(--edu-space-3);
-  min-height: 2.5rem;
-  padding: var(--edu-space-2) var(--edu-space-3);
-  border: 1px solid var(--edu-border);
-  border-radius: var(--edu-radius);
-  color: var(--edu-primary);
-  font-size: var(--edu-text-sm);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.edu-portal-link:hover {
-  background: var(--edu-primary-soft);
-}
-
-.edu-portal-link .edu-icon {
-  width: 1.15rem;
-  height: 1.15rem;
+.edu-side-foot select {
+  width: 100%;
 }
 
 .edu-logout {
-  display: flex;
-  align-items: center;
-  gap: var(--edu-space-3);
-  min-height: 2.5rem;
-  padding: var(--edu-space-2) var(--edu-space-3);
-  border: none;
-  border-radius: var(--edu-radius);
-  background: transparent;
   color: var(--edu-danger);
-  font: inherit;
-  font-size: var(--edu-text-sm);
-  text-align: start;
-  cursor: pointer;
 }
 
 .edu-logout:hover {
   background: var(--edu-danger-soft);
+  color: var(--edu-danger);
 }
 
-.edu-logout .edu-icon {
-  width: 1.15rem;
-  height: 1.15rem;
+// Closed side menu of the student and teacher portals: icons only, centred.
+.edu-app-collapsed {
+  .edu-side-brand {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .edu-side-brand-text,
+  .edu-nav-label,
+  .edu-nav .edu-nav-chevron {
+    display: none;
+  }
+
+  // Closed, a folder's screens are not set in.
+  .edu-nav-folder-items {
+    margin-inline-start: 0;
+    padding-inline-start: 0;
+    border-inline-start: none;
+  }
+
+  .edu-nav-folder > summary {
+    justify-content: center;
+    padding: 0;
+  }
+
+  // Closed, the screens of every module show as icons, the modules split by a line.
+  .edu-nav-section + .edu-nav-section {
+    margin-block-start: var(--edu-space-2);
+    padding-block-start: var(--edu-space-2);
+    border-block-start: 1px solid var(--edu-border);
+  }
+
+  .edu-nav,
+  .edu-side-foot {
+    padding-inline: var(--edu-space-2);
+  }
+
+  .edu-nav a,
+  .edu-side-action {
+    justify-content: center;
+    padding: 0;
+  }
 }
 
 // ---- Page column ----
@@ -160,10 +287,47 @@
 .edu-main {
   width: 100%;
   max-width: var(--edu-content-width);
-  padding: var(--edu-space-6);
+  padding: var(--edu-space-5) var(--edu-space-8) var(--edu-space-8);
+}
+
+// Where the page sits (Accueil / module / page), above its title.
+.edu-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--edu-space-2);
+  margin-block-end: var(--edu-space-2);
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+}
+
+.edu-breadcrumb a {
+  color: var(--edu-muted);
+  text-decoration: none;
+}
+
+.edu-breadcrumb a:hover {
+  color: var(--edu-primary);
+}
+
+.edu-breadcrumb [aria-current] {
+  color: var(--edu-text);
+  font-weight: 500;
+}
+
+.edu-main:focus {
+  outline: none;
 }
 
 .edu-bottom-bar,
 .edu-more {
   display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edu-app,
+  .edu-side,
+  .edu-nav .edu-nav-chevron {
+    transition: none;
+  }
 }

@@ -1,5 +1,6 @@
 package tn.tekup.unitek.communication.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -16,6 +17,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** Actualité published to the apps. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "news", schema = "communication")
 public class News extends TenantEntity {
 

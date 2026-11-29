@@ -1,4 +1,37 @@
-<h1>Paramétrage</h1>
+@if (tab() === 'years') {
+  <edu-admin-head
+    icon="calendar"
+    title="Années universitaires"
+    hint="Ouvrez, clôturez et préparez les années et leurs semestres."
+    [figures]="yearFigures()"
+    [chosen]="$any(filters().years['status'] ?? '')"
+    (pick)="setFilters('years', { status: $event })"
+  >
+    @if (session.can('AcademicYear', 'CREATE')) {
+      <button type="button" class="btn" (click)="openYearForm()"><edu-icon name="plus" /> Nouvelle année</button>
+    }
+  </edu-admin-head>
+} @else if (tab() === 'rooms') {
+  <edu-admin-head
+    icon="pin"
+    title="Salles"
+    hint="Les salles proposées dans les emplois du temps et les examens."
+    [figures]="roomFigures()"
+    [chosen]="$any(filters().rooms['roomType'] ?? '')"
+    (pick)="setFilters('rooms', { roomType: $event })"
+  >
+    @if (session.can('Room', 'CREATE')) {
+      <button type="button" class="btn" (click)="openRoom()"><edu-icon name="plus" /> Nouvelle salle</button>
+    }
+  </edu-admin-head>
+} @else {
+  <header class="page-head">
+    <div class="page-head-text">
+      <h1>{{ title }}</h1>
+    </div>
+  </header>
+}
+
 @if (error()) {
   <p class="edu-error" role="alert">{{ error() }}</p>
 }
@@ -6,389 +39,825 @@
   <p class="edu-success" role="status">{{ notice() }}</p>
 }
 
-<div class="tabs" role="tablist">
-  <button
-    type="button"
-    role="tab"
-    class="tab"
-    [class.active]="tab() === 'years'"
-    [attr.aria-selected]="tab() === 'years'"
-    (click)="tab.set('years')"
+<section class="list-panel" [attr.aria-label]="title">
+  <edu-filter-bar
+    [fields]="fields()[tab()]"
+    [values]="filters()[tab()]"
+    (valuesChange)="setFilters(tab(), $event)"
+    placeholder="Rechercher"
   >
-    Années universitaires
-  </button>
-  <button
-    type="button"
-    role="tab"
-    class="tab"
-    [class.active]="tab() === 'structure'"
-    [attr.aria-selected]="tab() === 'structure'"
-    (click)="tab.set('structure')"
-  >
-    Cycles, filières et niveaux
-  </button>
-  <button
-    type="button"
-    role="tab"
-    class="tab"
-    [class.active]="tab() === 'classes'"
-    [attr.aria-selected]="tab() === 'classes'"
-    (click)="tab.set('classes')"
-  >
-    Classes
-  </button>
-  <button
-    type="button"
-    role="tab"
-    class="tab"
-    [class.active]="tab() === 'rooms'"
-    [attr.aria-selected]="tab() === 'rooms'"
-    (click)="tab.set('rooms')"
-  >
-    Salles
-  </button>
-</div>
-
-@switch (tab()) {
-  @case ('years') {
-    <table class="data">
-      <thead>
-        <tr>
-          <th scope="col">Année</th>
-          <th scope="col">Dates</th>
-          <th scope="col">Semestres</th>
-          <th scope="col">Statut</th>
-          <th scope="col"><span class="visually-hidden">Action</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (y of years(); track y.id) {
-          <tr>
-            <td>
-              <strong>{{ y.code }}</strong>
-            </td>
-            <td>{{ y.startDate | date: 'd MMM y' }} → {{ y.endDate | date: 'd MMM y' }}</td>
-            <td>
-              @for (p of y.periods ?? []; track p.id) {
-                <div>{{ p.code }} : {{ p.startDate | date: 'd MMM' }} → {{ p.endDate | date: 'd MMM y' }}</div>
-              }
-            </td>
-            <td>
-              <span class="badge" [class]="yearStatus[y.status].badge">{{ yearStatus[y.status].label }}</span>
-              @if (y.current) {
-                <span class="badge badge-success">Année en cours</span>
-              }
-            </td>
-            <td>
-              @if (!y.current && y.status === 'PLANNED' && session.can('AcademicYear', 'WRITE')) {
-                <button type="button" class="btn btn-secondary" (click)="openYear(y)">Ouvrir l'année</button>
-              }
-            </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="5" class="edu-muted">Aucune année universitaire.</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-
-    @if (session.can('AcademicYear', 'CREATE')) {
-      <form class="card" (ngSubmit)="createYear()">
-        <h2>Nouvelle année universitaire</h2>
-        <p class="edu-muted">Les deux semestres sont créés automatiquement, coupés au 1er février.</p>
-        <div class="form">
-          <div class="field">
-            <label for="year-code">Code</label
-            ><input id="year-code" name="code" [(ngModel)]="newYear.code" placeholder="2027-2028" required />
-          </div>
-          <div class="field">
-            <label for="year-start">Début</label
-            ><input id="year-start" name="start" type="date" [(ngModel)]="newYear.startDate" required />
-          </div>
-          <div class="field">
-            <label for="year-end">Fin</label
-            ><input id="year-end" name="end" type="date" [(ngModel)]="newYear.endDate" required />
-          </div>
-          <button class="btn" type="submit" [disabled]="!newYear.code || !newYear.startDate || !newYear.endDate">
-            Créer
-          </button>
-        </div>
-      </form>
-    }
-  }
-
-  @case ('structure') {
-    <div class="columns">
-      <section>
-        <h2>Cycles</h2>
-        <ul class="edu-list">
-          @for (c of cycles(); track c.id) {
-            <li>
-              <strong>{{ c.code }}</strong> · {{ c.name.fr }} ({{ c.durationYears ?? '?' }} ans)
-            </li>
-          } @empty {
-            <li class="edu-muted">Aucun cycle.</li>
-          }
-        </ul>
+    @switch (tab()) {
+      @case ('cycles') {
         @if (session.can('Cycle', 'CREATE')) {
-          <form class="card" (ngSubmit)="createCycle()">
-            <div class="form">
-              <div class="field">
-                <label for="cycle-code">Code</label
-                ><input id="cycle-code" name="code" [(ngModel)]="newCycle.code" required />
-              </div>
-              <div class="field">
-                <label for="cycle-name">Nom</label
-                ><input id="cycle-name" name="name" [(ngModel)]="newCycle.name" required />
-              </div>
-              <div class="field">
-                <label for="cycle-years">Durée (années)</label
-                ><input id="cycle-years" name="years" type="number" min="1" [(ngModel)]="newCycle.durationYears" />
-              </div>
-              <button class="btn" type="submit" [disabled]="!newCycle.code || !newCycle.name">Ajouter le cycle</button>
-            </div>
-          </form>
+          <button type="button" class="btn btn-sm" (click)="openCycle()"><edu-icon name="plus" /> Nouveau cycle</button>
         }
-      </section>
-
-      <section>
-        <h2>Filières</h2>
-        <ul class="edu-list">
-          @for (p of programs(); track p.id) {
-            <li>
-              <strong>{{ p.code }}</strong> · {{ p.name.fr }}
-              @if (p.diplomaTitle) {
-                <span class="edu-muted">— {{ p.diplomaTitle }}</span>
-              }
-            </li>
-          } @empty {
-            <li class="edu-muted">Aucune filière.</li>
-          }
-        </ul>
-        @if (session.can('Program', 'CREATE')) {
-          <form class="card" (ngSubmit)="createProgram()">
-            <div class="form">
-              <div class="field">
-                <label for="program-code">Code</label
-                ><input id="program-code" name="code" [(ngModel)]="newProgram.code" required />
-              </div>
-              <div class="field">
-                <label for="program-name">Nom</label
-                ><input id="program-name" name="name" [(ngModel)]="newProgram.name" required />
-              </div>
-              <div class="field">
-                <label for="program-diploma">Diplôme</label
-                ><input id="program-diploma" name="diploma" [(ngModel)]="newProgram.diplomaTitle" />
-              </div>
-              <button class="btn" type="submit" [disabled]="!newProgram.code || !newProgram.name">
-                Ajouter la filière
-              </button>
-            </div>
-          </form>
-        }
-      </section>
-    </div>
-
-    <h2>Niveaux d'études</h2>
-    <table class="data">
-      <thead>
-        <tr>
-          <th scope="col">Code</th>
-          <th scope="col">Nom</th>
-          <th scope="col">Année</th>
-          <th scope="col">Rythme</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (l of levels(); track l.id) {
-          <tr>
-            <td>
-              <strong>{{ l.code }}</strong>
-            </td>
-            <td>{{ l.name.fr }}</td>
-            <td class="num">{{ l.yearOfStudy }}</td>
-            <td>{{ rhythms[l.rhythm] ?? l.rhythm }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="4" class="edu-muted">Aucun niveau.</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-    @if (session.can('StudyLevel', 'CREATE')) {
-      <form class="card" (ngSubmit)="createLevel()">
-        <h3>Nouveau niveau</h3>
-        <div class="form">
-          <div class="field">
-            <label for="level-code">Code</label
-            ><input id="level-code" name="code" [(ngModel)]="newLevel.code" required />
-          </div>
-          <div class="field">
-            <label for="level-name">Nom</label
-            ><input id="level-name" name="name" [(ngModel)]="newLevel.name" required />
-          </div>
-          <div class="field">
-            <label for="level-year">Année d'études</label
-            ><input id="level-year" name="year" type="number" min="1" [(ngModel)]="newLevel.yearOfStudy" />
-          </div>
-          <div class="field">
-            <label for="level-rhythm">Rythme</label>
-            <select id="level-rhythm" name="rhythm" [(ngModel)]="newLevel.rhythm">
-              <option value="DAY">Cours du jour</option>
-              <option value="EVENING">Cours du soir</option>
-              <option value="OTHER">Autre</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="level-program">Filière</label>
-            <select id="level-program" name="program" [(ngModel)]="newLevel.programId" required>
-              <option value="">Choisir…</option>
-              @for (p of programs(); track p.id) {
-                <option [value]="p.id">{{ p.code }}</option>
-              }
-            </select>
-          </div>
-          <div class="field">
-            <label for="level-cycle">Cycle</label>
-            <select id="level-cycle" name="cycle" [(ngModel)]="newLevel.cycleId" required>
-              <option value="">Choisir…</option>
-              @for (c of cycles(); track c.id) {
-                <option [value]="c.id">{{ c.code }}</option>
-              }
-            </select>
-          </div>
-          <button
-            class="btn"
-            type="submit"
-            [disabled]="!newLevel.code || !newLevel.name || !newLevel.programId || !newLevel.cycleId"
-          >
-            Ajouter le niveau
+      }
+      @case ('diplomas') {
+        @if (session.can('Diploma', 'CREATE')) {
+          <button type="button" class="btn btn-sm" (click)="openDiploma()">
+            <edu-icon name="plus" /> Nouveau diplôme
           </button>
-        </div>
-      </form>
-    }
-  }
-
-  @case ('classes') {
-    <div class="actions">
-      <div class="field">
-        <label for="class-year">Année</label>
-        <select id="class-year" [ngModel]="classYearId()" (ngModelChange)="selectClassYear($event)">
+        }
+      }
+      @case ('programs') {
+        @if (session.can('Program', 'CREATE')) {
+          <button type="button" class="btn btn-sm" (click)="openProgram()">
+            <edu-icon name="plus" /> Nouvelle filière
+          </button>
+        }
+      }
+      @case ('specializations') {
+        @if (session.can('Specialization', 'CREATE')) {
+          <button type="button" class="btn btn-sm" (click)="openSpecialization()">
+            <edu-icon name="plus" /> Nouvelle spécialité
+          </button>
+        }
+      }
+      @case ('levels') {
+        @if (session.can('StudyLevel', 'CREATE')) {
+          <button type="button" class="btn btn-sm" (click)="openLevel()">
+            <edu-icon name="plus" /> Nouveau niveau
+          </button>
+        }
+      }
+      @case ('classes') {
+        <label class="visually-hidden" for="class-year">Année</label>
+        <edu-combobox inputId="class-year" [ngModel]="classYearId()" (ngModelChange)="selectClassYear($event)">
           @for (y of years(); track y.id) {
             <option [value]="y.id">{{ y.code }}</option>
           }
-        </select>
-      </div>
-    </div>
-    <table class="data">
-      <thead>
-        <tr>
-          <th scope="col">Code</th>
-          <th scope="col">Nom</th>
-          <th scope="col">Niveau</th>
-          <th scope="col">Capacité</th>
-          <th scope="col"><span class="visually-hidden">Action</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (c of classes(); track c.id) {
-          @if (editing()?.id === c.id) {
-            <tr>
-              <td><input aria-label="Code" [(ngModel)]="classEdit.code" /></td>
-              <td><input aria-label="Nom" [(ngModel)]="classEdit.name" /></td>
-              <td>{{ levelCode()[c.studyLevelId] }}</td>
-              <td><input aria-label="Capacité" type="number" min="1" [(ngModel)]="classEdit.capacity" /></td>
-              <td class="actions">
-                <button type="button" class="btn" (click)="saveClass(c)">Enregistrer</button>
-                <button type="button" class="btn btn-secondary" (click)="editing.set(null)">Annuler</button>
-              </td>
-            </tr>
-          } @else {
-            <tr>
-              <td>
-                <strong>{{ c.code }}</strong>
-              </td>
-              <td>{{ c.name }}</td>
-              <td>{{ levelCode()[c.studyLevelId] }}</td>
-              <td class="num">{{ c.capacity }}</td>
-              <td>
-                @if (session.can('SchoolClass', 'WRITE')) {
-                  <button type="button" class="btn btn-secondary" (click)="startEdit(c)">Modifier</button>
-                }
-              </td>
-            </tr>
-          }
-        } @empty {
-          <tr>
-            <td colspan="5" class="edu-muted">Aucune classe pour cette année.</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-    @if (session.can('SchoolClass', 'CREATE')) {
-      <form class="card" (ngSubmit)="createClass()">
-        <h2>Nouvelle classe</h2>
-        <div class="form">
-          <div class="field">
-            <label for="class-code">Code</label
-            ><input id="class-code" name="code" [(ngModel)]="newClass.code" required />
-          </div>
-          <div class="field">
-            <label for="class-name">Nom</label><input id="class-name" name="name" [(ngModel)]="newClass.name" />
-          </div>
-          <div class="field">
-            <label for="class-capacity">Capacité</label
-            ><input id="class-capacity" name="capacity" type="number" min="1" [(ngModel)]="newClass.capacity" />
-          </div>
-          <div class="field">
-            <label for="class-level">Niveau</label>
-            <select id="class-level" name="level" [(ngModel)]="newClass.studyLevelId" required>
-              <option value="">Choisir…</option>
-              @for (l of levels(); track l.id) {
-                <option [value]="l.id">{{ l.code }}</option>
-              }
-            </select>
-          </div>
-          <button class="btn" type="submit" [disabled]="!newClass.code || !newClass.studyLevelId">
-            Créer la classe
+        </edu-combobox>
+        @if (session.can('SchoolClass', 'CREATE')) {
+          <button type="button" class="btn btn-sm" (click)="dialog.set('class')">
+            <edu-icon name="plus" /> Nouvelle classe
           </button>
-        </div>
-      </form>
-    }
-  }
-
-  @case ('rooms') {
-    <table class="data">
-      <thead>
-        <tr>
-          <th scope="col">Code</th>
-          <th scope="col">Nom</th>
-          <th scope="col">Type</th>
-          <th scope="col">Places</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (r of rooms(); track r.id) {
-          <tr>
-            <td>
-              <strong>{{ r.code }}</strong>
-            </td>
-            <td>{{ r.name }}</td>
-            <td>{{ roomTypes[r.roomType] ?? r.roomType }}</td>
-            <td class="num">{{ r.capacity }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="4" class="edu-muted">Aucune salle.</td>
-          </tr>
         }
-      </tbody>
-    </table>
-    <p class="edu-muted">
-      Les salles et bâtiments se créent pour l'instant par la base de données (pas encore d'écran de saisie côté
-      serveur).
-    </p>
-  }
-}
+      }
+    }
+  </edu-filter-bar>
+
+  <div class="settings-lists">
+    @switch (tab()) {
+      @case ('years') {
+        <ul class="adm-cards adm-cards-wide">
+          @for (y of shownYears(); track y.id) {
+            <li class="adm-card" [class.is-current]="y.current" [class.is-off]="y.status === 'CLOSED'">
+              <div class="adm-card-top">
+                <span class="adm-mark" aria-hidden="true"><edu-icon name="calendar" /></span>
+                <div>
+                  <h2>{{ y.code }}</h2>
+                  <span>{{ y.startDate | date: 'd MMMM y' }} au {{ y.endDate | date: 'd MMMM y' }}</span>
+                </div>
+                @if (y.current) {
+                  <span class="badge badge-success">Année en cours</span>
+                } @else {
+                  <span class="badge {{ yearStatus[y.status].badge }}">{{
+                    y.status === 'OPEN' ? 'Ouverte' : yearStatus[y.status].label
+                  }}</span>
+                }
+              </div>
+              @if (y.periods?.length) {
+                <div class="year-track">
+                  @for (p of y.periods; track p.id) {
+                    <div [style.flex-grow]="daysOf(p)" [style.flex-basis]="0">
+                      <strong>{{ p.name.fr ?? p.code }}</strong>
+                      <small>{{ p.startDate | date: 'd MMM y' }} au {{ p.endDate | date: 'd MMM y' }}</small>
+                    </div>
+                  }
+                  @if (todayIn(y); as left) {
+                    <span class="year-today" [style.inset-inline-start.%]="left" title="Aujourd'hui"></span>
+                  }
+                </div>
+              } @else {
+                <p class="edu-muted">Aucun semestre : ajoutez-les avec « Modifier ».</p>
+              }
+              <edu-row-actions [actions]="yearActions(y)" [of]="y.code" />
+            </li>
+          } @empty {
+            <li><edu-empty-state icon="calendar" title="Aucune année universitaire" /></li>
+          }
+        </ul>
+      }
+
+      @case ('cycles') {
+        <edu-record-views
+          name="cycles"
+          [filtered]="filtering()"
+          emptyText="Aucun cycle"
+          emptyIcon="refresh"
+          [rows]="shownCycles()"
+          [card]="cycleCard"
+          [views]="['table', 'tree']"
+          [tree]="cycleTree()"
+          [treeFocus]="0"
+        >
+          <div class="table-scroll" recordTable>
+            <table class="data">
+              <thead>
+                <tr>
+                  <th scope="col">Code</th>
+                  <th scope="col">Nom</th>
+                  <th scope="col" class="num">Durée</th>
+                  <th scope="col">État</th>
+                  <th scope="col" class="row-actions-cell">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of shownCycles(); track c.id) {
+                  <tr>
+                    <td>
+                      <strong>{{ c.code }}</strong>
+                    </td>
+                    <td>{{ c.name.fr }}</td>
+                    <td class="num">{{ c.durationYears ? c.durationYears + ' ans' : '—' }}</td>
+                    <td>
+                      <span class="badge" [class.badge-success]="c.active">{{ c.active ? 'Actif' : 'Inactif' }}</span>
+                    </td>
+                    <td class="row-actions-cell">
+                      <ng-container *ngTemplateOutlet="cyclesActions; context: { $implicit: c }" />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <ng-template eduRecordActions let-c #cyclesActions>
+            <edu-row-actions [actions]="cycleActions(c)" [of]="c.code" />
+          </ng-template>
+        </edu-record-views>
+      }
+
+      @case ('diplomas') {
+        <edu-record-views
+          name="diplomes"
+          [filtered]="filtering()"
+          emptyText="Aucun diplôme"
+          emptyIcon="trophy"
+          [rows]="shownDiplomas()"
+          [card]="diplomaCard"
+          [views]="['table', 'tree']"
+          [tree]="tree()"
+          [treeFocus]="0"
+        >
+          <div class="table-scroll" recordTable>
+            <table class="data">
+              <thead>
+                <tr>
+                  <th scope="col" class="num">#</th>
+                  <th scope="col">Code diplôme</th>
+                  <th scope="col">Diplôme</th>
+                  <th scope="col">État</th>
+                  <th scope="col" class="row-actions-cell">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (d of shownDiplomas(); track d.id; let i = $index) {
+                  <tr>
+                    <td class="num">{{ i + 1 }}</td>
+                    <td>
+                      <strong>{{ d.code }}</strong>
+                    </td>
+                    <td>{{ d.name }}</td>
+                    <td>
+                      <span class="badge" [class.badge-success]="d.active">{{ d.active ? 'Actif' : 'Inactif' }}</span>
+                    </td>
+                    <td class="row-actions-cell">
+                      <ng-container *ngTemplateOutlet="diplomesActions; context: { $implicit: d }" />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <ng-template eduRecordActions let-d #diplomesActions>
+            <edu-row-actions [actions]="diplomaActions(d)" [of]="d.code" />
+          </ng-template>
+        </edu-record-views>
+      }
+
+      @case ('programs') {
+        <edu-record-views
+          name="filieres"
+          [filtered]="filtering()"
+          emptyText="Aucune filière"
+          emptyIcon="book"
+          [rows]="shownPrograms()"
+          [card]="programCard"
+          [views]="['table', 'tree']"
+          [tree]="tree()"
+          [treeFocus]="1"
+        >
+          <div class="table-scroll" recordTable>
+            <table class="data">
+              <thead>
+                <tr>
+                  <th scope="col" class="num">#</th>
+                  <th scope="col">Code filière</th>
+                  <th scope="col">Filière</th>
+                  <th scope="col">Diplôme</th>
+                  <th scope="col">État</th>
+                  <th scope="col" class="row-actions-cell">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of shownPrograms(); track p.id; let i = $index) {
+                  <tr>
+                    <td class="num">{{ i + 1 }}</td>
+                    <td>
+                      <strong>{{ p.code }}</strong>
+                    </td>
+                    <td>{{ p.name.fr }}</td>
+                    <td>{{ p.diplomaTitle ?? '—' }}</td>
+                    <td>
+                      <span class="badge" [class.badge-success]="p.active">{{ p.active ? 'Actif' : 'Inactif' }}</span>
+                    </td>
+                    <td class="row-actions-cell">
+                      <ng-container *ngTemplateOutlet="filieresActions; context: { $implicit: p }" />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <ng-template eduRecordActions let-p #filieresActions>
+            <edu-row-actions [actions]="programActions(p)" [of]="p.code" />
+          </ng-template>
+        </edu-record-views>
+      }
+
+      @case ('specializations') {
+        <edu-record-views
+          name="specialites"
+          [filtered]="filtering()"
+          emptyText="Aucune spécialité"
+          emptyIcon="star"
+          [rows]="shownSpecializations()"
+          [card]="specializationCard"
+          [views]="['table', 'tree']"
+          [tree]="tree()"
+          [treeFocus]="2"
+        >
+          <div class="table-scroll" recordTable>
+            <table class="data">
+              <thead>
+                <tr>
+                  <th scope="col" class="num">#</th>
+                  <th scope="col">Code spécialité</th>
+                  <th scope="col">Spécialité</th>
+                  <th scope="col">Filière</th>
+                  <th scope="col">Diplôme</th>
+                  <th scope="col">État</th>
+                  <th scope="col" class="row-actions-cell">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of shownSpecializations(); track s.id; let i = $index) {
+                  <tr>
+                    <td class="num">{{ i + 1 }}</td>
+                    <td>
+                      <strong>{{ s.code }}</strong>
+                    </td>
+                    <td>{{ s.name.fr }}</td>
+                    <td>{{ programById()[s.programId]?.name?.fr ?? '—' }}</td>
+                    <td>{{ programById()[s.programId]?.diplomaTitle ?? '—' }}</td>
+                    <td>
+                      <span class="badge {{ s.active ? 'badge-success' : '' }}">{{
+                        s.active ? 'Actif' : 'Inactif'
+                      }}</span>
+                    </td>
+                    <td class="row-actions-cell">
+                      <ng-container *ngTemplateOutlet="specialitesActions; context: { $implicit: s }" />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <ng-template eduRecordActions let-s #specialitesActions>
+            <edu-row-actions [actions]="specializationActions(s)" [of]="s.code" />
+          </ng-template>
+        </edu-record-views>
+      }
+
+      @case ('levels') {
+        <edu-record-views
+          name="niveaux"
+          [filtered]="filtering()"
+          emptyText="Aucun niveau"
+          emptyIcon="trend"
+          [rows]="shownLevels()"
+          [card]="levelCard"
+          [views]="['table', 'tree']"
+          [tree]="tree()"
+          [treeFocus]="3"
+        >
+          <div class="table-scroll" recordTable>
+            <table class="data">
+              <thead>
+                <tr>
+                  <th scope="col" class="num">#</th>
+                  <th scope="col">Niveau</th>
+                  <th scope="col" class="num">Ordre</th>
+                  <th scope="col">Diplôme</th>
+                  <th scope="col">État</th>
+                  <th scope="col" class="row-actions-cell">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (l of shownLevels(); track l.id; let i = $index) {
+                  <tr>
+                    <td class="num">{{ i + 1 }}</td>
+                    <td>
+                      <strong>{{ l.name.fr }}</strong>
+                      <div class="cell-person-detail">
+                        {{ l.code }} · {{ programById()[l.programId]?.name?.fr ?? '—' }} ·
+                        {{ cycleCode()[l.cycleId] ?? '—' }} ·
+                        {{ rhythms[l.rhythm] ?? l.rhythm }}
+                        @if (l.specializationId && specializationName()[l.specializationId]) {
+                          · {{ specializationName()[l.specializationId] }}
+                        }
+                      </div>
+                    </td>
+                    <td class="num">{{ l.yearOfStudy }}</td>
+                    <td>{{ programById()[l.programId]?.diplomaTitle ?? '—' }}</td>
+                    <td>
+                      <span class="badge" [class.badge-success]="l.active">{{ l.active ? 'Actif' : 'Inactif' }}</span>
+                    </td>
+                    <td class="row-actions-cell">
+                      <ng-container *ngTemplateOutlet="niveauxActions; context: { $implicit: l }" />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <ng-template eduRecordActions let-l #niveauxActions>
+            <edu-row-actions [actions]="levelActions(l)" [of]="l.code" />
+          </ng-template>
+        </edu-record-views>
+      }
+
+      @case ('classes') {
+        <edu-record-views
+          name="classes"
+          [filtered]="filtering()"
+          emptyText="Aucune classe"
+          emptyIcon="grid"
+          [rows]="shownClasses()"
+          [card]="classCard"
+          [views]="['ladder', 'table']"
+        >
+          <div class="table-scroll" recordTable>
+            <table class="data">
+              <thead>
+                <tr>
+                  <th scope="col" class="num">#</th>
+                  <th scope="col">Classe</th>
+                  <th scope="col">Niveau</th>
+                  <th scope="col" class="num">Nombre d'étudiants</th>
+                  <th scope="col" class="num">Capacité</th>
+                  <th scope="col">Actif</th>
+                  <th scope="col" class="row-actions-cell">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of shownClasses(); track c.id; let i = $index) {
+                  <tr>
+                    <td class="num">{{ i + 1 }}</td>
+                    <td>
+                      <strong>{{ c.code }}</strong>
+                      @if (c.name) {
+                        <div class="cell-person-detail">{{ c.name }}</div>
+                      }
+                    </td>
+                    <td>
+                      <strong>{{ c.level }}</strong>
+                      <div class="cell-person-detail">{{ c.diploma }}</div>
+                      <div class="cell-person-detail">{{ c.program }}</div>
+                    </td>
+                    <td class="num">
+                      <span class="badge badge-info">{{ c.students }}</span>
+                    </td>
+                    <td class="num">{{ c.capacity ?? '—' }}</td>
+                    <td>
+                      @if (c.active ?? true) {
+                        <span class="badge badge-success"><edu-icon name="check" /> Oui</span>
+                      } @else {
+                        <span class="badge"><edu-icon name="close" /> Non</span>
+                      }
+                    </td>
+                    <td class="row-actions-cell">
+                      <ng-container *ngTemplateOutlet="classesActions; context: { $implicit: c }" />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <ng-template eduRecordActions let-c #classesActions>
+            <edu-row-actions [actions]="classActions(c)" [of]="c.code" />
+          </ng-template>
+        </edu-record-views>
+      }
+
+      @case ('rooms') {
+        @for (g of roomGroups(); track g.label) {
+          <section>
+            <h2 class="adm-group">
+              {{ g.label }} <span>{{ g.rooms.length }}</span>
+            </h2>
+            <ul class="adm-cards">
+              @for (r of g.rooms; track r.id) {
+                <li class="adm-card" [class.is-off]="!r.active">
+                  <div class="adm-card-top">
+                    <span class="adm-mark" aria-hidden="true"><edu-icon name="pin" /></span>
+                    <div>
+                      <h3>{{ r.code }}</h3>
+                      <span>{{ r.name || 'Sans nom' }}</span>
+                    </div>
+                    <span class="badge" [class.badge-success]="r.active">{{ r.active ? 'Active' : 'Inactive' }}</span>
+                  </div>
+                  <dl class="adm-facts">
+                    <div>
+                      <dt>Places</dt>
+                      <dd>{{ r.capacity ?? '—' }}</dd>
+                    </div>
+                    <div>
+                      <dt>Étage</dt>
+                      <dd>{{ r.floor ?? '—' }}</dd>
+                    </div>
+                    @if (r.equipment) {
+                      <div>
+                        <dt>Équipement</dt>
+                        <dd>{{ r.equipment }}</dd>
+                      </div>
+                    }
+                  </dl>
+                  <edu-row-actions [actions]="roomActions(r)" [of]="r.code" />
+                </li>
+              }
+            </ul>
+          </section>
+        } @empty {
+          <edu-empty-state icon="pin" title="Aucune salle" />
+        }
+      }
+    }
+  </div>
+</section>
+
+<edu-modal
+  [icon]="editId() ? 'edit' : 'plus'"
+  [title]="editId() ? 'Modifier l\'année universitaire' : 'Nouvelle année universitaire'"
+  size="wide"
+  [open]="isOpen('year')"
+  (openChange)="closeDialog($event)"
+>
+  <form id="year-form" class="form" (ngSubmit)="saveYear()">
+    <div class="field field-wide">
+      <label for="year-code">Code</label
+      ><input id="year-code" name="code" [(ngModel)]="newYear.code" placeholder="2027-2028" required maxlength="20" />
+    </div>
+    <div class="field">
+      <label for="year-start">Début</label
+      ><input
+        id="year-start"
+        name="start"
+        type="date"
+        [(ngModel)]="newYear.startDate"
+        (ngModelChange)="suggestPeriods()"
+        required
+      />
+    </div>
+    <div class="field">
+      <label for="year-end">Fin</label
+      ><input
+        id="year-end"
+        name="end"
+        type="date"
+        [(ngModel)]="newYear.endDate"
+        (ngModelChange)="suggestPeriods()"
+        required
+      />
+    </div>
+    <fieldset class="field-wide period-rows">
+      <legend>Semestres</legend>
+      @for (p of newYear.periods; track $index; let i = $index) {
+        <div>
+          <input
+            [attr.aria-label]="'Code du semestre ' + (i + 1)"
+            [ngModelOptions]="{ standalone: true }"
+            [(ngModel)]="p.code"
+            [readonly]="!!p.id"
+          />
+          <input
+            [attr.aria-label]="'Nom du semestre ' + (i + 1)"
+            [ngModelOptions]="{ standalone: true }"
+            [(ngModel)]="p.name"
+          />
+          <input
+            type="date"
+            [attr.aria-label]="'Début du semestre ' + (i + 1)"
+            [ngModelOptions]="{ standalone: true }"
+            [(ngModel)]="p.startDate"
+          />
+          <input
+            type="date"
+            [attr.aria-label]="'Fin du semestre ' + (i + 1)"
+            [ngModelOptions]="{ standalone: true }"
+            [(ngModel)]="p.endDate"
+          />
+        </div>
+      }
+      <button type="button" class="btn btn-secondary btn-sm" (click)="addPeriod()">
+        <edu-icon name="plus" /> Ajouter un semestre
+      </button>
+    </fieldset>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button
+      type="submit"
+      class="btn"
+      form="year-form"
+      [disabled]="!newYear.code || !newYear.startDate || !newYear.endDate"
+    >
+      {{ editId() ? 'Enregistrer' : "Créer l'année" }}
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal
+  [icon]="editId() ? 'edit' : 'plus'"
+  [title]="editId() ? 'Modifier la salle' : 'Nouvelle salle'"
+  [open]="isOpen('room')"
+  (openChange)="closeDialog($event)"
+>
+  <form id="room-form" class="form" (ngSubmit)="saveRoom()">
+    <div class="field">
+      <label for="room-code">Code</label
+      ><input id="room-code" name="code" [(ngModel)]="roomForm.code" required maxlength="20" />
+    </div>
+    <div class="field">
+      <label for="room-name">Nom</label><input id="room-name" name="name" [(ngModel)]="roomForm.name" />
+    </div>
+    <div class="field">
+      <label for="room-type">Type</label>
+      <select id="room-type" name="type" [(ngModel)]="roomForm.roomType">
+        @for (t of roomTypeKeys; track t) {
+          <option [value]="t">{{ roomTypes[t] }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="room-capacity">Places</label
+      ><input id="room-capacity" name="capacity" type="number" min="1" [(ngModel)]="roomForm.capacity" />
+    </div>
+    <div class="field">
+      <label for="room-floor">Étage</label
+      ><input id="room-floor" name="floor" type="number" [(ngModel)]="roomForm.floor" />
+    </div>
+    <div class="field field-wide">
+      <label for="room-equipment">Équipement</label
+      ><input id="room-equipment" name="equipment" [(ngModel)]="roomForm.equipment" placeholder="Vidéoprojecteur…" />
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="room-form" [disabled]="!roomForm.code">
+      {{ editId() ? 'Enregistrer' : 'Ajouter la salle' }}
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal
+  [icon]="editId() ? 'edit' : 'plus'"
+  [title]="editId() ? 'Modifier le cycle' : 'Nouveau cycle'"
+  [open]="isOpen('cycle')"
+  (openChange)="closeDialog($event)"
+>
+  <form id="cycle-form" class="form" (ngSubmit)="saveCycle()">
+    <div class="field">
+      <label for="cycle-code">Code</label><input id="cycle-code" name="code" [(ngModel)]="newCycle.code" required />
+    </div>
+    <div class="field">
+      <label for="cycle-years">Durée (années)</label
+      ><input id="cycle-years" name="years" type="number" min="1" [(ngModel)]="newCycle.durationYears" />
+    </div>
+    <div class="field field-wide">
+      <label for="cycle-name">Nom</label><input id="cycle-name" name="name" [(ngModel)]="newCycle.name" required />
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="cycle-form" [disabled]="!newCycle.code || !newCycle.name">
+      {{ editId() ? 'Enregistrer' : 'Ajouter le cycle' }}
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal
+  [icon]="editId() ? 'edit' : 'plus'"
+  [title]="editId() ? 'Modifier le diplôme' : 'Nouveau diplôme'"
+  [open]="isOpen('diploma')"
+  (openChange)="closeDialog($event)"
+>
+  <form id="diploma-form" class="form" (ngSubmit)="saveDiploma()">
+    <div class="field">
+      <label for="diploma-code">Code diplôme</label
+      ><input id="diploma-code" name="diploma-code" [(ngModel)]="diplomaForm.code" required maxlength="20" />
+    </div>
+    <div class="field field-wide">
+      <label for="diploma-name">Diplôme</label
+      ><input id="diploma-name" name="diploma-name" [(ngModel)]="diplomaForm.name" required />
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="diploma-form" [disabled]="!diplomaForm.code || !diplomaForm.name">
+      {{ editId() ? 'Enregistrer' : 'Ajouter le diplôme' }}
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal
+  [icon]="editId() ? 'edit' : 'plus'"
+  [title]="editId() ? 'Modifier la filière' : 'Nouvelle filière'"
+  [open]="isOpen('program')"
+  (openChange)="closeDialog($event)"
+>
+  <form id="program-form" class="form" (ngSubmit)="saveProgram()">
+    <div class="field">
+      <label for="program-code">Code filière</label
+      ><input id="program-code" name="program-code" [(ngModel)]="programForm.code" required maxlength="20" />
+    </div>
+    <div class="field">
+      <label for="program-name">Filière</label
+      ><input id="program-name" name="program-name" [(ngModel)]="programForm.name" required />
+    </div>
+    <div class="field field-wide">
+      <label for="program-diploma">Diplôme</label>
+      <edu-combobox inputId="program-diploma" name="diploma" [(ngModel)]="programForm.diplomaId">
+        <option value="">Aucun</option>
+        @for (d of usable(diplomas(), programForm.diplomaId); track d.id) {
+          <option [value]="d.id">{{ d.code }} · {{ d.name }}</option>
+        }
+      </edu-combobox>
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="program-form" [disabled]="!programForm.code || !programForm.name">
+      {{ editId() ? 'Enregistrer' : 'Ajouter la filière' }}
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal
+  [icon]="editId() ? 'edit' : 'plus'"
+  [title]="editId() ? 'Modifier la spécialité' : 'Nouvelle spécialité'"
+  [open]="isOpen('specialization')"
+  (openChange)="closeDialog($event)"
+>
+  <form id="specialization-form" class="form" (ngSubmit)="saveSpecialization()">
+    <div class="field">
+      <label for="spec-code">Code spécialité</label
+      ><input id="spec-code" name="spec-code" [(ngModel)]="specializationForm.code" required maxlength="20" />
+    </div>
+    <div class="field">
+      <label for="spec-name">Spécialité</label
+      ><input id="spec-name" name="spec-name" [(ngModel)]="specializationForm.name" required />
+    </div>
+    <div class="field">
+      <label for="spec-program">Filière</label>
+      <edu-combobox inputId="spec-program" name="program" [(ngModel)]="specializationForm.programId" required>
+        <option value="">Choisir…</option>
+        @for (p of usable(programs(), specializationForm.programId); track p.id) {
+          <option [value]="p.id">{{ p.code }} · {{ p.name.fr }}</option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field">
+      <label for="spec-active">État</label>
+      <select id="spec-active" name="active" [(ngModel)]="specializationForm.active">
+        <option [ngValue]="true">Actif</option>
+        <option [ngValue]="false">Inactif</option>
+      </select>
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button
+      type="submit"
+      class="btn"
+      form="specialization-form"
+      [disabled]="!specializationForm.code || !specializationForm.name || !specializationForm.programId"
+    >
+      {{ editId() ? 'Enregistrer' : 'Ajouter la spécialité' }}
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal
+  [icon]="editId() ? 'edit' : 'plus'"
+  [title]="editId() ? 'Modifier le niveau' : 'Nouveau niveau d\'études'"
+  [open]="isOpen('level')"
+  (openChange)="closeDialog($event)"
+>
+  <form id="level-form" class="form" (ngSubmit)="saveLevel()">
+    <div class="field">
+      <label for="level-code">Code</label
+      ><input id="level-code" name="level-code" [(ngModel)]="levelForm.code" required maxlength="40" />
+    </div>
+    <div class="field">
+      <label for="level-year">Ordre</label
+      ><input id="level-year" name="level-year" [(ngModel)]="levelForm.yearOfStudy" type="number" min="1" />
+    </div>
+    <div class="field field-wide">
+      <label for="level-name">Niveau</label
+      ><input id="level-name" name="level-name" [(ngModel)]="levelForm.name" required />
+    </div>
+    <div class="field">
+      <label for="level-program">Filière</label>
+      <edu-combobox
+        inputId="level-program"
+        name="program"
+        [ngModel]="levelForm.programId"
+        (ngModelChange)="setLevelProgram($event)"
+        required
+      >
+        <option value="">Choisir…</option>
+        @for (p of usable(programs(), levelForm.programId); track p.id) {
+          <option [value]="p.id">{{ p.code }} · {{ p.name.fr }}</option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field">
+      <label for="level-spec">Spécialité</label>
+      <edu-combobox inputId="level-spec" name="specialization" [(ngModel)]="levelForm.specializationId">
+        <option value="">Aucune</option>
+        @for (sp of levelSpecializations(); track sp.id) {
+          <option [value]="sp.id">{{ sp.code }} · {{ sp.name.fr }}</option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field">
+      <label for="level-cycle">Cycle</label>
+      <edu-combobox inputId="level-cycle" name="cycle" [(ngModel)]="levelForm.cycleId" required>
+        <option value="">Choisir…</option>
+        @for (c of usable(cycles(), levelForm.cycleId); track c.id) {
+          <option [value]="c.id">{{ c.code }}</option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field">
+      <label for="level-rhythm">Rythme</label>
+      <select id="level-rhythm" name="rhythm" [(ngModel)]="levelForm.rhythm">
+        <option value="DAY">Cours du jour</option>
+        <option value="EVENING">Cours du soir</option>
+        <option value="OTHER">Autre</option>
+      </select>
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button
+      type="submit"
+      class="btn"
+      form="level-form"
+      [disabled]="!levelForm.code || !levelForm.name || !levelForm.programId || !levelForm.cycleId"
+    >
+      {{ editId() ? 'Enregistrer' : 'Ajouter le niveau' }}
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal icon="plus" title="Nouvelle classe" [open]="isOpen('class')" (openChange)="closeDialog($event)">
+  <form id="class-form" class="form" (ngSubmit)="createClass()">
+    <div class="field">
+      <label for="class-code">Code</label><input id="class-code" name="code" [(ngModel)]="newClass.code" required />
+    </div>
+    <div class="field">
+      <label for="class-level">Niveau</label>
+      <edu-combobox inputId="class-level" name="level" [(ngModel)]="newClass.studyLevelId" required>
+        <option value="">Choisir…</option>
+        @for (l of usable(levels(), newClass.studyLevelId); track l.id) {
+          <option [value]="l.id">{{ l.code }}</option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field">
+      <label for="class-name">Nom</label><input id="class-name" name="name" [(ngModel)]="newClass.name" />
+    </div>
+    <div class="field">
+      <label for="class-capacity">Capacité</label
+      ><input id="class-capacity" name="capacity" type="number" min="1" [(ngModel)]="newClass.capacity" />
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="class-form" [disabled]="!newClass.code || !newClass.studyLevelId">
+      Créer la classe
+    </button>
+  </div>
+</edu-modal>

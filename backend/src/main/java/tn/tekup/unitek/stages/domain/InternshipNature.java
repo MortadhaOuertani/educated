@@ -1,5 +1,6 @@
 package tn.tekup.unitek.stages.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -10,6 +11,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** Kind of internship (1st year, 2nd year, PFE). */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "internship_nature", schema = "stages")
 public class InternshipNature extends TenantEntity {
 

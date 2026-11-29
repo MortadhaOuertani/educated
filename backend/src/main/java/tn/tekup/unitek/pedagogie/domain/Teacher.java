@@ -1,5 +1,7 @@
 package tn.tekup.unitek.pedagogie.domain;
 
+import tn.tekup.unitek.shared.domain.Activable;
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -11,6 +13,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,8 +24,9 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** A teacher (enseignant). */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "teacher", schema = "pedagogie")
-public class Teacher extends TenantEntity {
+public class Teacher extends TenantEntity implements Activable {
 
     @Embedded
     private PersonInfo person;
@@ -44,6 +48,52 @@ public class Teacher extends TenantEntity {
     private Integer statutoryHours;
 
     private Integer maxWeeklyHours;
+
+    /** Hourly rate for evening classes, TND. */
+    @Column(precision = 14, scale = 3)
+    private BigDecimal eveningHourlyRate;
+
+    /** Pay for supervising one student (encadrement), TND. */
+    @Column(precision = 14, scale = 3)
+    private BigDecimal supervisionRate;
+
+    /** How many students to supervise (an engineer: 12). */
+    private Integer studentsToSupervise;
+
+    /** Teaching hours due per semester (an engineer: 294). */
+    private Integer semesterHours;
+
+    public BigDecimal getEveningHourlyRate() {
+        return eveningHourlyRate;
+    }
+
+    public void setEveningHourlyRate(BigDecimal eveningHourlyRate) {
+        this.eveningHourlyRate = eveningHourlyRate;
+    }
+
+    public BigDecimal getSupervisionRate() {
+        return supervisionRate;
+    }
+
+    public void setSupervisionRate(BigDecimal supervisionRate) {
+        this.supervisionRate = supervisionRate;
+    }
+
+    public Integer getStudentsToSupervise() {
+        return studentsToSupervise;
+    }
+
+    public void setStudentsToSupervise(Integer studentsToSupervise) {
+        this.studentsToSupervise = studentsToSupervise;
+    }
+
+    public Integer getSemesterHours() {
+        return semesterHours;
+    }
+
+    public void setSemesterHours(Integer semesterHours) {
+        this.semesterHours = semesterHours;
+    }
 
     @Column(length = 40)
     private String bankAccountIban;

@@ -1,0 +1,592 @@
+// Pilotage screens: the back-office home ("À traiter"), Contrôle des créneaux and Pilotage des absences.
+//   .period-bar > .chip-toggle(.on)                 period buttons (Cette semaine, Semestre, Dates…)
+//   .kpi-row > .kpi(.kpi-risk|.kpi-critical)        figures with their label and a hint
+//   .control-tiles > .control-tile(.on .bad .warn)  tiles that open a list (conflicts, sessions without room…)
+//   .conflict-group > .conflict-list > .conflict    two sessions at the same time
+//   .rank-list, .day-bars, .how-to                  side panels of the control screen
+//   .rate > .rate-bar > .rate-fill.rate-ok|risk|critical   a rate against the thresholds
+//   .attention-*                                    the home's points to handle, by severity
+@use '../settings/breakpoints' as *;
+
+// ---- Period buttons ----
+
+.period-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--edu-space-2);
+  margin-block-end: var(--edu-space-4);
+}
+
+.period-bar input[type='date'],
+.period-bar select {
+  width: auto;
+}
+
+.chip-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--edu-space-2);
+  height: 2rem;
+  padding: 0 var(--edu-space-3);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius-pill);
+  background: var(--edu-surface);
+  color: var(--edu-muted);
+  font: inherit;
+  font-size: var(--edu-text-sm);
+  font-weight: 550;
+  cursor: pointer;
+  transition:
+    background-color var(--edu-duration) var(--edu-ease),
+    color var(--edu-duration) var(--edu-ease);
+}
+
+.chip-toggle:hover {
+  color: var(--edu-text);
+}
+
+.chip-toggle.on {
+  border-color: var(--edu-primary);
+  background: var(--edu-primary);
+  color: var(--edu-primary-text);
+}
+
+.chip-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+// A small coloured dot before a label: the severity of a point.
+.sev-dot {
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--edu-info);
+}
+
+.sev-critical .sev-dot,
+.sev-dot.sev-critical {
+  background: var(--edu-danger);
+}
+
+.sev-watch .sev-dot,
+.sev-dot.sev-watch {
+  background: var(--edu-warning);
+}
+
+// ---- Figures ----
+
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--edu-space-3);
+  margin-block-end: var(--edu-space-5);
+}
+
+.kpi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--edu-space-4) var(--edu-space-5);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius-lg);
+  background: var(--edu-surface);
+  box-shadow: var(--edu-shadow-1);
+  color: var(--edu-text);
+  text-decoration: none;
+}
+
+a.kpi:hover {
+  border-color: var(--edu-border-strong);
+}
+
+.kpi-label {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+  font-weight: 550;
+}
+
+.kpi-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.kpi-hint {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+}
+
+.kpi-risk .kpi-value {
+  color: var(--edu-warning);
+}
+
+.kpi-critical .kpi-value {
+  color: var(--edu-danger);
+}
+
+.kpi-risk::after,
+.kpi-critical::after {
+  content: '';
+  position: absolute;
+  top: var(--edu-space-4);
+  inset-inline-end: var(--edu-space-4);
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--edu-warning);
+}
+
+.kpi-critical::after {
+  background: var(--edu-danger);
+}
+
+// ---- Control tiles ----
+
+.control-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--edu-space-3);
+  margin-block-end: var(--edu-space-5);
+}
+
+.control-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--edu-space-3) var(--edu-space-4);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius-lg);
+  background: var(--edu-surface);
+  color: var(--edu-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--edu-duration) var(--edu-ease),
+    box-shadow var(--edu-duration) var(--edu-ease);
+}
+
+.control-tile:hover {
+  border-color: var(--edu-border-strong);
+}
+
+.control-tile.on {
+  border-color: var(--edu-primary);
+  box-shadow: 0 0 0 3px var(--edu-primary-soft);
+}
+
+.control-tile-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--edu-success);
+}
+
+.control-tile.bad .control-tile-value {
+  color: var(--edu-danger);
+}
+
+.control-tile.warn .control-tile-value {
+  color: var(--edu-warning);
+}
+
+.control-tile-label {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+}
+
+.control-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  gap: var(--edu-space-4);
+  align-items: start;
+}
+
+.control-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edu-space-4);
+}
+
+.conflict-group {
+  padding: var(--edu-space-3) var(--edu-space-5) var(--edu-space-4);
+  border-block-end: 1px solid var(--edu-border);
+}
+
+.conflict-group:last-child {
+  border-block-end: none;
+}
+
+.conflict-group h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-2);
+  margin: 0 0 var(--edu-space-2);
+  font-size: var(--edu-text-md);
+}
+
+.conflict-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edu-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conflict {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: var(--edu-space-3);
+  padding: var(--edu-space-3);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius);
+  background: var(--edu-surface-2);
+}
+
+.conflict-when {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--edu-space-1);
+}
+
+.conflict-pair {
+  display: flex;
+  flex-direction: column;
+  gap: var(--edu-space-2);
+}
+
+.conflict-session {
+  display: flex;
+  gap: var(--edu-space-3);
+}
+
+.conflict-time {
+  flex-shrink: 0;
+  width: 6.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.conflict-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rank-list {
+  margin: 0;
+  padding: 0 var(--edu-space-5) var(--edu-space-4);
+  list-style: none;
+}
+
+.rank-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--edu-space-1) 0;
+  border-block-end: 1px solid var(--edu-border);
+  font-size: var(--edu-text-sm);
+}
+
+.rank-list li:last-child {
+  border-block-end: none;
+}
+
+.rank-list strong {
+  color: var(--edu-danger);
+  font-variant-numeric: tabular-nums;
+}
+
+.day-bars {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: var(--edu-space-2);
+  height: 7rem;
+  padding: 0 var(--edu-space-5) var(--edu-space-4);
+}
+
+.day-bar {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+  min-height: 0;
+}
+
+.day-bar-fill {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+  background: var(--edu-danger-soft);
+  border: 1px solid var(--edu-danger);
+  border-block-end: none;
+}
+
+.day-bar-value,
+.day-bar-label {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-2xs);
+}
+
+.how-to p {
+  margin: 0 0 var(--edu-space-2);
+  font-size: var(--edu-text-sm);
+}
+
+// ---- Rates ----
+
+.rate-col {
+  width: 16rem;
+}
+
+.rate {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+}
+
+.rate-bar {
+  flex: 1;
+  height: 0.5rem;
+  border-radius: var(--edu-radius-pill);
+  background: var(--edu-surface-2);
+  overflow: hidden;
+}
+
+.rate-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--edu-success);
+}
+
+.rate-fill.rate-risk {
+  background: var(--edu-warning);
+}
+
+.rate-fill.rate-critical {
+  background: var(--edu-danger);
+}
+
+.rate-value {
+  width: 4rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.rate-value.rate-risk {
+  color: var(--edu-warning);
+}
+
+.rate-value.rate-critical {
+  color: var(--edu-danger);
+}
+
+// ---- Home: points to handle ----
+
+.module-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--edu-space-3);
+  margin-block-end: var(--edu-space-4);
+}
+
+.module-card {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  padding: var(--edu-space-3) var(--edu-space-4);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius-lg);
+  background: var(--edu-surface);
+  color: var(--edu-text);
+  text-decoration: none;
+  transition: border-color var(--edu-duration) var(--edu-ease);
+}
+
+.module-card:hover {
+  border-color: var(--edu-border-strong);
+}
+
+.module-card-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.module-card-state {
+  font-size: var(--edu-text-xs);
+}
+
+.module-card-state .critical {
+  color: var(--edu-danger);
+  font-weight: 600;
+}
+
+.module-card-state .watch {
+  color: var(--edu-warning);
+}
+
+.module-card-state .fine {
+  color: var(--edu-success);
+}
+
+.sev-critical .attention-count {
+  background: var(--edu-danger-soft);
+  color: var(--edu-danger);
+}
+
+.sev-watch .attention-count {
+  background: var(--edu-warning-soft);
+  color: var(--edu-warning);
+}
+
+@media (max-width: $edu-phone) {
+  .control-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .conflict {
+    grid-template-columns: 1fr;
+  }
+
+  .rate-col {
+    width: 9rem;
+  }
+}
+
+// ---- <edu-line-chart> ----
+
+.line-chart {
+  position: relative;
+  margin: 0;
+}
+
+.line-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--edu-space-4);
+  margin: 0 0 var(--edu-space-2);
+  padding: 0;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+  list-style: none;
+}
+
+.chart-legend li,
+.chart-tooltip span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--edu-space-2);
+}
+
+.chart-swatch {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+}
+
+.chart-grid {
+  stroke: var(--edu-chart-grid);
+  stroke-width: 1;
+}
+
+.chart-axis {
+  fill: var(--edu-muted);
+  font-size: 11px;
+}
+
+.chart-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart-point {
+  stroke: var(--edu-surface);
+  stroke-width: 2;
+}
+
+.chart-end-label {
+  fill: var(--edu-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.chart-crosshair {
+  stroke: var(--edu-border-strong);
+  stroke-dasharray: 3 3;
+}
+
+.chart-hit {
+  fill: transparent;
+}
+
+.chart-tooltip {
+  position: absolute;
+  top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--edu-space-2) var(--edu-space-3);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius);
+  background: var(--edu-surface);
+  box-shadow: var(--edu-shadow-2);
+  color: var(--edu-text);
+  font-size: var(--edu-text-xs);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+// ---- Back-office home: banner, quick actions, coloured figures, then cards in a grid ----
+
+// A quiet ring in the corner gives the banner some depth without an image.
+// A figure on a soft coloured ground, its icon in a solid square above.
+.chip-toggle-sm {
+  height: 1.625rem;
+  padding: 0 var(--edu-space-2);
+  font-size: var(--edu-text-xs);
+}
+
+// Square icon at the start of a list line (a point, a module, an announcement).
+@media (max-width: 1400px) {
+  .dash-top {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dash-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: $edu-phone) {
+  .dash-top,
+  .dash-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dash-wide {
+    grid-column: auto;
+  }
+}

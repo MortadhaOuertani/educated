@@ -1,5 +1,6 @@
 package tn.tekup.unitek.pedagogie.domain;
 
+import org.hibernate.annotations.SQLRestriction;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,6 +16,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** A subject inside a teaching unit, with coefficient, credits and hours. */
 @Entity
+@SQLRestriction("archived_at is null")
 @Table(name = "study_plan_subject", schema = "pedagogie")
 public class StudyPlanSubject extends TenantEntity {
 
@@ -22,6 +24,163 @@ public class StudyPlanSubject extends TenantEntity {
     private BigDecimal coefficient;
 
     private Integer credits;
+
+    /** Below this mark the subject is failed whatever the average. */
+    @Column(precision = 5, scale = 2)
+    private BigDecimal eliminatoryMark;
+
+    /** Marked as deferred (reporté). */
+    private boolean deferred;
+
+    /** The semester the subject is taught in (période report), set whether it is deferred or not. */
+    private Integer deferredSemester;
+
+    private boolean optional;
+
+    /** WEEKLY, FORTNIGHTLY or WEEKLY_THEN_FORTNIGHTLY; null = worked out from its hours. */
+    @Column(length = 30)
+    private String rhythm;
+
+    public String getRhythm() {
+        return rhythm;
+    }
+
+    public void setRhythm(String rhythm) {
+        this.rhythm = rhythm;
+    }
+
+    /** Its place on report cards. */
+    private Integer reportOrder;
+
+    /** Its label on report cards (empty = the subject's). */
+    @Column(length = 255)
+    private String reportLabel;
+
+    /** The group of optional subjects it belongs to (one of them is taken). */
+    @Column(length = 80)
+    private String optionalGroup;
+
+    /** Taught without a grade. */
+    private boolean noGrade;
+
+    /** An internship (stage). */
+    private boolean internship;
+
+    /** The most students it takes. */
+    private Integer maxStudents;
+
+    /** Left out of the average computed before the internship. */
+    private boolean excludedBeforeInternship;
+
+    /** Left out of the average when no grade was entered. */
+    private boolean ignoreIfNoGrade;
+
+    /** Hidden on report cards and PVs. */
+    private boolean hiddenInReport;
+
+    public Integer getReportOrder() {
+        return reportOrder;
+    }
+
+    public void setReportOrder(Integer reportOrder) {
+        this.reportOrder = reportOrder;
+    }
+
+    public String getReportLabel() {
+        return reportLabel;
+    }
+
+    public void setReportLabel(String reportLabel) {
+        this.reportLabel = reportLabel;
+    }
+
+    public String getOptionalGroup() {
+        return optionalGroup;
+    }
+
+    public void setOptionalGroup(String optionalGroup) {
+        this.optionalGroup = optionalGroup;
+    }
+
+    public boolean isNoGrade() {
+        return noGrade;
+    }
+
+    public void setNoGrade(boolean noGrade) {
+        this.noGrade = noGrade;
+    }
+
+    public boolean isInternship() {
+        return internship;
+    }
+
+    public void setInternship(boolean internship) {
+        this.internship = internship;
+    }
+
+    public Integer getMaxStudents() {
+        return maxStudents;
+    }
+
+    public void setMaxStudents(Integer maxStudents) {
+        this.maxStudents = maxStudents;
+    }
+
+    public boolean isExcludedBeforeInternship() {
+        return excludedBeforeInternship;
+    }
+
+    public void setExcludedBeforeInternship(boolean excludedBeforeInternship) {
+        this.excludedBeforeInternship = excludedBeforeInternship;
+    }
+
+    public boolean isIgnoreIfNoGrade() {
+        return ignoreIfNoGrade;
+    }
+
+    public void setIgnoreIfNoGrade(boolean ignoreIfNoGrade) {
+        this.ignoreIfNoGrade = ignoreIfNoGrade;
+    }
+
+    public boolean isHiddenInReport() {
+        return hiddenInReport;
+    }
+
+    public void setHiddenInReport(boolean hiddenInReport) {
+        this.hiddenInReport = hiddenInReport;
+    }
+
+    public BigDecimal getEliminatoryMark() {
+        return eliminatoryMark;
+    }
+
+    public void setEliminatoryMark(BigDecimal eliminatoryMark) {
+        this.eliminatoryMark = eliminatoryMark;
+    }
+
+    public boolean isDeferred() {
+        return deferred;
+    }
+
+    public void setDeferred(boolean deferred) {
+        this.deferred = deferred;
+    }
+
+    public Integer getDeferredSemester() {
+        return deferredSemester;
+    }
+
+    public void setDeferredSemester(Integer deferredSemester) {
+        this.deferredSemester = deferredSemester;
+    }
+
+    public boolean isOptional() {
+        return optional;
+    }
+
+    public void setOptional(boolean optional) {
+        this.optional = optional;
+    }
 
     private Integer lectureHours;
 
