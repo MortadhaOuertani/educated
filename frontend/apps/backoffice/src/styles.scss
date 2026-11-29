@@ -1661,3 +1661,459 @@ table.data td.list-empty {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+// ---- Teacher fees (honoraires): the états de réalisation and the heures supplémentaires ----
+// Laid out like the old system's screens, in Clair: a sky banner with the teacher, the month and the approvals, one
+// card per kind of work with its figures, then the detail behind tiles.
+
+.month-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  margin-block-end: var(--edu-space-4);
+
+  strong {
+    min-width: 9rem;
+    font-size: var(--edu-text-lg);
+    text-align: center;
+    text-transform: capitalize;
+  }
+}
+
+// A second, quieter line inside a table cell (matricule, planned times, a note).
+.cell-sub {
+  display: block;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+  font-weight: 400;
+}
+
+.data th.center,
+.data td.center {
+  text-align: center;
+}
+
+// ✓ / ✗ of an approval: green when given, red when missing.
+.approval {
+  color: var(--edu-danger);
+  font-weight: 700;
+}
+
+.approval-yes {
+  color: var(--edu-success);
+}
+
+.calendar-button {
+  padding-inline: 8px;
+}
+
+// The month picker: one tile per month of the year, the current one framed.
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 8px;
+}
+
+.month-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 8px;
+  border: 2px solid var(--edu-border);
+  border-radius: 14px;
+  background: var(--edu-surface);
+  color: var(--edu-text);
+  font: inherit;
+  cursor: pointer;
+
+  span {
+    color: var(--edu-muted);
+    font-size: var(--edu-text-xs);
+  }
+
+  strong {
+    font-size: var(--edu-text-lg);
+    text-transform: capitalize;
+  }
+
+  &:hover {
+    background: var(--edu-primary-soft);
+  }
+}
+
+.month-cell-current {
+  border-color: var(--edu-primary);
+}
+
+// Banner of an état: total, month card with its arrows, approvals.
+.statement-total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  span {
+    color: var(--edu-side-text);
+    font-size: var(--edu-text-sm);
+  }
+
+  strong {
+    font-size: 1.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.statement-month {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 5rem;
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--edu-surface);
+  }
+
+  > div span {
+    align-self: stretch;
+    padding: 2px 10px;
+    background: var(--edu-primary);
+    color: var(--edu-primary-text);
+    font-weight: 600;
+    text-align: center;
+  }
+
+  > div strong {
+    padding: 4px 10px;
+    font-size: 1.25rem;
+    text-transform: capitalize;
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--bo-tonal-text);
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: var(--bo-tonal-hover);
+  }
+}
+
+.statement-approvals {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--edu-danger);
+  font-size: var(--edu-text-sm);
+  font-weight: 600;
+
+  li.approval-yes {
+    color: var(--edu-success);
+  }
+
+  span {
+    color: var(--edu-muted);
+    font-weight: 400;
+  }
+}
+
+.statement-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: var(--edu-space-4);
+}
+
+.statement-pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--edu-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+// One card per kind of work, its figures in columns, the amount last.
+.statement-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-block-end: var(--edu-space-4);
+}
+
+.statement-section {
+  margin: 0;
+  padding: 16px 20px;
+
+  h2 {
+    margin: 0 0 12px;
+    font-size: var(--edu-text-lg);
+  }
+}
+
+.statement-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 12px 18px;
+  margin: 0;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  dt {
+    color: var(--edu-muted);
+    font-size: var(--edu-text-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  div:last-child dd {
+    color: var(--bo-tonal-text);
+  }
+}
+
+.statement-note {
+  margin: 10px 0 0;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+  text-align: center;
+}
+
+.statement-internships {
+  th[scope='row'] {
+    font-weight: 600;
+  }
+
+  td {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// A line the teacher claimed stands out.
+.data tr.statement-claimed td {
+  background: var(--edu-danger-soft);
+}
+
+.statement-comments {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--edu-space-4);
+
+  .list-panel {
+    margin: 0;
+    padding: 18px 20px;
+  }
+
+  h2 {
+    margin: 0 0 12px;
+    font-size: var(--edu-text-lg);
+  }
+
+  textarea {
+    width: 100%;
+  }
+}
+
+.statement-comment-text {
+  max-width: none;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+// Heures done against due: orange when beyond (extra, paid), red when short (shown, not deducted).
+.hours-done {
+  font-weight: 700;
+}
+
+.hours-over {
+  color: var(--edu-warning);
+}
+
+.hours-short {
+  color: var(--edu-danger);
+}
+
+.hours-even {
+  color: var(--edu-success);
+}
+
+// Affichage heures supplémentaires: the teacher on the left, the semesters on the right.
+.overtime-layout {
+  display: grid;
+  grid-template-columns: 20rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--edu-space-4);
+}
+
+.overtime-person {
+  margin: 0;
+  padding: 18px 20px;
+}
+
+.overtime-id {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  strong {
+    font-size: var(--edu-text-lg);
+  }
+
+  div span {
+    color: var(--edu-muted);
+    font-size: var(--edu-text-sm);
+  }
+}
+
+.overtime-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 16px;
+  background: var(--edu-primary);
+  color: #ffffff;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.overtime-totals {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 18px 0 0;
+
+  div {
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--bo-lane);
+    text-align: center;
+  }
+
+  dt {
+    color: var(--edu-muted);
+    font-size: var(--edu-text-sm);
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-size: var(--edu-text-lg);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.overtime-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+// A semester's title band, in sky.
+.overtime-band {
+  margin: 6px 0 0;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--edu-primary-soft);
+  color: var(--bo-tonal-text);
+  font-size: var(--edu-text-lg);
+  text-align: center;
+}
+
+.overtime-card {
+  margin: 0;
+  padding: 14px 18px;
+
+  h3 {
+    margin: 0 0 10px;
+    font-size: var(--edu-text-base, 0.9375rem);
+  }
+}
+
+.overtime-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 10px 18px;
+  margin: 0;
+
+  dt {
+    color: var(--edu-muted);
+    font-size: var(--edu-text-sm);
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-size: var(--edu-text-lg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.overtime-amount {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: var(--edu-primary);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.overtime-rule {
+  max-width: none;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bo-lane);
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+}
+
+@media (max-width: 1100px) {
+  .overtime-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// A teacher's name stays on one line in the lists of états and heures.
+.statement-who {
+  min-width: 13rem;
+
+  strong {
+    white-space: nowrap;
+  }
+}
+
+.data td.nowrap {
+  white-space: nowrap;
+}

@@ -3,25 +3,16 @@ package tn.tekup.unitek.finances.service;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.time.YearMonth;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tn.tekup.unitek.assiduite.api.AttendanceDirectory;
-import tn.tekup.unitek.assiduite.api.TeacherHoursInfo;
-import tn.tekup.unitek.emploidutemps.api.ScheduleDirectory;
-import tn.tekup.unitek.emploidutemps.api.SessionInfo;
-import tn.tekup.unitek.examens.api.ExamDirectory;
-import tn.tekup.unitek.examens.api.InvigilationInfo;
 import tn.tekup.unitek.finances.api.TeacherFeesReady;
 import tn.tekup.unitek.finances.domain.TeacherFeeKind;
 import tn.tekup.unitek.finances.domain.TeacherPayment;
@@ -35,8 +26,6 @@ import tn.tekup.unitek.pedagogie.api.TeacherPayTerms;
 import tn.tekup.unitek.pedagogie.api.TeachingDirectory;
 import tn.tekup.unitek.shared.domain.Money;
 import tn.tekup.unitek.shared.events.WorkSubmitted;
-import tn.tekup.unitek.stages.api.InternshipDirectory;
-import tn.tekup.unitek.stages.api.JuryDutyInfo;
 import tn.tekup.unitek.shared.security.CurrentUserProvider;
 import tn.tekup.unitek.shared.tenant.TenantContext;
 import tn.tekup.unitek.shared.web.BusinessRuleException;
@@ -57,26 +46,19 @@ public class TeacherPaymentService {
 
     private final TeacherPaymentRepository payments;
     private final TeacherPaymentLineRepository lines;
-    private final AttendanceDirectory attendance;
     private final TeachingDirectory teaching;
-    private final ScheduleDirectory schedule;
-    private final ExamDirectory exams;
-    private final InternshipDirectory internships;
+    private final TeacherFeeCalculator calculator;
     private final ParametrageDirectory parametrage;
     private final CurrentUserProvider currentUserProvider;
     private final ApplicationEventPublisher events;
 
     public TeacherPaymentService(TeacherPaymentRepository payments, TeacherPaymentLineRepository lines,
-            AttendanceDirectory attendance, TeachingDirectory teaching, ScheduleDirectory schedule, ExamDirectory exams,
-            InternshipDirectory internships, ParametrageDirectory parametrage, CurrentUserProvider currentUserProvider,
-            ApplicationEventPublisher events) {
+            TeachingDirectory teaching, TeacherFeeCalculator calculator, ParametrageDirectory parametrage,
+            CurrentUserProvider currentUserProvider, ApplicationEventPublisher events) {
         this.payments = payments;
         this.lines = lines;
-        this.attendance = attendance;
         this.teaching = teaching;
-        this.schedule = schedule;
-        this.exams = exams;
-        this.internships = internships;
+        this.calculator = calculator;
         this.parametrage = parametrage;
         this.currentUserProvider = currentUserProvider;
         this.events = events;
@@ -94,7 +76,7 @@ public class TeacherPaymentService {
      */
     public List<TeacherPayment> generateSemester(UUID periodId) {
         AcademicPeriodInfo period = period(periodId);
-        PeriodWork work = periodWork(period.startDate(), period.endDate());
+        TeacherFeeCalculator.PeriodWork work = calculator.periodWork(period.startDate(), period.endDate());
         List<TeacherPayment> created = new ArrayList<>();
         for (TeacherPayTerms terms : teaching.payTermsOfActiveTeachers()) {
             List<TeacherPaymentLine> unpaid = unpaid(terms, period.startDate(), period.endDate(), work);
@@ -108,7 +90,7 @@ public class TeacherPaymentService {
     /** One teacher's fees between two dates (a sheet of his unpaid work, sent to him to check). */
     public TeacherPayment prepare(UUID teacherId, LocalDate from, LocalDate to) {
         TeacherPayTerms terms = terms(teacherId);
-        List<TeacherPaymentLine> unpaid = unpaid(terms, from, to, periodWork(from, to));
+        List<TeacherPaymentLine> unpaid = unpaid(terms, from, to, calculator.periodWork(from, to));
         if (unpaid.isEmpty()) {
             throw new BusinessRuleException("teacherPayment.nothingToPay", "No unpaid work to pay in this period.");
         }
@@ -125,8 +107,8 @@ public class TeacherPaymentService {
     @Transactional(readOnly = true)
     public List<TeacherPaymentLine> workOf(UUID teacherId, UUID periodId) {
         AcademicPeriodInfo period = period(periodId);
-        return feeLines(terms(teacherId), period.startDate(), period.endDate(),
-                periodWork(period.startDate(), period.endDate()));
+        return calculator.feeLines(terms(teacherId), period.startDate(), period.endDate(),
+                calculator.periodWork(period.startDate(), period.endDate()));
     }
 
     /** The teacher says every line of his sheet is correct: it can now be paid. */
@@ -171,7 +153,7 @@ public class TeacherPaymentService {
         old.setCancelledAt(Instant.now());
         payments.flush();
         List<TeacherPaymentLine> unpaid = unpaid(terms(old.getTeacherId()), old.getPeriodFrom(), old.getPeriodTo(),
-                periodWork(old.getPeriodFrom(), old.getPeriodTo()));
+                calculator.periodWork(old.getPeriodFrom(), old.getPeriodTo()));
         if (unpaid.isEmpty()) {
             return Optional.empty();
         }
@@ -235,92 +217,18 @@ public class TeacherPaymentService {
                 .orElseThrow(() -> new NotFoundException("AcademicPeriod", periodId));
     }
 
-    /** The work of all teachers in the period that is not per teacher: invigilations and jury seats. */
-    private record PeriodWork(LocalTime eveningStart, List<InvigilationInfo> invigilations,
-            List<JuryDutyInfo> juryDuties) {
-    }
-
-    /** Invigilations and jury seats already done in the period (planned ones are paid once they happen). */
-    private PeriodWork periodWork(LocalDate from, LocalDate to) {
-        LocalDate until = TeacherFeeRules.doneBy(to, LocalDate.now());
-        return new PeriodWork(schedule.eveningStart(), exams.invigilationsBetween(from, until),
-                internships.juryDutiesBetween(from, until));
-    }
-
-    /** The teacher's paid work in the period not yet in a live sheet. */
-    private List<TeacherPaymentLine> unpaid(TeacherPayTerms t, LocalDate from, LocalDate to, PeriodWork work) {
-        return feeLines(t, from, to, work).stream()
+    /**
+     * The teacher's paid work in the period not yet in a live sheet, from the months the direction approved (the
+     * états de réalisation): work of a month not approved yet waits for its approval.
+     */
+    private List<TeacherPaymentLine> unpaid(TeacherPayTerms t, LocalDate from, LocalDate to,
+            TeacherFeeCalculator.PeriodWork work) {
+        Set<YearMonth> approved = calculator.approvedMonths(t.teacherId());
+        return calculator.feeLines(t, from, to, work).stream()
+                .filter(l -> approved.contains(YearMonth.from(l.getWorkDate())))
                 .filter(l -> !lines.existsByKindAndSourceIdAndPayment_TeacherIdAndPayment_StatusNot(l.getKind(),
                         l.getSourceId(), t.teacherId(), TeacherPaymentStatus.CANCELLED))
                 .toList();
-    }
-
-    /** All the teacher's paid work in the period, as fee lines (not saved). */
-    private List<TeacherPaymentLine> feeLines(TeacherPayTerms t, LocalDate from, LocalDate end, PeriodWork work) {
-        LocalDate to = TeacherFeeRules.doneBy(end, LocalDate.now());
-        List<TeacherPaymentLine> result = new ArrayList<>();
-        boolean permanent = t.permanent();
-
-        List<TeacherHoursInfo> hours = attendance.validatedTeacherHours(t.teacherId(), from, to);
-        Map<UUID, SessionInfo> sessions = schedule.findSessions(hours.stream().map(TeacherHoursInfo::sessionId)
-                .filter(Objects::nonNull).toList()).stream().collect(Collectors.toMap(SessionInfo::id, Function.identity()));
-        for (TeacherHoursInfo h : hours) {
-            SessionInfo session = sessions.get(h.sessionId());
-            boolean evening = session != null && TeacherFeeRules.isEvening(session.startTime(), work.eveningStart());
-            if (TeacherFeeRules.paysWork(permanent, evening)) {
-                TeacherPaymentLine line = line(evening ? TeacherFeeKind.TEACHING_EVENING : TeacherFeeKind.TEACHING_DAY,
-                        h.id(), h.date(), h.hours(), evening ? t.eveningRate() : t.dayRate(),
-                        evening ? "Enseignement du soir" : "Enseignement du jour");
-                line.setTeacherAttendanceId(h.id());
-                result.add(line);
-            }
-        }
-
-        for (InvigilationInfo i : work.invigilations()) {
-            boolean evening = TeacherFeeRules.isEvening(i.startTime(), work.eveningStart());
-            if (t.teacherId().equals(i.teacherId()) && TeacherFeeRules.paysWork(permanent, evening)) {
-                result.add(line(evening ? TeacherFeeKind.INVIGILATION_EVENING : TeacherFeeKind.INVIGILATION_DAY, i.id(),
-                        i.date(), TeacherFeeRules.examHours(i.durationMinutes(), i.startTime(), i.endTime()),
-                        evening ? t.eveningInvigilationRate() : t.invigilationRate(),
-                        evening ? "Surveillance du soir" : "Surveillance du jour"));
-            }
-        }
-
-        // PFE students: ranked in the order their internships were approved, within each academic year.
-        Map<UUID, Integer> rankInYear = new HashMap<>();
-        for (var s : internships.pfeSupervisionsOf(t.teacherId())) {
-            int rank = rankInYear.merge(s.academicYearId() == null ? t.teacherId() : s.academicYearId(), 1,
-                    Integer::sum);
-            boolean inPeriod = !s.approvedOn().isBefore(from) && !s.approvedOn().isAfter(to);
-            if (inPeriod && TeacherFeeRules.paysSupervision(permanent, rank, t.studentsToSupervise())) {
-                result.add(line(TeacherFeeKind.SUPERVISION, s.internshipId(), s.approvedOn(), BigDecimal.ONE,
-                        t.supervisionRate(), "Encadrement PFE (étudiant n° " + rank + ") : " + s.title()));
-            }
-        }
-
-        for (var d : work.juryDuties()) {
-            boolean evening = TeacherFeeRules.isEvening(d.startTime(), work.eveningStart());
-            if (t.teacherId().equals(d.teacherId()) && TeacherFeeRules.paysWork(permanent, evening)) {
-                result.add(line(d.reporter() ? TeacherFeeKind.REPORTER : TeacherFeeKind.JURY, d.defenseId(), d.date(),
-                        BigDecimal.ONE, d.reporter() ? t.reporterRate() : t.juryRate(),
-                        (d.reporter() ? "Rapporteur PFE : " : "Jury PFE : ") + d.title()));
-            }
-        }
-
-        return result;
-    }
-
-    private static TeacherPaymentLine line(TeacherFeeKind kind, UUID sourceId, LocalDate date, BigDecimal quantity,
-            BigDecimal rate, String label) {
-        TeacherPaymentLine line = new TeacherPaymentLine();
-        line.setKind(kind);
-        line.setSourceId(sourceId);
-        line.setWorkDate(date);
-        line.setQuantity(quantity);
-        line.setRate(rate);
-        line.setAmount(Money.tnd(TeacherFeeRules.amount(quantity, rate)));
-        line.setLabel(label);
-        return line;
     }
 
     private static TeacherPayment sheet(UUID teacherId, AcademicPeriodInfo period, List<TeacherPaymentLine> work) {
@@ -331,7 +239,7 @@ public class TeacherPaymentService {
             payment.setPeriodFrom(period.startDate());
             payment.setPeriodTo(period.endDate());
         }
-        payment.setStatus(TeacherPaymentStatus.PENDING);
+        payment.setStatus(TeacherPaymentStatus.CONFIRMED);
         BigDecimal hours = BigDecimal.ZERO;
         BigDecimal total = BigDecimal.ZERO;
         for (TeacherPaymentLine line : work) {

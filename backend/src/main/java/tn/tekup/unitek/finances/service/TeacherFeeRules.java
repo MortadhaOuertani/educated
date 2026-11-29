@@ -11,11 +11,11 @@ import java.time.LocalTime;
  * <ul>
  * <li>A vacataire is paid for all his work: every hour taught, day or evening, every invigilation, every PFE student
  * he supervises and every jury seat.</li>
- * <li>A permanent teacher's day work is covered by his salary: he is paid only for evening hours, evening
- * invigilations and evening juries, and for the PFE students above his grade's number (12 by default) in the same
- * academic year.</li>
+ * <li>A permanent teacher's day work is covered by his salary up to his grade's hours per semester: he is paid for
+ * the day hours beyond them (extra hours), for evening hours, evening invigilations and evening juries, and for the
+ * PFE students above his grade's number (12 by default) in the same academic year.</li>
  * </ul>
- * Work that starts at or after the first evening time slot is evening work.
+ * A day hour and an evening hour each have their own price on the grade. Work that starts at or after the first evening time slot is evening work.
  */
 final class TeacherFeeRules {
 
@@ -49,6 +49,18 @@ final class TeacherFeeRules {
     static boolean paysSupervision(boolean permanent, int rank, Integer studentsToSupervise) {
         int included = studentsToSupervise == null ? DEFAULT_STUDENTS_TO_SUPERVISE : studentsToSupervise;
         return !permanent || rank > included;
+    }
+
+    /**
+     * The part of a permanent teacher's day session paid as extra hours: what goes beyond his grade's hours per
+     * semester (294 h for an engineer), counting the day hours already taught this semester. None without a number.
+     */
+    static BigDecimal extraDayHours(BigDecimal doneBefore, BigDecimal hours, Integer semesterHours) {
+        if (semesterHours == null) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal stillDue = BigDecimal.valueOf(semesterHours).subtract(doneBefore).max(BigDecimal.ZERO);
+        return hours.subtract(stillDue).max(BigDecimal.ZERO);
     }
 
     /** Hours of an exam: its duration if set, else from its start to its end. */

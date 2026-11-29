@@ -1,0 +1,120 @@
+package tn.tekup.unitek.finances.web;
+
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import tn.tekup.unitek.finances.domain.StatementItemKind;
+import tn.tekup.unitek.finances.service.TeacherOvertimeService;
+import tn.tekup.unitek.finances.service.TeacherOvertimeService.Overtime;
+import tn.tekup.unitek.finances.service.TeacherStatementService;
+import tn.tekup.unitek.finances.service.TeacherStatementService.Statement;
+import tn.tekup.unitek.finances.service.TeacherStatementService.StatementSummary;
+import tn.tekup.unitek.shared.web.BusinessRuleException;
+
+/**
+ * Honoraires enseignants in the back office: the monthly états de réalisation (correct a duration, comment, send back
+ * to the teacher, approve or disapprove) and the heures supplémentaires of the year. Months are written "2026-10".
+ */
+@Tag(name = "Finances - Teacher fees", description = "Monthly teacher statements and overtime")
+@RestController
+@RequestMapping("/api/finances")
+class TeacherStatementsController {
+
+    record CommentRequest(@Size(max = 4000) String comment) {
+    }
+
+    record CorrectionRequest(@NotNull StatementItemKind kind, @NotNull UUID sourceId, Integer minutes) {
+    }
+
+    record ApproveRequest(boolean withoutTeacher) {
+    }
+
+    private final TeacherStatementService statements;
+    private final TeacherOvertimeService overtime;
+
+    TeacherStatementsController(TeacherStatementService statements, TeacherOvertimeService overtime) {
+        this.statements = statements;
+        this.overtime = overtime;
+    }
+
+    @GetMapping("/statements")
+    @PreAuthorize("@perm.can('TeacherPayment', 'READ')")
+    List<StatementSummary> month(@RequestParam String month) {
+        return statements.month(parseMonth(month));
+    }
+
+    @GetMapping("/statements/{teacherId}/{month}")
+    @PreAuthorize("@perm.can('TeacherPayment', 'READ')")
+    Statement statement(@PathVariable UUID teacherId, @PathVariable String month) {
+        return statements.statement(teacherId, parseMonth(month));
+    }
+
+    @PutMapping("/statements/{teacherId}/{month}/comment")
+    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    Statement comment(@PathVariable UUID teacherId, @PathVariable String month,
+            @Valid @RequestBody CommentRequest r) {
+        return statements.comment(teacherId, parseMonth(month), r.comment());
+    }
+
+    /** Corrects the minutes counted for a session or an invigilation; no minutes puts back the recorded ones. */
+    @PutMapping("/statements/{teacherId}/{month}/items")
+    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    Statement correct(@PathVariable UUID teacherId, @PathVariable String month,
+            @Valid @RequestBody CorrectionRequest r) {
+        return statements.correct(teacherId, parseMonth(month), r.kind(), r.sourceId(), r.minutes());
+    }
+
+    @PostMapping("/statements/{teacherId}/{month}/reopen")
+    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    Statement reopen(@PathVariable UUID teacherId, @PathVariable String month) {
+        return statements.reopen(teacherId, parseMonth(month));
+    }
+
+    @PostMapping("/statements/{teacherId}/{month}/approve")
+    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    Statement approve(@PathVariable UUID teacherId, @PathVariable String month,
+            @RequestBody(required = false) ApproveRequest r) {
+        return statements.approve(teacherId, parseMonth(month), r != null && r.withoutTeacher());
+    }
+
+    @PostMapping("/statements/{teacherId}/{month}/disapprove")
+    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    Statement disapprove(@PathVariable UUID teacherId, @PathVariable String month) {
+        return statements.disapprove(teacherId, parseMonth(month));
+    }
+
+    @GetMapping("/overtime")
+    @PreAuthorize("@perm.can('TeacherPayment', 'READ')")
+    List<Overtime> overtime() {
+        return overtime.all();
+    }
+
+    @GetMapping("/overtime/{teacherId}")
+    @PreAuthorize("@perm.can('TeacherPayment', 'READ')")
+    Overtime overtime(@PathVariable UUID teacherId) {
+        return overtime.of(teacherId);
+    }
+
+    /** "2026-10" as a month. */
+    static YearMonth parseMonth(String value) {
+        try {
+            return YearMonth.parse(value);
+        } catch (DateTimeParseException e) {
+            throw new BusinessRuleException("statement.month", "A month is written like 2026-10.");
+        }
+    }
+}

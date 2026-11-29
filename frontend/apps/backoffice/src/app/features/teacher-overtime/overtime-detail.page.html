@@ -1,0 +1,141 @@
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (overtime(); as o) {
+  <header class="record-head">
+    <a class="record-back" routerLink="/honoraires/heures-sup" aria-label="Retour aux heures" title="Retour">
+      <edu-icon name="chevron-left" />
+    </a>
+    <div class="record-head-text">
+      <h1>Heures supplémentaires</h1>
+      <p>{{ o.teacherName }} · année {{ o.yearCode ?? '—' }}</p>
+    </div>
+    <div class="statement-pager" role="group" aria-label="Enseignant">
+      <button
+        type="button"
+        class="btn btn-sm record-quiet"
+        [disabled]="position() <= 0"
+        (click)="step(-1)"
+        aria-label="Enseignant précédent"
+      >
+        <edu-icon name="chevron-left" />
+      </button>
+      <span>{{ position() + 1 }}/{{ count() }}</span>
+      <button
+        type="button"
+        class="btn btn-sm record-quiet"
+        [disabled]="position() < 0 || position() >= count() - 1"
+        (click)="step(1)"
+        aria-label="Enseignant suivant"
+      >
+        <edu-icon name="chevron-right" />
+      </button>
+    </div>
+  </header>
+
+  <div class="overtime-layout">
+    <aside class="list-panel overtime-person" aria-label="Enseignant">
+      <div class="overtime-id">
+        <span class="overtime-avatar" aria-hidden="true">{{ initials(o.teacherName) }}</span>
+        <div>
+          <strong>{{ o.teacherName }}</strong>
+          <span>{{ o.gradeLabel ?? 'Sans grade' }}</span>
+          <span>{{ o.employeeNumber }} · {{ o.permanent ? 'Permanent' : 'Vacataire' }}</span>
+        </div>
+      </div>
+      <dl class="overtime-totals">
+        <div>
+          <dt>Total honoraires enseignement jour</dt>
+          <dd>{{ o.dayAmount | number: '1.3-3' }} DT</dd>
+        </div>
+        <div>
+          <dt>Total honoraires enseignement soir</dt>
+          <dd>{{ o.eveningAmount | number: '1.3-3' }} DT</dd>
+        </div>
+        <div>
+          <dt>Total honoraires stages</dt>
+          <dd>{{ o.supervisionAmount | number: '1.3-3' }} DT</dd>
+        </div>
+      </dl>
+    </aside>
+
+    <div class="overtime-body">
+      @for (s of o.semesters; track s.periodId) {
+        <h2 class="overtime-band">Enseignement {{ s.name }}</h2>
+        @for (
+          part of [
+            { label: 'Enseignement jour', b: s.day },
+            { label: 'Enseignement soir', b: s.evening },
+          ];
+          track part.label
+        ) {
+          <section class="list-panel overtime-card" [attr.aria-label]="part.label + ' · ' + s.name">
+            <h3>{{ part.label }}</h3>
+            <dl class="overtime-figures">
+              <div>
+                <dt>Heures réalisées/Dues</dt>
+                <dd>
+                  <span class="hours-done hours-{{ tone(part.b) }}">{{ part.b.done | number: '1.2-2' }}</span>
+                  / {{ part.b.due | number: '1.2-2' }}
+                </dd>
+              </div>
+              @for (c of cells(part.b, 'h'); track c.label) {
+                <div>
+                  <dt>{{ c.label }}</dt>
+                  <dd [class.hours-short]="c.label === 'Heures supplémentaires' && part.b.extra < 0">{{ c.value }}</dd>
+                </div>
+              }
+              <div>
+                <dt>Montant des heures sup.</dt>
+                <dd>
+                  <span class="overtime-amount">{{ part.b.amount | number: '1.3-3' }} DT</span>
+                  @if (part.b.extra < 0) {
+                    <span class="cell-sub">manque non déduit</span>
+                  }
+                </dd>
+              </div>
+            </dl>
+          </section>
+        }
+      } @empty {
+        <p class="list-empty">L'année en cours n'a pas de semestre.</p>
+      }
+
+      <h2 class="overtime-band">Stages</h2>
+      <section class="list-panel overtime-card" aria-label="Encadrement">
+        <h3>Encadrement</h3>
+        <p class="overtime-rule">
+          Sont comptés les stages PFE approuvés cette année dont l'enseignant est l'encadrant. Un permanent a
+          {{ o.permanent ? o.supervision.due : 'un nombre d’' }} étudiants compris dans son salaire ; un vacataire est
+          payé pour chacun.
+        </p>
+        <dl class="overtime-figures">
+          <div>
+            <dt>Nb. encadrements réalisés/Dus</dt>
+            <dd>
+              <span class="hours-done hours-{{ tone(o.supervision) }}">{{ o.supervision.done | number: '1.2-2' }}</span>
+              / {{ o.supervision.due | number: '1.2-2' }}
+            </dd>
+          </div>
+          @for (c of cells(o.supervision, 'étudiants'); track c.label) {
+            <div>
+              <dt>{{ c.label }}</dt>
+              <dd [class.hours-short]="c.label === 'Encadrements supplémentaires' && o.supervision.extra < 0">
+                {{ c.value }}
+              </dd>
+            </div>
+          }
+          <div>
+            <dt>Montant des heures sup.</dt>
+            <dd>
+              <span class="overtime-amount">{{ o.supervision.amount | number: '1.3-3' }} DT</span>
+              @if (o.supervision.extra < 0) {
+                <span class="cell-sub">manque non déduit</span>
+              }
+            </dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+  </div>
+}

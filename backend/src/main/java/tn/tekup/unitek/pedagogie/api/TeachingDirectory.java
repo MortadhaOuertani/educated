@@ -84,7 +84,8 @@ public class TeachingDirectory {
         return new TeacherPayTerms(t.getId(), t.getPerson().fullName(), t.getEmployeeNumber(),
                 t.getEmploymentType() == tn.tekup.unitek.pedagogie.domain.EmploymentType.PERMANENT, g.getLabel().fr(),
                 g.getHourlyRate(), g.getEveningHourlyRate(), g.getInvigilationRate(), g.getEveningInvigilationRate(),
-                g.getSupervisionRate(), g.getStudentsToSupervise(), g.getJuryRate(), g.getReporterRate());
+                g.getSupervisionRate(), g.getStudentsToSupervise(), g.getJuryRate(), g.getReporterRate(),
+                g.getSemesterHours());
     }
 
     private static TeacherInfo toInfo(Teacher t) {

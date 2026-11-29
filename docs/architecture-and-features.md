@@ -294,14 +294,22 @@ Endpoints: `/api/stages/*`; student side: `/api/student/internships`; teacher si
 - Fee plan per student, split into installments (created automatically on enrollment).
 - Payments with receipt numbers; overdue installments and payment reminders.
 - Teacher fees (honoraires), priced by the teacher's grade and paid once per semester. At the end of the semester,
-  "Générer les honoraires du semestre" makes a sheet per teacher with unpaid work and sends it to him. In his portal
-  ("Mes honoraires") he follows his paid work during the semester, then confirms the sheet or flags wrong lines with a
-  comment. Only a confirmed sheet can be paid; for a claim, the staff fix the cause and "Recalculer" sends a new sheet.
+  "Générer les honoraires du semestre" makes a sheet per teacher, ready to pay, from his **approved months**.
+  Each month is an **état de réalisation** (back office: Honoraires enseignants → États de réalisation): the teacher's
+  sessions (planned times, attendance call as real start and end, presence, absence type, minutes counted, price),
+  invigilations, PFE students and juries, with the amounts. The teacher checks it in his portal ("États de
+  réalisation"): he validates the month or flags wrong lines with a comment. The staff correct a duration, send the
+  month back, and the direction approves it (or approves without the teacher, never with open claims). A month in a
+  sheet cannot be disapproved. Meetings (réunions) are shown but not recorded yet.
+  **Heures supplémentaires** shows, per semester, the hours done against due by day and evening, and the PFE students
+  against due; a shortfall is shown, never deducted.
   Who is paid for what:
   - a **vacataire** is paid for every validated hour (day or evening price), every published invigilation (day or
     evening price per hour), every PFE student he supervises and every jury seat (president or member, or rapporteur);
-  - a **permanent** teacher's day work is covered by his salary: he is paid only for evening hours, evening
-    invigilations and evening juries, and for the PFE students above his grade's number (12 by default) in the year;
+  - a **permanent** teacher's day hours are covered by his salary up to his grade's hours per semester (294 h for an
+    engineer): he is paid for the day hours beyond them (heures supplémentaires, at the day price), for evening hours,
+    evening invigilations and evening juries, and for the PFE students above his grade's number (12 by default);
+  - a day hour and an evening hour each have their own price on the grade;
   - evening work starts at the first evening time slot (S5), 18:00 if none; a PFE student is paid in the month the
     internship is approved (in that semester); the same work is never paid twice (cancelled sheets free it again).
   The screen also shows, week by week for each month of the semester, what each teacher was paid or is owed.

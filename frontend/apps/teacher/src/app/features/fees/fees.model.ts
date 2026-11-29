@@ -24,6 +24,6 @@ export function sheetToCheck(sheets: FeeSheet[], periodId: string): FeeSheet | n
 /** What the teacher is paid for, in one sentence, from his status. */
 export function payRule(permanent: boolean): string {
   return permanent
-    ? 'Permanent : votre travail de jour est compris dans votre salaire. Vous êtes payé pour les heures du soir, les surveillances et jurys du soir, et chaque étudiant PFE au-delà du nombre de votre grade.'
+    ? 'Permanent : vos heures de jour sont comprises dans votre salaire jusqu’à la charge de votre grade par semestre. Vous êtes payé pour les heures de jour au-delà (heures supplémentaires), les heures du soir, les surveillances et jurys du soir, et chaque étudiant PFE au-delà du nombre de votre grade.'
     : 'Vacataire : vous êtes payé pour chaque heure enseignée (jour ou soir), chaque surveillance, chaque étudiant PFE encadré et chaque jury.';
 }

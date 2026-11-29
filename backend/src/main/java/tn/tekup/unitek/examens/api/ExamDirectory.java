@@ -20,7 +20,8 @@ public class ExamDirectory {
     public List<InvigilationInfo> invigilationsBetween(LocalDate from, LocalDate to) {
         return invigilations.findAllByPublishedTrueAndExam_ExamDateBetween(from, to).stream()
                 .map(i -> new InvigilationInfo(i.getId(), i.getTeacherId(), i.getExam().getExamDate(),
-                        i.getExam().getStartTime(), i.getExam().getEndTime(), i.getExam().getDurationMinutes()))
+                        i.getExam().getStartTime(), i.getExam().getEndTime(), i.getExam().getDurationMinutes(),
+                        i.getExam().getStudyPlanSubjectId()))
                 .toList();
     }
 }

@@ -33,6 +33,11 @@ export const appRoutes: Route[] = [
     title: 'Stages encadrés',
   },
   {
+    path: 'etats',
+    loadComponent: () => import('./features/statements/statements.page').then((m) => m.StatementsPage),
+    title: 'États de réalisation',
+  },
+  {
     path: 'honoraires',
     loadComponent: () => import('./features/fees/fees.page').then((m) => m.FeesPage),
     title: 'Mes honoraires',

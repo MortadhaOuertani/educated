@@ -236,7 +236,31 @@ export const appRoutes: Route[] = [
     path: 'paiement-enseignants',
     canActivate: [requirePermission('TeacherPayment', 'READ')],
     loadComponent: () => import('./features/teacher-fees/teacher-fees.page').then((m) => m.TeacherFeesPage),
-    title: 'Honoraires des enseignants',
+    title: 'Paiements du semestre',
+  },
+  {
+    path: 'honoraires/etats',
+    canActivate: [requirePermission('TeacherPayment', 'READ')],
+    loadComponent: () => import('./features/teacher-statements/statements.page').then((m) => m.StatementsPage),
+    title: 'États de réalisation',
+  },
+  {
+    path: 'honoraires/etats/:teacherId/:month',
+    canActivate: [requirePermission('TeacherPayment', 'READ')],
+    loadComponent: () => import('./features/teacher-statements/statement.page').then((m) => m.StatementPage),
+    title: 'État de réalisation',
+  },
+  {
+    path: 'honoraires/heures-sup',
+    canActivate: [requirePermission('TeacherPayment', 'READ')],
+    loadComponent: () => import('./features/teacher-overtime/overtime.page').then((m) => m.OvertimePage),
+    title: 'Heures supplémentaires',
+  },
+  {
+    path: 'honoraires/heures-sup/:teacherId',
+    canActivate: [requirePermission('TeacherPayment', 'READ')],
+    loadComponent: () => import('./features/teacher-overtime/overtime-detail.page').then((m) => m.OvertimeDetailPage),
+    title: 'Heures supplémentaires',
   },
   {
     path: 'communication',

@@ -12,3 +12,4 @@ export * from './lib/portals';
 export * from './lib/live.service';
 export * from './lib/active';
 export * from './lib/teacher-fees';
+export * from './lib/teacher-statements';

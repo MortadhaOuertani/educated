@@ -6,5 +6,5 @@ import java.util.UUID;
 
 /** A published exam invigilation: who watches, which day, from when to when. */
 public record InvigilationInfo(UUID id, UUID teacherId, LocalDate date, LocalTime startTime, LocalTime endTime,
-        Integer durationMinutes) {
+        Integer durationMinutes, UUID studyPlanSubjectId) {
 }

@@ -48,6 +48,17 @@ class TeacherFeeRulesTest {
     }
 
     @Test
+    void aPermanentTeacherIsPaidForTheDayHoursBeyondHisGradesHours() {
+        BigDecimal session = new BigDecimal("1.5");
+        // 294 h per semester: at 292 h done, half an hour of this session is still due, one hour is extra.
+        assertThat(TeacherFeeRules.extraDayHours(new BigDecimal("290"), session, 294)).isEqualByComparingTo("0");
+        assertThat(TeacherFeeRules.extraDayHours(new BigDecimal("293.5"), session, 294)).isEqualByComparingTo("1");
+        assertThat(TeacherFeeRules.extraDayHours(new BigDecimal("300"), session, 294)).isEqualByComparingTo("1.5");
+        // Without hours on the grade, no day hour is paid.
+        assertThat(TeacherFeeRules.extraDayHours(new BigDecimal("500"), session, null)).isEqualByComparingTo("0");
+    }
+
+    @Test
     void aVacataireIsPaidForEveryPfeStudent() {
         assertThat(TeacherFeeRules.paysSupervision(false, 1, 12)).isTrue();
     }

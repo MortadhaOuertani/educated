@@ -91,7 +91,7 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void semesterFeesArePaidOnlyOnceTheTeacherConfirms() throws Exception {
+    void onlyApprovedMonthsArePaidInTheSemesterSheet() throws Exception {
         String sessionId = read(body(mvc.perform(get("/api/teacher/sessions?from=2026-11-02&to=2026-11-02")
                 .with(as("teacher.demo")))), "$[0].id");
         mvc.perform(get("/api/teacher/sessions/" + sessionId + "/attendance").with(as("teacher.demo")));
@@ -117,65 +117,84 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
 
         setEmploymentType(teacherId, "PERMANENT", "VISITING");
         try {
-            // As a vacataire, the semester's fees pay his day hours at his grade's day price (Maître assistant: 45).
             String semesterId = read(body(mvc.perform(get("/api/teacher/periods").with(as("teacher.demo")))),
                     "$[0].id");
             String semester = "{\"academicPeriodId\": \"" + semesterId + "\"}";
+            String mine = "$[?(@.teacherId == '" + teacherId + "')]";
+            String statement = "/api/finances/statements/" + teacherId + "/2026-11";
+
+            // The teacher sees his month: the session, its 90 minutes counted, waiting for his answer.
+            String month = body(mvc.perform(get("/api/teacher/statements/2026-11").with(as("teacher.demo")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("OPEN")));
+            List<Integer> counted = read(month, "$.sessions[?(@.sessionId == '" + sessionId + "')].countedMinutes");
+            assertThat(counted).containsExactly(90);
+
+            // A month not approved is not paid.
+            mvc.perform(post("/api/finances/teacher-payments/generate").with(as("superadmin"))
+                            .contentType(MediaType.APPLICATION_JSON).content(semester))
+                    .andExpect(jsonPath(mine).isEmpty());
+
+            // He claims the session: the direction cannot approve until the claim is fixed.
+            mvc.perform(post("/api/teacher/statements/2026-11/claim").with(as("teacher.demo"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"lines\": [{\"kind\": \"TEACHING\", \"sourceId\": \"" + sessionId
+                                    + "\", \"comment\": \"Séance de 2 h, pas 1,5 h\"}]}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("CLAIMED"))
+                    .andExpect(jsonPath("$.claims").value(1));
+            mvc.perform(post(statement + "/approve").with(as("superadmin")))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("statement.claimed"));
+
+            // The staff correct the duration and send the month back; he validates it; the direction approves it.
+            String corrected = body(mvc.perform(put(statement + "/items").with(as("superadmin"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"kind\": \"TEACHING\", \"sourceId\": \"" + sessionId + "\", \"minutes\": 120}"))
+                    .andExpect(status().isOk()));
+            List<Boolean> flags = read(corrected, "$.sessions[?(@.sessionId == '" + sessionId + "')].corrected");
+            assertThat(flags).containsExactly(true);
+            mvc.perform(post(statement + "/reopen").with(as("superadmin")))
+                    .andExpect(jsonPath("$.status").value("OPEN"))
+                    .andExpect(jsonPath("$.claims").value(0));
+            mvc.perform(post("/api/teacher/statements/2026-11/approve").with(as("teacher.demo"))
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"comment\": \"OK\"}"))
+                    .andExpect(jsonPath("$.status").value("TEACHER_APPROVED"));
+            mvc.perform(post(statement + "/approve").with(as("superadmin")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("APPROVED"));
+
+            // The semester sheet now pays the corrected 2 h at the day price (45 TND), ready to pay.
             String sheets = body(mvc.perform(post("/api/finances/teacher-payments/generate").with(as("superadmin"))
                             .contentType(MediaType.APPLICATION_JSON).content(semester))
                     .andExpect(status().isOk()));
-            String mine = "$[?(@.teacherId == '" + teacherId + "')]";
-            List<String> ids = read(sheets, mine + ".id");
-            assertThat(ids).hasSize(1);
-            String sheetId = ids.getFirst();
             List<Double> amounts = read(sheets, mine + ".lines[?(@.sourceId == '" + hoursId + "')].amount");
-            assertThat(amounts).containsExactly(67.5);
+            assertThat(amounts).containsExactly(90.0);
             List<String> states = read(sheets, mine + ".status");
-            assertThat(states).containsExactly("PENDING");
+            assertThat(states).containsExactly("CONFIRMED");
+            List<String> ids = read(sheets, mine + ".id");
+            String sheetId = ids.getFirst();
 
-            // The teacher follows his paid work on his own page, and the sheet waits for his answer.
-            String myFees = body(mvc.perform(get("/api/teacher/fees?academicPeriodId=" + semesterId)
-                    .with(as("teacher.demo"))).andExpect(status().isOk()));
-            List<String> kinds = read(myFees, "$.work[?(@.sourceId == '" + hoursId + "')].kind");
-            assertThat(kinds).containsExactly("TEACHING_DAY");
-            List<String> waiting = read(myFees, "$.sheets[?(@.id == '" + sheetId + "')].status");
-            assertThat(waiting).containsExactly("PENDING");
-
-            // It cannot be paid before the teacher confirms it.
-            mvc.perform(post("/api/finances/teacher-payments/" + sheetId + "/pay").with(as("superadmin")))
+            // Once in a sheet, the month cannot be disapproved; the sheet is paid once.
+            mvc.perform(post(statement + "/disapprove").with(as("superadmin")))
                     .andExpect(status().isUnprocessableContent())
-                    .andExpect(jsonPath("$.code").value("teacherPayment.notConfirmed"));
-
-            // He flags a line; the staff recalculate and a new sheet goes back to him.
-            List<String> lineIds = read(sheets, mine + ".lines[?(@.sourceId == '" + hoursId + "')].id");
-            mvc.perform(post("/api/teacher/fees/" + sheetId + "/claim").with(as("teacher.demo"))
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"lines\": [{\"lineId\": \"" + lineIds.getFirst()
-                                    + "\", \"comment\": \"Séance faite à 2 h, pas 1,5 h\"}]}"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.status").value("CLAIMED"))
-                    .andExpect(jsonPath("$.lines[?(@.claimComment)]").isNotEmpty());
-            String fresh = body(mvc.perform(post("/api/finances/teacher-payments/" + sheetId + "/recalculate")
-                            .with(as("superadmin")))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.status").value("PENDING"))
-                    .andExpect(jsonPath("$.academicPeriodId").value(semesterId)));
-            String freshId = read(fresh, "$.id");
-
-            // He confirms the new sheet, then it is paid; generating again adds nothing for him.
-            mvc.perform(post("/api/teacher/fees/" + freshId + "/confirm").with(as("teacher.demo")))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.status").value("CONFIRMED"));
-            mvc.perform(post("/api/teacher/fees/" + freshId + "/confirm").with(as("teacher.demo")))
-                    .andExpect(status().isUnprocessableContent());
-            mvc.perform(post("/api/finances/teacher-payments/" + freshId + "/pay").with(as("superadmin")))
-                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value("statement.inSheet"));
+            mvc.perform(post("/api/finances/teacher-payments/" + sheetId + "/pay").with(as("superadmin")))
                     .andExpect(jsonPath("$.status").value("PAID"));
             mvc.perform(post("/api/finances/teacher-payments/generate").with(as("superadmin"))
                             .contentType(MediaType.APPLICATION_JSON).content(semester))
                     .andExpect(jsonPath(mine).isEmpty());
-            mvc.perform(post("/api/finances/teacher-payments/" + freshId + "/cancel").with(as("superadmin")))
+
+            // Heures supplémentaires: a vacataire owes no hours, so all his hours are extra.
+            mvc.perform(get("/api/finances/overtime/" + teacherId).with(as("superadmin")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.permanent").value(false))
+                    .andExpect(jsonPath("$.semesters[0].day.due").value(0));
+
+            mvc.perform(post("/api/finances/teacher-payments/" + sheetId + "/cancel").with(as("superadmin")))
                     .andExpect(jsonPath("$.status").value("CANCELLED"));
+            mvc.perform(post(statement + "/disapprove").with(as("superadmin")))
+                    .andExpect(jsonPath("$.status").value("TEACHER_APPROVED"));
         } finally {
             setEmploymentType(teacherId, "VISITING", "PERMANENT");
         }

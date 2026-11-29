@@ -1,0 +1,161 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>États de réalisation</h1>
+    <p>
+      Le travail de chaque enseignant, mois par mois. L'enseignant valide son mois ou signale une erreur, puis la
+      direction l'approuve : seuls les mois approuvés sont payés à la fin du semestre.
+    </p>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+
+<div class="month-bar">
+  <button type="button" class="btn btn-sm btn-secondary" (click)="step(-1)" aria-label="Mois précédent">
+    <edu-icon name="chevron-left" />
+  </button>
+  <strong>{{ monthName(month()) }}</strong>
+  <button type="button" class="btn btn-sm btn-secondary" (click)="step(1)" aria-label="Mois suivant">
+    <edu-icon name="chevron-right" />
+  </button>
+</div>
+
+<div class="kpi-row">
+  <div class="kpi">
+    <span class="kpi-label">Honoraires du mois</span>
+    <span class="kpi-value">{{ total() | number: '1.3-3' }} DT</span>
+  </div>
+  <div class="kpi" [class.kpi-risk]="waiting() > 0">
+    <span class="kpi-label">À approuver</span>
+    <span class="kpi-value">{{ waiting() }}</span>
+    <span class="kpi-hint">validés par l'enseignant</span>
+  </div>
+  <div class="kpi" [class.kpi-critical]="claimed() > 0">
+    <span class="kpi-label">Réclamations</span>
+    <span class="kpi-value">{{ claimed() }}</span>
+    <span class="kpi-hint">à corriger, puis renvoyer</span>
+  </div>
+</div>
+
+<section class="list-panel" aria-label="États de réalisation">
+  <edu-record-views
+    name="etats"
+    emptyText="Aucun enseignant actif."
+    emptyIcon="clipboard"
+    [loading]="rows() === null"
+    [rows]="shown()"
+    [card]="card"
+    [views]="['table', 'ladder']"
+  >
+    <edu-filter-bar
+      [fields]="fields"
+      [values]="filters()"
+      (valuesChange)="filters.set($event)"
+      placeholder="Rechercher"
+    >
+      <span class="filter-result">{{ shown().length }} sur {{ rows()?.length ?? 0 }}</span>
+    </edu-filter-bar>
+    <div class="table-scroll" recordTable>
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Enseignant</th>
+            <th scope="col" class="num">Séances</th>
+            <th scope="col" class="num">Enseignement</th>
+            <th scope="col" class="num">Surveillances</th>
+            <th scope="col" class="num">Stages</th>
+            <th scope="col" class="num">Total</th>
+            <th scope="col" class="center">Validé</th>
+            <th scope="col" class="center">Approuvé</th>
+            <th scope="col">État</th>
+            <th scope="col" class="row-actions-cell">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of shown(); track r.teacherId) {
+            <tr>
+              <td class="statement-who">
+                <a [routerLink]="link(r)"
+                  ><strong>{{ r.teacherName }}</strong></a
+                >
+                <span class="cell-sub"
+                  >{{ r.gradeLabel ?? 'Sans grade' }} · {{ r.permanent ? 'Permanent' : 'Vacataire' }}</span
+                >
+              </td>
+              <td class="num">{{ r.plannedSessions }}</td>
+              <td class="num">{{ r.teachingAmount | number: '1.3-3' }}</td>
+              <td class="num">{{ r.invigilationAmount | number: '1.3-3' }}</td>
+              <td class="num">{{ r.internshipAmount | number: '1.3-3' }}</td>
+              <td class="num">
+                <strong>{{ r.totalAmount | number: '1.3-3' }} DT</strong>
+              </td>
+              <td class="center">
+                <span
+                  class="approval"
+                  [class.approval-yes]="!!r.teacherApprovedAt"
+                  [attr.aria-label]="r.teacherApprovedAt ? 'Validé par l’enseignant' : 'Pas encore validé'"
+                  >{{ r.teacherApprovedAt ? '✓' : '✗' }}</span
+                >
+              </td>
+              <td class="center">
+                <span
+                  class="approval"
+                  [class.approval-yes]="!!r.directionApprovedAt"
+                  [attr.aria-label]="r.directionApprovedAt ? 'Approuvé par la direction' : 'Pas encore approuvé'"
+                  >{{ r.directionApprovedAt ? '✓' : '✗' }}</span
+                >
+              </td>
+              <td>
+                <span class="badge {{ statuses[r.status].badge }}">{{ statuses[r.status].label }}</span>
+              </td>
+              <td class="row-actions-cell">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-secondary calendar-button"
+                  [attr.aria-label]="'Choisir un mois pour ' + r.teacherName"
+                  title="Choisir un mois"
+                  (click)="picking.set(r)"
+                >
+                  <edu-icon name="calendar" />
+                </button>
+                <ng-container *ngTemplateOutlet="actionsTpl; context: { $implicit: r }" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <ng-template eduRecordActions let-r #actionsTpl>
+      <edu-row-actions [actions]="rowActions(r)" [of]="r.teacherName" />
+    </ng-template>
+  </edu-record-views>
+</section>
+
+<edu-modal
+  icon="calendar"
+  [title]="'Choisir un mois · ' + (picking()?.teacherName ?? '')"
+  [open]="!!picking()"
+  (openChange)="!$event && picking.set(null)"
+>
+  @if (picking(); as r) {
+    <div class="month-grid" role="list">
+      @for (m of months(); track m) {
+        <button
+          type="button"
+          role="listitem"
+          class="month-cell"
+          [class.month-cell-current]="isCurrent(m)"
+          (click)="open(r.teacherId, m)"
+        >
+          <span>{{ yearOf(m) }}</span>
+          <strong>{{ shortMonth(m) }}</strong>
+        </button>
+      }
+    </div>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="picking.set(null)">Fermer</button>
+  </div>
+</edu-modal>

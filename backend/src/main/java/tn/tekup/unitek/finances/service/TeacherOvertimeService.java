@@ -1,0 +1,136 @@
+package tn.tekup.unitek.finances.service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tn.tekup.unitek.assiduite.api.AttendanceDirectory;
+import tn.tekup.unitek.assiduite.api.TeacherHoursInfo;
+import tn.tekup.unitek.emploidutemps.api.ScheduleDirectory;
+import tn.tekup.unitek.emploidutemps.api.SessionInfo;
+import tn.tekup.unitek.finances.domain.StatementItemKind;
+import tn.tekup.unitek.parametrage.api.AcademicPeriodInfo;
+import tn.tekup.unitek.parametrage.api.AcademicYearInfo;
+import tn.tekup.unitek.parametrage.api.ParametrageDirectory;
+import tn.tekup.unitek.pedagogie.api.TeacherPayTerms;
+import tn.tekup.unitek.pedagogie.api.TeachingDirectory;
+import tn.tekup.unitek.shared.web.NotFoundException;
+import tn.tekup.unitek.stages.api.InternshipDirectory;
+
+/**
+ * Heures supplémentaires: for each semester of the current year, the hours a teacher taught (validated, with the
+ * staff's corrections) against the hours due, by day and in the evening, and his PFE students against the number
+ * due. A permanent teacher owes his grade's hours per semester and students; a vacataire owes none, so all his work
+ * is extra. A shortfall shows as negative hours and is not deducted: its amount is 0.
+ */
+@Service
+@Transactional(readOnly = true)
+public class TeacherOvertimeService {
+
+    private final TeachingDirectory teaching;
+    private final AttendanceDirectory attendance;
+    private final ScheduleDirectory schedule;
+    private final ParametrageDirectory parametrage;
+    private final InternshipDirectory internships;
+    private final TeacherFeeCalculator calculator;
+
+    public TeacherOvertimeService(TeachingDirectory teaching, AttendanceDirectory attendance, ScheduleDirectory schedule,
+            ParametrageDirectory parametrage, InternshipDirectory internships, TeacherFeeCalculator calculator) {
+        this.teaching = teaching;
+        this.attendance = attendance;
+        this.schedule = schedule;
+        this.parametrage = parametrage;
+        this.internships = internships;
+        this.calculator = calculator;
+    }
+
+    /** Hours done against hours due, the difference, the price and what the extra hours are worth (never below 0). */
+    public record Balance(BigDecimal done, BigDecimal due, BigDecimal extra, BigDecimal rate, BigDecimal amount) {
+    }
+
+    public record SemesterBalance(UUID periodId, String name, LocalDate startDate, LocalDate endDate, Balance day,
+            Balance evening) {
+    }
+
+    public record Overtime(UUID teacherId, String teacherName, String employeeNumber, String gradeLabel,
+            boolean permanent, String yearCode, List<SemesterBalance> semesters, Balance supervision,
+            BigDecimal dayAmount, BigDecimal eveningAmount, BigDecimal supervisionAmount, BigDecimal totalAmount) {
+    }
+
+    public List<Overtime> all() {
+        return teaching.payTermsOfActiveTeachers().stream().sorted(Comparator.comparing(TeacherPayTerms::fullName))
+                .map(this::of).toList();
+    }
+
+    public Overtime of(UUID teacherId) {
+        return of(teaching.payTermsOf(teacherId).orElseThrow(() -> new NotFoundException("Teacher", teacherId)));
+    }
+
+    private Overtime of(TeacherPayTerms t) {
+        AcademicYearInfo year = parametrage.currentAcademicYear().orElse(null);
+        List<AcademicPeriodInfo> periods = year == null ? List.of()
+                : parametrage.periodsOf(year.id()).stream().sorted(Comparator.comparing(AcademicPeriodInfo::orderIndex))
+                        .toList();
+        Map<StatementItemKind, Map<UUID, Integer>> corrected = calculator.correctedMinutes(t.teacherId());
+        Map<UUID, Integer> correctedSessions = corrected.getOrDefault(StatementItemKind.TEACHING, Map.of());
+        LocalTime eveningStart = calculator.eveningStart();
+        List<SemesterBalance> semesters = new ArrayList<>();
+        BigDecimal dayAmount = BigDecimal.ZERO;
+        BigDecimal eveningAmount = BigDecimal.ZERO;
+        for (AcademicPeriodInfo p : periods) {
+            List<TeacherHoursInfo> hours = attendance.validatedTeacherHours(t.teacherId(), p.startDate(),
+                    TeacherFeeRules.doneBy(p.endDate(), LocalDate.now()));
+            Map<UUID, SessionInfo> sessions = schedule.findSessions(hours.stream().map(TeacherHoursInfo::sessionId)
+                    .toList()).stream().collect(Collectors.toMap(SessionInfo::id, Function.identity()));
+            BigDecimal day = BigDecimal.ZERO;
+            BigDecimal evening = BigDecimal.ZERO;
+            for (TeacherHoursInfo h : hours) {
+                SessionInfo s = sessions.get(h.sessionId());
+                Integer minutes = h.sessionId() == null ? null : correctedSessions.get(h.sessionId());
+                BigDecimal taught = minutes == null ? h.hours()
+                        : BigDecimal.valueOf(minutes).divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
+                if (s != null && TeacherFeeRules.isEvening(s.startTime(), eveningStart)) {
+                    evening = evening.add(taught);
+                } else {
+                    day = day.add(taught);
+                }
+            }
+            // Hours are due from the start of a semester: one not started yet owes none.
+            boolean started = !p.startDate().isAfter(LocalDate.now());
+            BigDecimal dayDue = started && t.permanent() && t.semesterHours() != null
+                    ? BigDecimal.valueOf(t.semesterHours()) : BigDecimal.ZERO;
+            Balance dayBalance = balance(day, dayDue, t.dayRate());
+            Balance eveningBalance = balance(evening, BigDecimal.ZERO, t.eveningRate());
+            dayAmount = dayAmount.add(dayBalance.amount());
+            eveningAmount = eveningAmount.add(eveningBalance.amount());
+            semesters.add(new SemesterBalance(p.id(), p.name(), p.startDate(), p.endDate(), dayBalance, eveningBalance));
+        }
+
+        // PFE students of the year (approved internships of a nature with a defense).
+        long students = year == null ? 0 : internships.pfeSupervisionsOf(t.teacherId()).stream()
+                .filter(s -> year.id().equals(s.academicYearId())).count();
+        int studentsDue = t.permanent()
+                ? t.studentsToSupervise() == null ? TeacherFeeRules.DEFAULT_STUDENTS_TO_SUPERVISE : t.studentsToSupervise()
+                : 0;
+        Balance supervision = balance(BigDecimal.valueOf(students), BigDecimal.valueOf(studentsDue),
+                t.supervisionRate());
+        return new Overtime(t.teacherId(), t.fullName(), t.employeeNumber(), t.gradeLabel(), t.permanent(),
+                year == null ? null : year.code(), semesters, supervision, dayAmount, eveningAmount,
+                supervision.amount(), dayAmount.add(eveningAmount).add(supervision.amount()));
+    }
+
+    private static Balance balance(BigDecimal done, BigDecimal due, BigDecimal rate) {
+        BigDecimal extra = done.subtract(due);
+        BigDecimal amount = extra.signum() > 0 ? TeacherFeeRules.amount(extra, rate) : BigDecimal.ZERO;
+        return new Balance(done, due, extra, rate, amount);
+    }
+}

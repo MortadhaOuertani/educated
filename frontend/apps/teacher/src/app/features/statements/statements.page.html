@@ -1,0 +1,298 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>États de réalisation</h1>
+    <p>
+      Chaque mois, vérifiez votre travail : validez le mois, ou signalez les lignes fausses. Seuls les mois approuvés
+      par la direction sont payés à la fin du semestre.
+    </p>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<div class="period-bar" role="radiogroup" aria-label="Mois">
+  @for (m of months(); track m) {
+    <button
+      type="button"
+      class="chip-toggle"
+      role="radio"
+      [attr.aria-checked]="month() === m"
+      [class.on]="month() === m"
+      (click)="choose(m)"
+    >
+      {{ shortMonth(m) }}
+      @if (stateOf(m); as st) {
+        <span class="chip-count" [attr.aria-label]="statuses[st.status].label">{{
+          st.status === 'APPROVED' ? '✓' : st.status === 'CLAIMED' ? '!' : st.status === 'TEACHER_APPROVED' ? '…' : ''
+        }}</span>
+      }
+    </button>
+  }
+</div>
+
+@if (statement(); as s) {
+  <section class="panel" aria-labelledby="month-title">
+    <div class="panel-head">
+      <h2 id="month-title">{{ monthName(month()) }}</h2>
+      <span class="badge {{ statuses[s.status].badge }}">{{ statuses[s.status].label }}</span>
+    </div>
+    <p class="panel-body">{{ help(s.status) }}</p>
+    @if (s.directionComment) {
+      <p class="panel-body modal-note">Commentaire de la direction : {{ s.directionComment }}</p>
+    }
+  </section>
+
+  <div class="kpi-row">
+    <div class="kpi">
+      <span class="kpi-label">Total du mois</span>
+      <span class="kpi-value">{{ s.totalAmount | number: '1.3-3' }} DT</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Séances</span>
+      <span class="kpi-value">{{ s.plannedSessions }}</span>
+      <span class="kpi-hint">{{ s.absences }} absence{{ s.absences > 1 ? 's' : '' }}</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Heures comptées</span>
+      <span class="kpi-value">{{ s.countedHours | number: '1.2-2' }} h</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Surveillances</span>
+      <span class="kpi-value">{{ s.plannedInvigilations }}</span>
+      <span class="kpi-hint">{{ s.invigilationHours | number: '1.2-2' }} h</span>
+    </div>
+  </div>
+
+  <section class="panel" aria-labelledby="sessions-title">
+    <div class="panel-head">
+      <h2 id="sessions-title">Mes séances</h2>
+    </div>
+    @if (s.sessions.length === 0) {
+      <p class="panel-body edu-muted">Aucune séance ce mois-ci.</p>
+    } @else {
+      <div class="table-scroll">
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">Séance</th>
+              <th scope="col">Matière · classe</th>
+              <th scope="col">Présence</th>
+              <th scope="col" class="num">Durée comptée</th>
+              <th scope="col" class="num">Montant</th>
+              <th scope="col">{{ open() ? 'Signaler' : 'Réclamation' }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of s.sessions; track l.sessionId) {
+              <tr>
+                <td>
+                  {{ l.date | date: 'EEE d MMM' }}<br /><span class="edu-muted"
+                    >{{ time(l.startTime) }} – {{ time(l.endTime) }}</span
+                  >
+                </td>
+                <td>
+                  {{ l.subject ?? '—' }}<br /><span class="edu-muted">{{ l.classCode }}</span>
+                  @if (isFlagged('TEACHING', l.sessionId)) {
+                    <label class="visually-hidden" [for]="'claim-' + l.sessionId">Ce qui ne va pas</label>
+                    <input
+                      [id]="'claim-' + l.sessionId"
+                      type="text"
+                      maxlength="1000"
+                      placeholder="Ce qui ne va pas (ex. séance de 2 h, pas 1 h 30)"
+                      [ngModel]="flagText('TEACHING', l.sessionId)"
+                      (ngModelChange)="setFlag('TEACHING', l.sessionId, $event)"
+                    />
+                  }
+                </td>
+                <td>
+                  {{ l.presence ? (presence[l.presence] ?? l.presence) : 'Pas d’appel' }}
+                  @if (l.absenceType) {
+                    <br /><span class="edu-muted">{{ l.absenceType }}</span>
+                  }
+                </td>
+                <td class="num">
+                  {{ minutes(l.countedMinutes) }}
+                  @if (l.corrected) {
+                    <br /><span class="edu-muted">corrigée par l'administration</span>
+                  }
+                </td>
+                <td class="num">
+                  {{ l.amount !== null ? (l.amount | number: '1.3-3') : '—' }}
+                  @if (l.payNote) {
+                    <br /><span class="edu-muted">{{ l.payNote }}</span>
+                  }
+                </td>
+                <td>
+                  @if (open()) {
+                    <label>
+                      <input
+                        type="checkbox"
+                        [checked]="isFlagged('TEACHING', l.sessionId)"
+                        (change)="toggle('TEACHING', l.sessionId)"
+                      />
+                      <span class="visually-hidden">Signaler la séance du {{ l.date | date: 'd MMM' }}</span>
+                    </label>
+                  } @else if (l.claimComment) {
+                    <span class="badge badge-danger">Signalée</span>
+                    <br /><span class="edu-muted">« {{ l.claimComment }} »</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  @if (s.invigilations.length > 0) {
+    <section class="panel" aria-labelledby="invigilations-title">
+      <div class="panel-head">
+        <h2 id="invigilations-title">Mes surveillances</h2>
+      </div>
+      <div class="table-scroll">
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">Examen</th>
+              <th scope="col">Matière</th>
+              <th scope="col" class="num">Durée comptée</th>
+              <th scope="col" class="num">Montant</th>
+              <th scope="col">{{ open() ? 'Signaler' : 'Réclamation' }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of s.invigilations; track l.invigilationId) {
+              <tr>
+                <td>
+                  {{ l.date | date: 'EEE d MMM' }}
+                  @if (l.startTime) {
+                    <br /><span class="edu-muted">{{ time(l.startTime) }} – {{ time(l.endTime) }}</span>
+                  }
+                </td>
+                <td>
+                  {{ l.subject ?? '—' }}
+                  @if (isFlagged('INVIGILATION', l.invigilationId)) {
+                    <label class="visually-hidden" [for]="'claim-i-' + l.invigilationId">Ce qui ne va pas</label>
+                    <input
+                      [id]="'claim-i-' + l.invigilationId"
+                      type="text"
+                      maxlength="1000"
+                      placeholder="Ce qui ne va pas"
+                      [ngModel]="flagText('INVIGILATION', l.invigilationId)"
+                      (ngModelChange)="setFlag('INVIGILATION', l.invigilationId, $event)"
+                    />
+                  }
+                </td>
+                <td class="num">{{ minutes(l.countedMinutes) }}</td>
+                <td class="num">
+                  {{ l.amount !== null ? (l.amount | number: '1.3-3') : '—' }}
+                  @if (l.payNote) {
+                    <br /><span class="edu-muted">{{ l.payNote }}</span>
+                  }
+                </td>
+                <td>
+                  @if (open()) {
+                    <label>
+                      <input
+                        type="checkbox"
+                        [checked]="isFlagged('INVIGILATION', l.invigilationId)"
+                        (change)="toggle('INVIGILATION', l.invigilationId)"
+                      />
+                      <span class="visually-hidden">Signaler la surveillance du {{ l.date | date: 'd MMM' }}</span>
+                    </label>
+                  } @else if (l.claimComment) {
+                    <span class="badge badge-danger">Signalée</span>
+                    <br /><span class="edu-muted">« {{ l.claimComment }} »</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  @if (s.supervisions.length > 0 || s.defenses.length > 0) {
+    <section class="panel" aria-labelledby="internships-title">
+      <div class="panel-head">
+        <h2 id="internships-title">Stages</h2>
+      </div>
+      <div class="table-scroll">
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Travail</th>
+              <th scope="col" class="num">Montant</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of s.supervisions; track l.internshipId) {
+              <tr>
+                <td>{{ l.approvedOn | date: 'd MMM' }}</td>
+                <td>Encadrement PFE : {{ l.title }} ({{ l.studentName }})</td>
+                <td class="num">
+                  {{ l.amount | number: '1.3-3' }}
+                  @if (l.payNote) {
+                    <br /><span class="edu-muted">{{ l.payNote }}</span>
+                  }
+                </td>
+              </tr>
+            }
+            @for (l of s.defenses; track l.defenseId) {
+              <tr>
+                <td>{{ l.date | date: 'd MMM' }}</td>
+                <td>{{ seats[l.role] ?? l.role }} : {{ l.title }}</td>
+                <td class="num">
+                  {{ l.amount | number: '1.3-3' }}
+                  @if (l.payNote) {
+                    <br /><span class="edu-muted">{{ l.payNote }}</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  @if (open()) {
+    <section class="panel" aria-labelledby="answer-title">
+      <div class="panel-head">
+        <h2 id="answer-title">Ma réponse</h2>
+      </div>
+      <div class="panel-body form">
+        <div class="field field-wide">
+          <label for="teacher-comment">Commentaire (facultatif)</label>
+          <textarea id="teacher-comment" rows="3" maxlength="4000" [(ngModel)]="comment"></textarea>
+        </div>
+        <div class="page-actions">
+          @if (flagCount() === 0) {
+            <button type="button" class="btn" [disabled]="sending()" (click)="approve()">
+              Tout est correct, je valide le mois
+            </button>
+          } @else {
+            <button type="button" class="btn" [disabled]="sending() || !flagsComplete()" (click)="claim()">
+              Envoyer ma réclamation ({{ flagCount() }} ligne{{ flagCount() > 1 ? 's' : '' }})
+            </button>
+            @if (!flagsComplete()) {
+              <span class="kpi-hint">Écrivez ce qui ne va pas sur chaque ligne signalée.</span>
+            }
+          }
+        </div>
+      </div>
+    </section>
+  } @else if (s.teacherComment) {
+    <p class="modal-note">Votre commentaire : {{ s.teacherComment }}</p>
+  }
+} @else if (!error()) {
+  <p class="edu-muted">Chargement…</p>
+}

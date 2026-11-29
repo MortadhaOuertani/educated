@@ -16,6 +16,7 @@ import tn.tekup.unitek.examens.api.ReportCardsPublished;
 import tn.tekup.unitek.finances.api.PaymentReceived;
 import tn.tekup.unitek.finances.api.PaymentReminderSent;
 import tn.tekup.unitek.finances.api.TeacherFeesReady;
+import tn.tekup.unitek.finances.api.TeacherStatementChanged;
 import tn.tekup.unitek.pedagogie.api.MakeUpConfirmed;
 import tn.tekup.unitek.pedagogie.api.TeachingAssignmentInfo;
 import tn.tekup.unitek.pedagogie.api.TeachingDirectory;
@@ -59,7 +60,8 @@ class EventNotifications {
             "Internship", "Nouveau stage déclaré",
             "StudentAbsenceRequest", "Nouveau justificatif d'absence",
             "MakeUpRequest", "Nouvelle demande de rattrapage",
-            "TeacherPayment", "Un enseignant a répondu à sa fiche d'honoraires");
+            "TeacherPayment", "Un enseignant a répondu à sa fiche d'honoraires",
+            "TeacherStatement", "Un enseignant a répondu à son état de réalisation");
 
     /** Tells the staff live that a student or a teacher sent something to handle; nothing is stored. */
     @TransactionalEventListener
@@ -156,9 +158,23 @@ class EventNotifications {
     void on(TeacherFeesReady e) {
         String what = e.periodName() == null ? "Votre fiche d'honoraires" : "Vos honoraires du " + e.periodName();
         TenantContext.runAs(e.establishmentId(), () -> notifyInNewTransaction(PersonType.TEACHER,
-                List.of(e.teacherId()), NotificationType.REQUEST, "Honoraires à vérifier",
-                what + " (" + e.totalAmount() + " TND) sont prêts : confirmez-les ou signalez une erreur.",
+                List.of(e.teacherId()), NotificationType.REQUEST, "Honoraires calculés",
+                what + " (" + e.totalAmount() + " TND) sont calculés à partir de vos mois approuvés.",
                 "TeacherPayment", e.paymentId()));
+    }
+
+    /** The direction approved the teacher's month, or sent it back for him to check again. */
+    @TransactionalEventListener
+    void on(TeacherStatementChanged e) {
+        String month = java.time.Month.of(e.month()).getDisplayName(java.time.format.TextStyle.FULL,
+                java.util.Locale.FRENCH) + " " + e.year();
+        boolean approved = "APPROVED".equals(e.status());
+        TenantContext.runAs(e.establishmentId(), () -> notifyInNewTransaction(PersonType.TEACHER,
+                List.of(e.teacherId()), NotificationType.REQUEST,
+                approved ? "État de réalisation approuvé" : "État de réalisation à revoir",
+                approved ? "Votre état de réalisation de " + month + " est approuvé : il sera payé avec le semestre."
+                        : "Votre état de réalisation de " + month + " a été corrigé : vérifiez-le à nouveau.",
+                "TeacherStatement", null));
     }
 
     @TransactionalEventListener

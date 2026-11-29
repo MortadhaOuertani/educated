@@ -1,0 +1,99 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>Heures supplémentaires</h1>
+    <p>
+      Les heures faites par chaque enseignant cette année, face aux heures dues. Un permanent doit la charge de son
+      grade par semestre ; un vacataire ne doit rien, toutes ses heures sont donc supplémentaires. Un manque d'heures
+      est affiché mais pas déduit.
+    </p>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+
+<div class="kpi-row">
+  <div class="kpi">
+    <span class="kpi-label">Montant des heures sup. de l'année</span>
+    <span class="kpi-value">{{ total() | number: '1.3-3' }} DT</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">Enseignants</span>
+    <span class="kpi-value">{{ rows()?.length ?? 0 }}</span>
+  </div>
+</div>
+
+<section class="list-panel" aria-label="Heures supplémentaires">
+  <edu-record-views
+    name="heures-sup"
+    emptyText="Aucun enseignant actif."
+    emptyIcon="clock"
+    [loading]="rows() === null"
+    [rows]="shown()"
+    [card]="card"
+    [views]="['table', 'ladder']"
+  >
+    <edu-filter-bar
+      [fields]="fields"
+      [values]="filters()"
+      (valuesChange)="filters.set($event)"
+      placeholder="Rechercher"
+    >
+      <span class="filter-result">{{ shown().length }} sur {{ rows()?.length ?? 0 }}</span>
+    </edu-filter-bar>
+    <div class="table-scroll" recordTable>
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Enseignant</th>
+            <th scope="col">Grade</th>
+            @for (name of semesters(); track name) {
+              <th scope="col" class="num">{{ name }} · jour</th>
+              <th scope="col" class="num">{{ name }} · soir</th>
+            }
+            <th scope="col" class="num">Encadrements</th>
+            <th scope="col" class="num">Heures sup.</th>
+            <th scope="col" class="num">Montant</th>
+            <th scope="col" class="row-actions-cell">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of shown(); track r.teacherId) {
+            <tr>
+              <td class="statement-who">
+                <a [routerLink]="['/honoraires/heures-sup', r.teacherId]"
+                  ><strong>{{ r.teacherName }}</strong></a
+                >
+                <span class="cell-sub">{{ r.employeeNumber }} · {{ r.permanent ? 'Permanent' : 'Vacataire' }}</span>
+              </td>
+              <td>{{ r.gradeLabel ?? '—' }}</td>
+              @for (s of r.semesters; track s.periodId) {
+                <td class="num">
+                  <span class="hours-done" [class.hours-short]="s.day.extra < 0" [class.hours-over]="s.day.extra > 0">{{
+                    s.day.done | number: '1.2-2'
+                  }}</span>
+                  / {{ s.day.due | number: '1.2-2' }}
+                </td>
+                <td class="num">{{ s.evening.done | number: '1.2-2' }}</td>
+              }
+              <td class="num">
+                {{ r.supervision.done | number: '1.0-0' }} / {{ r.supervision.due | number: '1.0-0' }}
+              </td>
+              <td class="num" [class.hours-short]="extra(r) < 0">{{ extra(r) | number: '1.2-2' }}</td>
+              <td class="num">
+                <strong>{{ r.totalAmount | number: '1.3-3' }} DT</strong>
+              </td>
+              <td class="row-actions-cell">
+                <ng-container *ngTemplateOutlet="actionsTpl; context: { $implicit: r }" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <ng-template eduRecordActions let-r #actionsTpl>
+      <edu-row-actions [actions]="actions(r)" [of]="r.teacherName" />
+    </ng-template>
+  </edu-record-views>
+</section>

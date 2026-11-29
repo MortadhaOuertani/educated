@@ -5,6 +5,7 @@
 
 export type FeeKind =
   | 'TEACHING_DAY'
+  | 'TEACHING_DAY_EXTRA'
   | 'TEACHING_EVENING'
   | 'INVIGILATION_DAY'
   | 'INVIGILATION_EVENING'
@@ -54,6 +55,7 @@ export interface FeeSheet {
 
 export const FEE_KIND: Record<FeeKind, { label: string; unit: 'h' | 'étudiant' | 'soutenance' }> = {
   TEACHING_DAY: { label: 'Enseignement du jour', unit: 'h' },
+  TEACHING_DAY_EXTRA: { label: 'Heures supplémentaires du jour', unit: 'h' },
   TEACHING_EVENING: { label: 'Enseignement du soir', unit: 'h' },
   INVIGILATION_DAY: { label: 'Surveillance du jour', unit: 'h' },
   INVIGILATION_EVENING: { label: 'Surveillance du soir', unit: 'h' },

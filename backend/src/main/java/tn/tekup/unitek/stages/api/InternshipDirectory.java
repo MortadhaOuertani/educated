@@ -47,7 +47,8 @@ public class InternshipDirectory {
         return internships.findAllByAcademicSupervisorIdOrderByCreatedAtDesc(teacherId).stream()
                 .filter(i -> i.getApprovedAt() != null && i.getNature().isRequiresDefense())
                 .map(i -> new SupervisionInfo(i.getId(), teacherId, i.getStudentId(), i.getAcademicYearId(),
-                        LocalDate.ofInstant(i.getApprovedAt(), ZoneId.systemDefault()), i.getTitle()))
+                        LocalDate.ofInstant(i.getApprovedAt(), ZoneId.systemDefault()), i.getTitle(), i.getStartDate(),
+                        i.getEndDate()))
                 .sorted(Comparator.comparing(SupervisionInfo::approvedOn).thenComparing(SupervisionInfo::internshipId))
                 .toList();
     }
@@ -62,7 +63,7 @@ public class InternshipDirectory {
             }
             for (JuryMember m : d.getJury().getMembers()) {
                 if (m.getTeacherId() != null && m.getRole() != JuryRole.SUPERVISOR) {
-                    duties.add(new JuryDutyInfo(d.getId(), m.getTeacherId(), m.getRole() == JuryRole.REPORTER,
+                    duties.add(new JuryDutyInfo(d.getId(), m.getTeacherId(), m.getRole().name(),
                             d.getDefenseDate(), d.getStartTime(), d.getInternship().getTitle()));
                 }
             }

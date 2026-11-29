@@ -55,6 +55,14 @@ class StagesIntegrationTest extends IntegrationTest {
         // A vacataire is paid for each PFE student he supervises, in the month the internship is approved
         // (350 TND for the demo grade).
         setEmploymentType(teacherId, "PERMANENT", "VISITING");
+        String statement = "/api/finances/statements/" + teacherId + "/" + java.time.YearMonth.now();
+        boolean approvedHere = !"APPROVED".equals(read(body(mvc.perform(get(statement).with(as("superadmin")))),
+                "$.status"));
+        if (approvedHere) {
+            // Only approved months are paid: the direction approves this one without waiting for the teacher.
+            mvc.perform(post(statement + "/approve").with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"withoutTeacher\": true}")).andExpect(status().isOk());
+        }
         try {
             String day = LocalDate.now().toString();
             String fees = body(mvc.perform(post("/api/finances/teacher-payments").with(as("superadmin"))
@@ -67,6 +75,9 @@ class StagesIntegrationTest extends IntegrationTest {
             assertThat(amounts).containsExactly(350.0);
             mvc.perform(post("/api/finances/teacher-payments/" + read(fees, "$.id") + "/cancel")
                     .with(as("superadmin"))).andExpect(status().isOk());
+            if (approvedHere) {
+                mvc.perform(post(statement + "/disapprove").with(as("superadmin"))).andExpect(status().isOk());
+            }
         } finally {
             setEmploymentType(teacherId, "VISITING", "PERMANENT");
         }
