@@ -45,18 +45,22 @@ final class PedagogieDtos {
     /** {@code hourlyRate} is the day rate. */
     record TeacherGradeDto(UUID id, Long recordNumber, String code, LocalizedText label, BigDecimal hourlyRate,
             BigDecimal eveningHourlyRate, BigDecimal supervisionRate, Integer studentsToSupervise,
-            Integer semesterHours, boolean active) {
+            Integer semesterHours, boolean active, BigDecimal invigilationRate, BigDecimal eveningInvigilationRate,
+            BigDecimal juryRate, BigDecimal reporterRate) {
         static TeacherGradeDto from(TeacherGrade g) {
             return new TeacherGradeDto(g.getId(), g.getRecordNumber(), g.getCode(), g.getLabel(), g.getHourlyRate(),
                     g.getEveningHourlyRate(), g.getSupervisionRate(), g.getStudentsToSupervise(),
-                    g.getSemesterHours(), g.isActive());
+                    g.getSemesterHours(), g.isActive(), g.getInvigilationRate(), g.getEveningInvigilationRate(),
+                    g.getJuryRate(), g.getReporterRate());
         }
     }
 
     record TeacherGradeRequest(@NotBlank @Size(max = 20) String code, @NotNull LocalizedText label,
             @PositiveOrZero BigDecimal hourlyRate, @PositiveOrZero BigDecimal eveningHourlyRate,
             @PositiveOrZero BigDecimal supervisionRate, @PositiveOrZero Integer studentsToSupervise,
-            @PositiveOrZero Integer semesterHours) {
+            @PositiveOrZero Integer semesterHours, @PositiveOrZero BigDecimal invigilationRate,
+            @PositiveOrZero BigDecimal eveningInvigilationRate, @PositiveOrZero BigDecimal juryRate,
+            @PositiveOrZero BigDecimal reporterRate) {
     }
 
     record SubjectDto(UUID id, Long recordNumber, String code, LocalizedText name, String description, UUID teachingDomainId,

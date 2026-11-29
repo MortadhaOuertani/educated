@@ -1,0 +1,312 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>Honoraires des enseignants</h1>
+    <p>
+      Payés à la fin de chaque semestre, avec les tarifs du grade. Chaque enseignant vérifie sa fiche dans son espace
+      avant le paiement. Un vacataire est payé pour tout son travail ; un permanent pour le travail du soir et les
+      étudiants PFE au-delà du nombre de son grade.
+    </p>
+  </div>
+  @if (session.can('TeacherPayment', 'CREATE') && period()) {
+    <div class="page-actions">
+      <button type="button" class="btn" [disabled]="generating()" (click)="generate()">
+        <edu-icon name="plus" /> Générer les honoraires du semestre
+      </button>
+    </div>
+  }
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<div class="period-bar" role="radiogroup" aria-label="Semestre">
+  @for (p of periods(); track p.id) {
+    <button
+      type="button"
+      class="chip-toggle"
+      role="radio"
+      [attr.aria-checked]="period()?.id === p.id"
+      [class.on]="period()?.id === p.id"
+      (click)="choosePeriod(p.id)"
+    >
+      {{ p.name.fr ?? p.code }}
+    </button>
+  }
+  @if (period(); as p) {
+    <span class="kpi-hint">du {{ p.startDate | date: 'd MMM' }} au {{ p.endDate | date: 'd MMM y' }}</span>
+  }
+</div>
+
+@if (period() && !periodOver()) {
+  <p class="modal-note">
+    <edu-icon name="info" /> Le semestre n'est pas terminé : générer maintenant ne compte que le travail déjà fait. Le
+    reste s'ajoutera à la prochaine génération.
+  </p>
+}
+
+<div class="kpi-row">
+  <div class="kpi">
+    <span class="kpi-label">Payé</span>
+    <span class="kpi-value">{{ totals().paid | number: '1.3-3' }} TND</span>
+  </div>
+  <div class="kpi" [class.kpi-risk]="totals().confirmed > 0">
+    <span class="kpi-label">Confirmé, à payer</span>
+    <span class="kpi-value">{{ totals().confirmed | number: '1.3-3' }} TND</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">En attente des enseignants</span>
+    <span class="kpi-value">{{ totals().waiting }}</span>
+    <span class="kpi-hint">fiches à vérifier par l'enseignant</span>
+  </div>
+  <div class="kpi" [class.kpi-critical]="totals().claims > 0">
+    <span class="kpi-label">Réclamations</span>
+    <span class="kpi-value">{{ totals().claims }}</span>
+    <span class="kpi-hint">corrigez la cause, puis recalculez</span>
+  </div>
+</div>
+
+<div class="period-bar" role="radiogroup" aria-label="Affichage">
+  <button
+    type="button"
+    class="chip-toggle"
+    role="radio"
+    [attr.aria-checked]="view() === 'sheets'"
+    [class.on]="view() === 'sheets'"
+    (click)="view.set('sheets')"
+  >
+    Fiches du semestre
+  </button>
+  <button
+    type="button"
+    class="chip-toggle"
+    role="radio"
+    [attr.aria-checked]="view() === 'weeks'"
+    [class.on]="view() === 'weeks'"
+    (click)="view.set('weeks')"
+  >
+    Par semaine
+  </button>
+</div>
+
+@if (view() === 'sheets') {
+  <section class="list-panel" aria-label="Fiches d'honoraires">
+    <edu-record-views
+      name="honoraires"
+      emptyText="Aucune fiche pour ce semestre : générez les honoraires à la fin du semestre."
+      emptyIcon="wallet"
+      [loading]="loading()"
+      [rows]="shown()"
+      [card]="card"
+      [views]="['ladder', 'table']"
+    >
+      <edu-filter-bar
+        [fields]="fields"
+        [values]="filters()"
+        (valuesChange)="filters.set($event)"
+        placeholder="Rechercher"
+      >
+        <span class="filter-result">{{ shown().length }} sur {{ ofSemester().length }}</span>
+      </edu-filter-bar>
+      <div class="table-scroll" recordTable>
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">Enseignant</th>
+              <th scope="col">Grade</th>
+              <th scope="col">Statut</th>
+              <th scope="col" class="num">Heures</th>
+              <th scope="col" class="num">Montant</th>
+              <th scope="col">État</th>
+              <th scope="col" class="row-actions-cell">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of shown(); track s.id) {
+              <tr>
+                <td>
+                  <strong>{{ s.teacherName }}</strong>
+                </td>
+                <td>{{ s.gradeLabel ?? '—' }}</td>
+                <td>{{ typeLabel(s) || '—' }}</td>
+                <td class="num">{{ s.totalHours | number: '1.0-2' }} h</td>
+                <td class="num">{{ s.totalAmount | number: '1.3-3' }} TND</td>
+                <td>
+                  <span class="badge {{ statuses[s.status].badge }}">{{ statuses[s.status].label }}</span>
+                  @if (s.status === 'CLAIMED') {
+                    <span class="kpi-hint"
+                      >{{ claimCount(s) }} ligne{{ claimCount(s) > 1 ? 's' : '' }} signalée{{
+                        claimCount(s) > 1 ? 's' : ''
+                      }}</span
+                    >
+                  }
+                </td>
+                <td class="row-actions-cell">
+                  <ng-container *ngTemplateOutlet="sheetActionsTpl; context: { $implicit: s }" />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <ng-template eduRecordActions let-s #sheetActionsTpl>
+        <edu-row-actions [actions]="sheetActions(s)" [of]="s.teacherName" />
+      </ng-template>
+    </edu-record-views>
+  </section>
+} @else {
+  <section class="list-panel" aria-labelledby="weeks-title">
+    <div class="panel-head">
+      <h2 id="weeks-title">Montants par semaine</h2>
+      <div class="period-bar" role="radiogroup" aria-label="Fiches comptées">
+        @for (scope of weekScopes; track scope.label) {
+          <button
+            type="button"
+            class="chip-toggle chip-toggle-sm"
+            role="radio"
+            [attr.aria-checked]="isScope(scope.value)"
+            [class.on]="isScope(scope.value)"
+            (click)="weekScope.set(scope.value)"
+          >
+            {{ scope.label }}
+          </button>
+        }
+      </div>
+    </div>
+    <div class="period-bar" role="radiogroup" aria-label="Mois">
+      @for (m of months(); track m) {
+        <button
+          type="button"
+          class="chip-toggle chip-toggle-sm"
+          role="radio"
+          [attr.aria-checked]="month() === m"
+          [class.on]="month() === m"
+          (click)="chooseMonth(m)"
+        >
+          {{ monthLabel(m) }}
+        </button>
+      }
+    </div>
+    @if (weekRows().length === 0) {
+      <p class="list-empty">Aucun montant pour ces semaines.</p>
+    } @else {
+      <div class="table-scroll">
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">Enseignant</th>
+              @for (w of weeks(); track w.from) {
+                <th scope="col" class="num">Sem. {{ w.label }}</th>
+              }
+              <th scope="col" class="num">Total du mois</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of weekRows(); track row.teacherId) {
+              <tr>
+                <td>
+                  <strong>{{ row.teacherName }}</strong>
+                </td>
+                @for (amount of row.weeks; track $index) {
+                  <td class="num">{{ amount ? (amount | number: '1.3-3') : '—' }}</td>
+                }
+                <td class="num">
+                  <strong>{{ row.total | number: '1.3-3' }}</strong>
+                </td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total de la semaine</th>
+              @for (amount of weekSums(); track $index) {
+                <td class="num">
+                  <strong>{{ amount | number: '1.3-3' }}</strong>
+                </td>
+              }
+              <td class="num">
+                <strong>{{ weekGrandTotal() | number: '1.3-3' }} TND</strong>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    }
+  </section>
+}
+
+<edu-modal
+  icon="wallet"
+  [title]="'Honoraires de ' + (opened()?.teacherName ?? '')"
+  [open]="!!opened()"
+  (openChange)="!$event && opened.set(null)"
+>
+  @if (opened(); as s) {
+    <p class="modal-note">
+      {{ s.gradeLabel ?? 'Sans grade' }} · {{ typeLabel(s) }} · du {{ s.periodFrom | date: 'd MMM' }} au
+      {{ s.periodTo | date: 'd MMM y' }} ·
+      <span class="badge {{ statuses[s.status].badge }}">{{ statuses[s.status].label }}</span>
+    </p>
+    @if (s.status === 'CLAIMED') {
+      <p class="edu-error" role="note">
+        L'enseignant a signalé {{ claimCount(s) }} ligne{{ claimCount(s) > 1 ? 's' : '' }}. Corrigez la cause (heures à
+        valider, surveillance, stage…), puis recalculez : une nouvelle fiche lui sera envoyée.
+      </p>
+    }
+    <div class="table-scroll">
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Travail</th>
+            <th scope="col" class="num">Quantité</th>
+            <th scope="col" class="num">Tarif</th>
+            <th scope="col" class="num">Montant</th>
+          </tr>
+        </thead>
+        @for (group of linesByKind(s.lines); track group.kind) {
+          <tbody>
+            <tr>
+              <th scope="rowgroup" colspan="2">{{ kinds[group.kind].label }}</th>
+              <td class="num">
+                <strong>{{ group.quantity | number: '1.0-2' }} {{ unit(group.kind, group.quantity) }}</strong>
+              </td>
+              <td></td>
+              <td class="num">
+                <strong>{{ group.amount | number: '1.3-3' }}</strong>
+              </td>
+            </tr>
+            @for (line of group.lines; track line.sourceId) {
+              <tr>
+                <td>{{ line.workDate | date: 'EEE d MMM' }}</td>
+                <td>
+                  {{ line.label ?? kinds[line.kind].label }}
+                  @if (line.claimComment) {
+                    <br /><span class="badge badge-danger">Signalée</span> « {{ line.claimComment }} »
+                  }
+                </td>
+                <td class="num">{{ line.quantity | number: '1.0-2' }}</td>
+                <td class="num">{{ line.rate === null ? '—' : (line.rate | number: '1.3-3') }}</td>
+                <td class="num">{{ line.amount | number: '1.3-3' }}</td>
+              </tr>
+            }
+          </tbody>
+        }
+        <tfoot>
+          <tr>
+            <th scope="row" colspan="4">Total</th>
+            <td class="num">
+              <strong>{{ s.totalAmount | number: '1.3-3' }} TND</strong>
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="opened.set(null)">Fermer</button>
+  </div>
+</edu-modal>

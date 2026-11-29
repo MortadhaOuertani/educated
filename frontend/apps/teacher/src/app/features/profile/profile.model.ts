@@ -14,6 +14,5 @@ export interface TeacherProfile {
 
 export const EMPLOYMENT_TYPE: Record<string, string> = {
   PERMANENT: 'Permanent',
-  CONTRACT: 'Contractuel',
   VISITING: 'Vacataire',
 };

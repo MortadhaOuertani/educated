@@ -168,7 +168,7 @@ export const ENTITY_GROUPS: { module: string; appModule: AppModule; entities: { 
       { code: 'Installment', label: 'Échéances' },
       { code: 'Payment', label: 'Paiements' },
       { code: 'PaymentReminder', label: 'Relances' },
-      { code: 'TeacherPayment', label: 'Paiement des enseignants' },
+      { code: 'TeacherPayment', label: 'Honoraires des enseignants' },
     ],
   },
   {

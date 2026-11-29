@@ -108,7 +108,7 @@ describe('back-office', () => {
   it('shows only the finance lists a role reads (the fees and the teacher payments)', () => {
     const feesOnly = fakeSession(false, { FeeSchedule: ['READ'], TeacherPayment: ['READ'] });
     const labels = buildNav(feesOnly.can, (module) => module === 'FINANCES').map((item) => item.label);
-    expect(labels).toEqual(['Tableau de bord', 'Frais par niveau', 'Paiement des enseignants']);
+    expect(labels).toEqual(['Tableau de bord', 'Frais par niveau', 'Honoraires des enseignants']);
   });
 
   it('computes what is left to pay on an installment in millimes', () => {

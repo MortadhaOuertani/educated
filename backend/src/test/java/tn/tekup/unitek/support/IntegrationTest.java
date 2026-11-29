@@ -1,5 +1,9 @@
 package tn.tekup.unitek.support;
 
+import org.springframework.http.MediaType;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
@@ -50,6 +54,16 @@ public abstract class IntegrationTest {
 
     protected static <T> T read(String json, String path) {
         return JsonPath.read(json, path);
+    }
+
+    /** Changes a teacher from permanent to vacataire, or back. */
+    protected void setEmploymentType(String teacherId, String from, String to) throws Exception {
+        String teacher = body(mvc.perform(get("/api/pedagogie/teachers/" + teacherId).with(as("superadmin"))));
+        mvc.perform(put("/api/pedagogie/teachers/" + teacherId).with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(teacher.replace("\"employmentType\":\"" + from + "\"", "\"employmentType\":\"" + to + "\"")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.employmentType").value(to));
     }
 
     /** Id of the current academic year (2026-2027 in the demo data). */

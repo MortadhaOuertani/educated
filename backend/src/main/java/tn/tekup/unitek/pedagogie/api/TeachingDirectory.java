@@ -70,6 +70,23 @@ public class TeachingDirectory {
                 .collect(Collectors.toSet());
     }
 
+    /** The pay terms of every active teacher (the monthly fees are generated from them). */
+    public List<TeacherPayTerms> payTermsOfActiveTeachers() {
+        return teachers.findAll().stream().filter(Teacher::isActive).map(TeachingDirectory::toPayTerms).toList();
+    }
+
+    public Optional<TeacherPayTerms> payTermsOf(UUID teacherId) {
+        return teachers.findById(teacherId).map(TeachingDirectory::toPayTerms);
+    }
+
+    private static TeacherPayTerms toPayTerms(Teacher t) {
+        var g = t.getGrade();
+        return new TeacherPayTerms(t.getId(), t.getPerson().fullName(), t.getEmployeeNumber(),
+                t.getEmploymentType() == tn.tekup.unitek.pedagogie.domain.EmploymentType.PERMANENT, g.getLabel().fr(),
+                g.getHourlyRate(), g.getEveningHourlyRate(), g.getInvigilationRate(), g.getEveningInvigilationRate(),
+                g.getSupervisionRate(), g.getStudentsToSupervise(), g.getJuryRate(), g.getReporterRate());
+    }
+
     private static TeacherInfo toInfo(Teacher t) {
         return new TeacherInfo(t.getId(), t.getEmployeeNumber(), t.getPerson().fullName(), t.getHourlyRate(),
                 t.isActive());

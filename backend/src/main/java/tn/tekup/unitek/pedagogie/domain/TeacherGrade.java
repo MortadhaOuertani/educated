@@ -40,6 +40,54 @@ public class TeacherGrade extends TenantEntity implements Activable {
     /** Teaching hours due per semester (an engineer: 294). */
     private Integer semesterHours;
 
+    /** Pay for one hour of exam invigilation during the day, TND. */
+    @Column(precision = 14, scale = 3)
+    private BigDecimal invigilationRate;
+
+    /** Pay for one hour of exam invigilation in the evening, TND. */
+    @Column(precision = 14, scale = 3)
+    private BigDecimal eveningInvigilationRate;
+
+    /** Pay for sitting on a PFE jury, as president or member, per defense, TND. */
+    @Column(precision = 14, scale = 3)
+    private BigDecimal juryRate;
+
+    /** Pay for being the rapporteur of a PFE defense, per defense, TND. */
+    @Column(precision = 14, scale = 3)
+    private BigDecimal reporterRate;
+
+    public BigDecimal getInvigilationRate() {
+        return invigilationRate;
+    }
+
+    public void setInvigilationRate(BigDecimal invigilationRate) {
+        this.invigilationRate = invigilationRate;
+    }
+
+    public BigDecimal getEveningInvigilationRate() {
+        return eveningInvigilationRate;
+    }
+
+    public void setEveningInvigilationRate(BigDecimal eveningInvigilationRate) {
+        this.eveningInvigilationRate = eveningInvigilationRate;
+    }
+
+    public BigDecimal getJuryRate() {
+        return juryRate;
+    }
+
+    public void setJuryRate(BigDecimal juryRate) {
+        this.juryRate = juryRate;
+    }
+
+    public BigDecimal getReporterRate() {
+        return reporterRate;
+    }
+
+    public void setReporterRate(BigDecimal reporterRate) {
+        this.reporterRate = reporterRate;
+    }
+
     public BigDecimal getEveningHourlyRate() {
         return eveningHourlyRate;
     }

@@ -9,16 +9,6 @@ export interface Installment {
   studentName: string | null;
 }
 
-export interface TeacherPayment {
-  id: string;
-  teacherName: string | null;
-  periodFrom: string;
-  periodTo: string;
-  totalHours: number;
-  totalAmount: number;
-  status: 'PENDING' | 'PAID' | 'CANCELLED';
-}
-
 export interface FeeSchedule {
   id: string;
   studyLevelId: string;
@@ -43,11 +33,6 @@ export interface StudentAccount {
 export interface LevelOption {
   id: string;
   code: string;
-}
-
-export interface TeacherOption {
-  id: string;
-  person: { firstName: string | null; lastName: string | null };
 }
 
 export const FEE_TYPE: Record<string, string> = {

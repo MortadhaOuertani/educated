@@ -15,6 +15,7 @@ import tn.tekup.unitek.examens.api.GradesPublished;
 import tn.tekup.unitek.examens.api.ReportCardsPublished;
 import tn.tekup.unitek.finances.api.PaymentReceived;
 import tn.tekup.unitek.finances.api.PaymentReminderSent;
+import tn.tekup.unitek.finances.api.TeacherFeesReady;
 import tn.tekup.unitek.pedagogie.api.MakeUpConfirmed;
 import tn.tekup.unitek.pedagogie.api.TeachingAssignmentInfo;
 import tn.tekup.unitek.pedagogie.api.TeachingDirectory;
@@ -57,7 +58,8 @@ class EventNotifications {
             "DocumentRequest", "Nouvelle demande de document",
             "Internship", "Nouveau stage déclaré",
             "StudentAbsenceRequest", "Nouveau justificatif d'absence",
-            "MakeUpRequest", "Nouvelle demande de rattrapage");
+            "MakeUpRequest", "Nouvelle demande de rattrapage",
+            "TeacherPayment", "Un enseignant a répondu à sa fiche d'honoraires");
 
     /** Tells the staff live that a student or a teacher sent something to handle; nothing is stored. */
     @TransactionalEventListener
@@ -147,6 +149,16 @@ class EventNotifications {
                     List.of(e.academicSupervisorId()), NotificationType.INTERNSHIP, "Demande de soutenance",
                     "Un étudiant que vous encadrez demande à soutenir.", "Internship", e.internshipId()));
         }
+    }
+
+    /** The teacher is asked to check his new fee sheet in "Mes honoraires". */
+    @TransactionalEventListener
+    void on(TeacherFeesReady e) {
+        String what = e.periodName() == null ? "Votre fiche d'honoraires" : "Vos honoraires du " + e.periodName();
+        TenantContext.runAs(e.establishmentId(), () -> notifyInNewTransaction(PersonType.TEACHER,
+                List.of(e.teacherId()), NotificationType.REQUEST, "Honoraires à vérifier",
+                what + " (" + e.totalAmount() + " TND) sont prêts : confirmez-les ou signalez une erreur.",
+                "TeacherPayment", e.paymentId()));
     }
 
     @TransactionalEventListener

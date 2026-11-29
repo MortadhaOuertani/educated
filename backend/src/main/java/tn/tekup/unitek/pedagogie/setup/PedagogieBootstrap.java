@@ -83,6 +83,11 @@ class PedagogieBootstrap implements ApplicationRunner {
                     if (grades.findByCode(grade[0]).isEmpty()) {
                         catalog.createGrade(grade[0], LocalizedText.of(grade[1]));
                     }
+                    if (demoData) {
+                        grades.findByCode(grade[0]).filter(g -> g.getHourlyRate() == null)
+                                .ifPresent(g -> catalog.updateGrade(g.getId(), g.getCode(), g.getLabel(),
+                                        demoPrices(grade[0])));
+                    }
                 }
                 if (demoData && teachers.findByEmployeeNumber(DEMO_EMPLOYEE_NUMBER).isEmpty()) {
                     parametrage.currentAcademicYear()
@@ -92,6 +97,23 @@ class PedagogieBootstrap implements ApplicationRunner {
                 }
             }));
         }
+    }
+
+    /**
+     * Demo prices of a grade, in TND, close to Tek-Up's contracts: day and evening hour, PFE student, invigilation
+     * hour by day and evening, jury seat and rapporteur; 12 PFE students included for a permanent teacher.
+     */
+    private static CatalogService.GradeTerms demoPrices(String code) {
+        int day = switch (code) {
+            case "PROF" -> 60;
+            case "MC" -> 55;
+            case "ING", "EXP" -> 50;
+            case "AS" -> 40;
+            default -> 45;
+        };
+        return new CatalogService.GradeTerms(BigDecimal.valueOf(day), BigDecimal.valueOf(day + 10),
+                new BigDecimal("350"), 12, "ING".equals(code) ? 294 : 192, new BigDecimal("25"), new BigDecimal("30"),
+                new BigDecimal("25"), new BigDecimal("100"));
     }
 
     /** Two subjects of the demo class's study plan, both taught by the demo teacher. */

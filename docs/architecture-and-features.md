@@ -293,7 +293,18 @@ Endpoints: `/api/stages/*`; student side: `/api/student/internships`; teacher si
 - Fee schedules per level.
 - Fee plan per student, split into installments (created automatically on enrollment).
 - Payments with receipt numbers; overdue installments and payment reminders.
-- Teacher payments (create, pay, cancel): validated hours not yet paid, times the teacher's hourly rate.
+- Teacher fees (honoraires), priced by the teacher's grade and paid once per semester. At the end of the semester,
+  "Générer les honoraires du semestre" makes a sheet per teacher with unpaid work and sends it to him. In his portal
+  ("Mes honoraires") he follows his paid work during the semester, then confirms the sheet or flags wrong lines with a
+  comment. Only a confirmed sheet can be paid; for a claim, the staff fix the cause and "Recalculer" sends a new sheet.
+  Who is paid for what:
+  - a **vacataire** is paid for every validated hour (day or evening price), every published invigilation (day or
+    evening price per hour), every PFE student he supervises and every jury seat (president or member, or rapporteur);
+  - a **permanent** teacher's day work is covered by his salary: he is paid only for evening hours, evening
+    invigilations and evening juries, and for the PFE students above his grade's number (12 by default) in the year;
+  - evening work starts at the first evening time slot (S5), 18:00 if none; a PFE student is paid in the month the
+    internship is approved (in that semester); the same work is never paid twice (cancelled sheets free it again).
+  The screen also shows, week by week for each month of the semester, what each teacher was paid or is owed.
 
 Endpoints: `/api/finances/*`; student side: `/api/student/payments`.
 
@@ -347,7 +358,7 @@ file storage (S3), auditing, error handling and the Swagger configuration.
 ## 5. Status
 
 **Done:** all 11 modules, with back-office screens and the matching student and teacher portal screens.
-Tests: 51 backend tests (embedded PostgreSQL) and 92 frontend tests. Real-time updates (messages, notifications,
+Tests: 90 backend tests (embedded PostgreSQL) and 153 frontend tests. Real-time updates (messages, notifications,
 new work for the staff) and role delegation to teachers are in place.
 
 **Not done yet:**

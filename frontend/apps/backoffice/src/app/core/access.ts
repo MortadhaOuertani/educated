@@ -267,7 +267,7 @@ const SCREENS: {
   },
   {
     group: 'Finances',
-    label: 'Paiement des enseignants',
+    label: 'Honoraires des enseignants',
     link: '/paiement-enseignants',
     module: 'FINANCES',
     entityType: 'TeacherPayment',

@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService, SessionService, errorMessage } from '@edu/core';
 import {
@@ -19,7 +19,10 @@ import { RecordActions } from '../../shared/record-actions.service';
 import { Teacher, TeacherGrade } from './teaching.model';
 import { money } from '../../shared/record-text';
 
-/** Grades des enseignants: each grade's hourly rate, given to the teachers created with it. */
+/**
+ * Grades des enseignants: each grade's prices, used for the monthly teacher fees (hours by day and evening,
+ * invigilation, PFE supervision, jury and rapporteur), and the hours and PFE students included in a permanent salary.
+ */
 @Component({
   selector: 'edu-grades-page',
   imports: [
@@ -27,7 +30,6 @@ import { money } from '../../shared/record-text';
     NgTemplateOutlet,
     RecordActionsDirective,
     RecordViewsComponent,
-    DecimalPipe,
     FilterBarComponent,
     FormsModule,
     IconComponent,
@@ -81,6 +83,11 @@ export class GradesPage {
     }
   }
 
+  /** A price (TND, said in the column title), or a dash when the grade has none. */
+  protected price(value: number | null): string {
+    return value === null ? '—' : value.toLocaleString('fr-FR', { maximumFractionDigits: 3 });
+  }
+
   protected isEditing(): boolean {
     return this.editing() !== null && this.editing() !== 'new';
   }
@@ -95,6 +102,10 @@ export class GradesPage {
           supervisionRate: grade.supervisionRate,
           studentsToSupervise: grade.studentsToSupervise,
           semesterHours: grade.semesterHours,
+          invigilationRate: grade.invigilationRate,
+          eveningInvigilationRate: grade.eveningInvigilationRate,
+          juryRate: grade.juryRate,
+          reporterRate: grade.reporterRate,
         }
       : emptyForm();
     this.editing.set(grade ?? 'new');
@@ -152,5 +163,9 @@ function emptyForm() {
     supervisionRate: null as number | null,
     studentsToSupervise: null as number | null,
     semesterHours: null as number | null,
+    invigilationRate: null as number | null,
+    eveningInvigilationRate: null as number | null,
+    juryRate: null as number | null,
+    reporterRate: null as number | null,
   };
 }

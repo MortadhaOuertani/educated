@@ -9,16 +9,33 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.tekup.unitek.emploidutemps.domain.SessionOccurrence;
 import tn.tekup.unitek.emploidutemps.domain.SessionOccurrenceRepository;
+import tn.tekup.unitek.emploidutemps.domain.TimeSlotTemplate;
+import tn.tekup.unitek.emploidutemps.domain.TimeSlotTemplateRepository;
+import tn.tekup.unitek.emploidutemps.domain.TimeSlotType;
 
 /** Read-only access to dated sessions for other modules (attendance calls, teacher hours). */
 @Service
 @Transactional(readOnly = true)
 public class ScheduleDirectory {
 
-    private final SessionOccurrenceRepository sessions;
+    /** When the evening starts if no evening time slot is set up. */
+    private static final java.time.LocalTime DEFAULT_EVENING_START = java.time.LocalTime.of(18, 0);
 
-    ScheduleDirectory(SessionOccurrenceRepository sessions) {
+    private final SessionOccurrenceRepository sessions;
+    private final TimeSlotTemplateRepository timeSlots;
+
+    ScheduleDirectory(SessionOccurrenceRepository sessions, TimeSlotTemplateRepository timeSlots) {
         this.sessions = sessions;
+        this.timeSlots = timeSlots;
+    }
+
+    /**
+     * When evening classes start: the start of the first evening time slot (S5), or 18:00 if there is none. Work that
+     * starts at or after it (a session, an exam, a defense) is evening work.
+     */
+    public java.time.LocalTime eveningStart() {
+        return timeSlots.findAllByOrderByOrderIndex().stream().filter(s -> s.getSlotType() == TimeSlotType.EVENING)
+                .map(TimeSlotTemplate::getStartTime).min(java.time.LocalTime::compareTo).orElse(DEFAULT_EVENING_START);
     }
 
     public Optional<SessionInfo> findSession(UUID id) {

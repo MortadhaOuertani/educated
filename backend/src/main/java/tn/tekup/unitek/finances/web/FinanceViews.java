@@ -14,7 +14,8 @@ import tn.tekup.unitek.finances.domain.Payment;
 import tn.tekup.unitek.finances.domain.PaymentReminder;
 import tn.tekup.unitek.finances.domain.StudentFeePlan;
 import tn.tekup.unitek.finances.domain.TeacherPayment;
-import tn.tekup.unitek.pedagogie.api.TeacherInfo;
+import tn.tekup.unitek.finances.domain.TeacherPaymentLine;
+import tn.tekup.unitek.pedagogie.api.TeacherPayTerms;
 import tn.tekup.unitek.pedagogie.api.TeachingDirectory;
 import tn.tekup.unitek.scolarite.api.StudentDirectory;
 import tn.tekup.unitek.scolarite.api.StudentInfo;
@@ -57,11 +58,21 @@ class FinanceViews {
     record StudentAccountDto(List<FeePlanDto> plans, List<PaymentDto> payments) {
     }
 
-    record TeacherPaymentLineDto(UUID teacherAttendanceId, LocalDate sessionDate, BigDecimal hours, BigDecimal amount) {
+    /**
+     * One piece of paid work: its kind (TEACHING_EVENING, SUPERVISION...), day, hours or count, price and amount, and
+     * the teacher's comment when he says it is wrong. {@code id} is null for work not in a sheet yet.
+     */
+    record TeacherPaymentLineDto(UUID id, String kind, UUID sourceId, LocalDate workDate, BigDecimal quantity,
+            BigDecimal rate, BigDecimal amount, String label, String claimComment) {
+        static TeacherPaymentLineDto from(TeacherPaymentLine l) {
+            return new TeacherPaymentLineDto(l.getId(), l.getKind().name(), l.getSourceId(), l.getWorkDate(),
+                    l.getQuantity(), l.getRate(), l.getAmount().amount(), l.getLabel(), l.getClaimComment());
+        }
     }
 
-    record TeacherPaymentDto(UUID id, Long recordNumber, UUID teacherId, String teacherName, LocalDate periodFrom, LocalDate periodTo,
-            BigDecimal totalHours, BigDecimal hourlyRate, BigDecimal totalAmount, String status, Instant paidAt,
+    record TeacherPaymentDto(UUID id, Long recordNumber, UUID teacherId, String teacherName, String gradeLabel,
+            Boolean permanent, UUID academicPeriodId, LocalDate periodFrom, LocalDate periodTo, BigDecimal totalHours,
+            BigDecimal totalAmount, String status, Instant confirmedAt, Instant claimedAt, Instant paidAt,
             List<TeacherPaymentLineDto> lines) {
     }
 
@@ -93,11 +104,13 @@ class FinanceViews {
     }
 
     TeacherPaymentDto teacherPayment(TeacherPayment p) {
+        var terms = teaching.payTermsOf(p.getTeacherId());
         return new TeacherPaymentDto(p.getId(), p.getRecordNumber(), p.getTeacherId(),
-                teaching.findTeacher(p.getTeacherId()).map(TeacherInfo::fullName).orElse(null), p.getPeriodFrom(),
-                p.getPeriodTo(), p.getTotalHours(), p.getHourlyRate().amount(), p.getTotalAmount().amount(),
-                p.getStatus().name(), p.getPaidAt(),
-                p.getLines().stream().map(l -> new TeacherPaymentLineDto(l.getTeacherAttendanceId(), l.getSessionDate(),
-                        l.getHours(), l.getAmount().amount())).toList());
+                terms.map(TeacherPayTerms::fullName).orElse(null), terms.map(TeacherPayTerms::gradeLabel).orElse(null),
+                terms.map(TeacherPayTerms::permanent).orElse(null), p.getAcademicPeriodId(), p.getPeriodFrom(),
+                p.getPeriodTo(), p.getTotalHours(), p.getTotalAmount().amount(), p.getStatus().name(),
+                p.getConfirmedAt(), p.getClaimedAt(), p.getPaidAt(),
+                p.getLines().stream().sorted(java.util.Comparator.comparing(TeacherPaymentLine::getWorkDate))
+                        .map(TeacherPaymentLineDto::from).toList());
     }
 }

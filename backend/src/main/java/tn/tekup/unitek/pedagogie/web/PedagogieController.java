@@ -151,7 +151,8 @@ class PedagogieController {
 
     private static CatalogService.GradeTerms gradeTerms(TeacherGradeRequest r) {
         return new CatalogService.GradeTerms(r.hourlyRate(), r.eveningHourlyRate(), r.supervisionRate(),
-                r.studentsToSupervise(), r.semesterHours());
+                r.studentsToSupervise(), r.semesterHours(), r.invigilationRate(), r.eveningInvigilationRate(),
+                r.juryRate(), r.reporterRate());
     }
 
     @GetMapping("/subjects")

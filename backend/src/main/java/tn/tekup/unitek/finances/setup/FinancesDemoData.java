@@ -14,7 +14,6 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import tn.tekup.unitek.assiduite.api.AttendanceDirectory;
 import tn.tekup.unitek.finances.domain.Channel;
 import tn.tekup.unitek.finances.domain.FeeScheduleRepository;
 import tn.tekup.unitek.finances.domain.FeeType;
@@ -24,11 +23,8 @@ import tn.tekup.unitek.finances.domain.PaymentMethod;
 import tn.tekup.unitek.finances.domain.StudentFeePlan;
 import tn.tekup.unitek.finances.service.FeeService;
 import tn.tekup.unitek.finances.service.PaymentService;
-import tn.tekup.unitek.finances.service.TeacherPaymentService;
 import tn.tekup.unitek.parametrage.api.ParametrageDirectory;
 import tn.tekup.unitek.parametrage.api.SchoolClassInfo;
-import tn.tekup.unitek.pedagogie.api.TeacherInfo;
-import tn.tekup.unitek.pedagogie.api.TeachingDirectory;
 import tn.tekup.unitek.scolarite.api.StudentDirectory;
 import tn.tekup.unitek.shared.security.DemoDataUser;
 import tn.tekup.unitek.shared.security.EstablishmentDirectory;
@@ -48,26 +44,20 @@ class FinancesDemoData implements ApplicationRunner {
     private final FeeScheduleRepository schedules;
     private final FeeService fees;
     private final PaymentService payments;
-    private final TeacherPaymentService teacherPayments;
     private final ParametrageDirectory parametrage;
-    private final TeachingDirectory teaching;
     private final StudentDirectory students;
-    private final AttendanceDirectory attendance;
     private final TransactionTemplate tx;
 
     FinancesDemoData(EstablishmentDirectory establishments, FeeScheduleRepository schedules, FeeService fees,
-            PaymentService payments, TeacherPaymentService teacherPayments, ParametrageDirectory parametrage,
-            TeachingDirectory teaching, StudentDirectory students, AttendanceDirectory attendance,
+            PaymentService payments, ParametrageDirectory parametrage,
+            StudentDirectory students,
             PlatformTransactionManager transactionManager) {
         this.establishments = establishments;
         this.schedules = schedules;
         this.fees = fees;
         this.payments = payments;
-        this.teacherPayments = teacherPayments;
         this.parametrage = parametrage;
-        this.teaching = teaching;
         this.students = students;
-        this.attendance = attendance;
         this.tx = new TransactionTemplate(transactionManager);
     }
 
@@ -115,20 +105,5 @@ class FinancesDemoData implements ApplicationRunner {
                 .ifPresent(i -> payments.remind(i.getId(), Channel.EMAIL,
                         "Votre échéance de novembre n'est pas encore réglée. Merci de passer à la caisse."));
 
-        TeacherInfo demoTeacher = teaching.findTeacherByEmployeeNumber("DEMO-T-001").orElse(null);
-        if (demoTeacher != null) {
-            int startYear = year.startDate().getYear();
-            LocalDate septemberStart = LocalDate.of(startYear, 9, 1);
-            LocalDate octoberStart = LocalDate.of(startYear, 10, 1);
-            if (!attendance.validatedTeacherHours(demoTeacher.id(), septemberStart, septemberStart.plusDays(29))
-                    .isEmpty()) {
-                var september = teacherPayments.prepare(demoTeacher.id(), septemberStart, septemberStart.plusDays(29));
-                teacherPayments.pay(september.getId());
-            }
-            if (!attendance.validatedTeacherHours(demoTeacher.id(), octoberStart, octoberStart.plusDays(30))
-                    .isEmpty()) {
-                teacherPayments.prepare(demoTeacher.id(), octoberStart, octoberStart.plusDays(30));
-            }
-        }
     }
 }

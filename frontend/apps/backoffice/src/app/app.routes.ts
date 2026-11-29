@@ -235,9 +235,8 @@ export const appRoutes: Route[] = [
   {
     path: 'paiement-enseignants',
     canActivate: [requirePermission('TeacherPayment', 'READ')],
-    loadComponent: () => import('./features/finances/finances.page').then((m) => m.FinancesPage),
-    data: { tab: 'teachers' },
-    title: 'Paiement des enseignants',
+    loadComponent: () => import('./features/teacher-fees/teacher-fees.page').then((m) => m.TeacherFeesPage),
+    title: 'Honoraires des enseignants',
   },
   {
     path: 'communication',

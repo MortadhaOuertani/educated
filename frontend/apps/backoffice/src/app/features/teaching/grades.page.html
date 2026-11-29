@@ -1,7 +1,10 @@
 <header class="page-head">
   <div class="page-head-text">
     <h1>Grades des enseignants</h1>
-    <p>Quand vous créez un enseignant, son grade remplit ses tarifs, ses étudiants à encadrer et sa charge horaire.</p>
+    <p>
+      Les tarifs du grade calculent les honoraires de chaque mois. Un permanent n'est payé que le soir et pour les
+      étudiants PFE au-delà du nombre inclus.
+    </p>
   </div>
 </header>
 
@@ -40,10 +43,11 @@
             <th scope="col" class="num">#</th>
             <th scope="col">Code</th>
             <th scope="col">Grade</th>
-            <th scope="col" class="num">Tarif jour</th>
-            <th scope="col" class="num">Tarif soir</th>
-            <th scope="col" class="num">Encadrement / étudiant</th>
-            <th scope="col" class="num">Étudiants à encadrer</th>
+            <th scope="col" class="num">Heure jour / soir (TND)</th>
+            <th scope="col" class="num">Surveillance jour / soir (TND)</th>
+            <th scope="col" class="num">Encadrement PFE (TND)</th>
+            <th scope="col" class="num">Jury / rapporteur (TND)</th>
+            <th scope="col" class="num">Étudiants inclus</th>
             <th scope="col" class="num">Charge / semestre</th>
             <th scope="col" class="num">Enseignants</th>
             <th scope="col">État</th>
@@ -58,13 +62,10 @@
                 <strong>{{ g.code }}</strong>
               </td>
               <td>{{ g.label.fr }}</td>
-              <td class="num">{{ g.hourlyRate !== null ? (g.hourlyRate | number: '1.0-3') + ' TND' : '—' }}</td>
-              <td class="num">
-                {{ g.eveningHourlyRate !== null ? (g.eveningHourlyRate | number: '1.0-3') + ' TND' : '—' }}
-              </td>
-              <td class="num">
-                {{ g.supervisionRate !== null ? (g.supervisionRate | number: '1.0-3') + ' TND' : '—' }}
-              </td>
+              <td class="num">{{ price(g.hourlyRate) }} / {{ price(g.eveningHourlyRate) }}</td>
+              <td class="num">{{ price(g.invigilationRate) }} / {{ price(g.eveningInvigilationRate) }}</td>
+              <td class="num">{{ price(g.supervisionRate) }}</td>
+              <td class="num">{{ price(g.juryRate) }} / {{ price(g.reporterRate) }}</td>
               <td class="num">{{ g.studentsToSupervise ?? '—' }}</td>
               <td class="num">{{ g.semesterHours !== null ? g.semesterHours + ' h' : '—' }}</td>
               <td class="num">{{ teacherCount()[g.code] ?? 0 }}</td>
@@ -120,7 +121,37 @@
       />
     </div>
     <div class="field">
-      <label for="grade-students">Nombre d'étudiants à encadrer</label
+      <label for="grade-invigilation">Surveillance du jour (TND / heure)</label
+      ><input
+        id="grade-invigilation"
+        name="invigilation"
+        type="number"
+        min="0"
+        step="0.5"
+        [(ngModel)]="form.invigilationRate"
+      />
+    </div>
+    <div class="field">
+      <label for="grade-evening-invigilation">Surveillance du soir (TND / heure)</label
+      ><input
+        id="grade-evening-invigilation"
+        name="eveningInvigilation"
+        type="number"
+        min="0"
+        step="0.5"
+        [(ngModel)]="form.eveningInvigilationRate"
+      />
+    </div>
+    <div class="field">
+      <label for="grade-jury">Jury PFE, président ou membre (TND / soutenance)</label
+      ><input id="grade-jury" name="jury" type="number" min="0" step="0.5" [(ngModel)]="form.juryRate" />
+    </div>
+    <div class="field">
+      <label for="grade-reporter">Rapporteur PFE (TND / soutenance)</label
+      ><input id="grade-reporter" name="reporter" type="number" min="0" step="0.5" [(ngModel)]="form.reporterRate" />
+    </div>
+    <div class="field">
+      <label for="grade-students">Étudiants PFE inclus pour un permanent</label
       ><input
         id="grade-students"
         name="students"
@@ -136,8 +167,8 @@
     </div>
     @if (isEditing()) {
       <p class="modal-note field-wide">
-        <edu-icon name="info" /> Ces valeurs vaudront pour les enseignants que vous créerez ensuite ; ceux qui existent
-        gardent les leurs.
+        <edu-icon name="info" /> Les tarifs servent aux prochains honoraires générés. Les fiches déjà générées gardent
+        leurs montants.
       </p>
     }
   </form>

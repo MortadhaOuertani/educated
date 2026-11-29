@@ -18,7 +18,7 @@ import java.util.UUID;
 import tn.tekup.unitek.shared.domain.Money;
 import tn.tekup.unitek.shared.domain.TenantEntity;
 
-/** Payment of a teacher's validated hours (Payer / Annuler paiements). */
+/** A teacher's fee sheet for a semester (honoraires): checked by the teacher, then paid (Payer / Annuler paiements). */
 @Entity
 @SQLRestriction("archived_at is null")
 @Table(name = "teacher_payment", schema = "finances")
@@ -51,6 +51,15 @@ public class TeacherPayment extends TenantEntity {
     private Instant paidAt;
 
     private Instant cancelledAt;
+
+    /** The semester the sheet pays. */
+    private UUID academicPeriodId;
+
+    /** When the teacher said everything is correct. */
+    private Instant confirmedAt;
+
+    /** When the teacher flagged lines as wrong. */
+    private Instant claimedAt;
 
     @OneToMany(mappedBy = "payment", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<TeacherPaymentLine> lines = new ArrayList<>();
@@ -136,6 +145,30 @@ public class TeacherPayment extends TenantEntity {
 
     public void setCancelledAt(Instant cancelledAt) {
         this.cancelledAt = cancelledAt;
+    }
+
+    public UUID getAcademicPeriodId() {
+        return academicPeriodId;
+    }
+
+    public void setAcademicPeriodId(UUID academicPeriodId) {
+        this.academicPeriodId = academicPeriodId;
+    }
+
+    public Instant getConfirmedAt() {
+        return confirmedAt;
+    }
+
+    public void setConfirmedAt(Instant confirmedAt) {
+        this.confirmedAt = confirmedAt;
+    }
+
+    public Instant getClaimedAt() {
+        return claimedAt;
+    }
+
+    public void setClaimedAt(Instant claimedAt) {
+        this.claimedAt = claimedAt;
     }
 
     public List<TeacherPaymentLine> getLines() {

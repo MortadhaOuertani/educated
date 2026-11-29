@@ -1,5 +1,6 @@
 package tn.tekup.unitek;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
@@ -50,6 +51,25 @@ class StagesIntegrationTest extends IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPROVED"))
                 .andExpect(jsonPath("$.academicSupervisorName").value("TEACHER Demo"));
+
+        // A vacataire is paid for each PFE student he supervises, in the month the internship is approved
+        // (350 TND for the demo grade).
+        setEmploymentType(teacherId, "PERMANENT", "VISITING");
+        try {
+            String day = LocalDate.now().toString();
+            String fees = body(mvc.perform(post("/api/finances/teacher-payments").with(as("superadmin"))
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"teacherId\": \"" + teacherId
+                                    + "\", \"from\": \"" + day + "\", \"to\": \"" + day + "\"}"))
+                    .andExpect(status().isCreated()));
+            List<String> kinds = read(fees, "$.lines[?(@.sourceId == '" + internshipId + "')].kind");
+            List<Double> amounts = read(fees, "$.lines[?(@.sourceId == '" + internshipId + "')].amount");
+            assertThat(kinds).containsExactly("SUPERVISION");
+            assertThat(amounts).containsExactly(350.0);
+            mvc.perform(post("/api/finances/teacher-payments/" + read(fees, "$.id") + "/cancel")
+                    .with(as("superadmin"))).andExpect(status().isOk());
+        } finally {
+            setEmploymentType(teacherId, "VISITING", "PERMANENT");
+        }
 
         LocalDate today = LocalDate.now();
         String session = body(mvc.perform(post("/api/stages/defense-sessions").with(as("superadmin"))

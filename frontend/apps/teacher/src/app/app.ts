@@ -16,6 +16,7 @@ export class App {
     { label: 'Mes classes', link: '/classes', icon: 'book' },
     { label: 'Notes et surveillances', link: '/notes', icon: 'chart', main: true },
     { label: 'Stages encadrés', link: '/stages', icon: 'briefcase' },
+    { label: 'Mes honoraires', link: '/honoraires', icon: 'wallet' },
     { label: 'Vie du campus', link: '/vie-campus', icon: 'coffee' },
     { label: 'Mon profil', link: '/profil', icon: 'user' },
   ];

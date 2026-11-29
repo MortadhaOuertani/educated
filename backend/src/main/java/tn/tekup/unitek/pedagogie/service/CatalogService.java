@@ -82,13 +82,17 @@ public class CatalogService {
         return grades.findAllByOrderByCode();
     }
 
-    /** What a grade sets for its teachers: day and evening rates, supervision pay, students and hours. */
+    /**
+     * What a grade sets for its teachers: day and evening rates, supervision pay, students and hours, and the
+     * prices used for the monthly fees (invigilation by day and evening, PFE jury and rapporteur).
+     */
     public record GradeTerms(BigDecimal hourlyRate, BigDecimal eveningHourlyRate, BigDecimal supervisionRate,
-            Integer studentsToSupervise, Integer semesterHours) {
+            Integer studentsToSupervise, Integer semesterHours, BigDecimal invigilationRate,
+            BigDecimal eveningInvigilationRate, BigDecimal juryRate, BigDecimal reporterRate) {
     }
 
     public TeacherGrade createGrade(String code, LocalizedText label) {
-        return createGrade(code, label, new GradeTerms(null, null, null, null, null));
+        return createGrade(code, label, new GradeTerms(null, null, null, null, null, null, null, null, null));
     }
 
     public TeacherGrade createGrade(String code, LocalizedText label, GradeTerms terms) {
@@ -118,6 +122,10 @@ public class CatalogService {
         grade.setSupervisionRate(terms.supervisionRate());
         grade.setStudentsToSupervise(terms.studentsToSupervise());
         grade.setSemesterHours(terms.semesterHours());
+        grade.setInvigilationRate(terms.invigilationRate());
+        grade.setEveningInvigilationRate(terms.eveningInvigilationRate());
+        grade.setJuryRate(terms.juryRate());
+        grade.setReporterRate(terms.reporterRate());
         return grade;
     }
 

@@ -41,6 +41,12 @@ export interface TeacherGrade {
   studentsToSupervise: number | null;
   /** Teaching hours due per semester. */
   semesterHours: number | null;
+  /** Pay for one hour of exam invigilation, by day and in the evening, TND. */
+  invigilationRate: number | null;
+  eveningInvigilationRate: number | null;
+  /** Pay for a PFE jury seat (president or member), and for the rapporteur, per defense, TND. */
+  juryRate: number | null;
+  reporterRate: number | null;
   active: boolean;
 }
 

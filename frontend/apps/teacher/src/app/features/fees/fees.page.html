@@ -1,0 +1,191 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>Mes honoraires</h1>
+    <p>
+      Suivez ce qui vous est payé pendant le semestre. À la fin du semestre, vérifiez votre fiche : elle n'est payée
+      qu'après votre confirmation.
+    </p>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<div class="period-bar" role="radiogroup" aria-label="Semestre">
+  @for (p of periods(); track p.id) {
+    <button
+      type="button"
+      class="chip-toggle"
+      role="radio"
+      [attr.aria-checked]="periodId() === p.id"
+      [class.on]="periodId() === p.id"
+      (click)="choose(p.id)"
+    >
+      {{ p.name }}
+    </button>
+  }
+  @if (period(); as p) {
+    <span class="kpi-hint">du {{ p.startDate | date: 'd MMM' }} au {{ p.endDate | date: 'd MMM y' }}</span>
+  }
+</div>
+
+@if (rule(); as rule) {
+  <p class="modal-note">{{ rule }}</p>
+}
+
+@if (toCheck(); as sheet) {
+  <section class="panel" aria-labelledby="check-title">
+    <div class="panel-head">
+      <h2 id="check-title">Votre fiche est prête : vérifiez-la</h2>
+      <span class="badge {{ statuses[sheet.status].badge }}">{{ statuses[sheet.status].label }}</span>
+    </div>
+    <p class="panel-body">
+      Total : <strong>{{ sheet.totalAmount | number: '1.3-3' }} TND</strong> pour
+      {{ sheet.totalHours | number: '1.0-2' }} h. Cochez « Signaler » sur une ligne fausse et dites ce qui ne va pas.
+    </p>
+    <div class="table-scroll">
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Travail</th>
+            <th scope="col" class="num">Quantité</th>
+            <th scope="col" class="num">Montant</th>
+            <th scope="col">Signaler</th>
+          </tr>
+        </thead>
+        @for (group of linesByKind(sheet.lines); track group.kind) {
+          <tbody>
+            <tr>
+              <th scope="rowgroup" colspan="2">{{ kinds[group.kind].label }}</th>
+              <td class="num">
+                <strong>{{ group.quantity | number: '1.0-2' }} {{ unit(group.kind, group.quantity) }}</strong>
+              </td>
+              <td class="num">
+                <strong>{{ group.amount | number: '1.3-3' }}</strong>
+              </td>
+              <td></td>
+            </tr>
+            @for (line of group.lines; track line.sourceId) {
+              <tr>
+                <td>{{ line.workDate | date: 'EEE d MMM' }}</td>
+                <td>
+                  {{ line.label ?? kinds[line.kind].label }}
+                  @if (isFlagged(line)) {
+                    <label class="visually-hidden" [for]="'claim-' + line.id">Ce qui ne va pas</label>
+                    <input
+                      [id]="'claim-' + line.id"
+                      type="text"
+                      maxlength="1000"
+                      placeholder="Ce qui ne va pas (ex. séance de 2 h, pas 1,5 h)"
+                      [ngModel]="commentOf(line)"
+                      (ngModelChange)="comment(line, $event)"
+                    />
+                  }
+                </td>
+                <td class="num">{{ line.quantity | number: '1.0-2' }}</td>
+                <td class="num">{{ line.amount | number: '1.3-3' }}</td>
+                <td>
+                  <label>
+                    <input type="checkbox" [checked]="isFlagged(line)" (change)="toggle(line)" />
+                    <span class="visually-hidden">Signaler la ligne du {{ line.workDate | date: 'd MMM' }}</span>
+                  </label>
+                </td>
+              </tr>
+            }
+          </tbody>
+        }
+      </table>
+    </div>
+    <div class="panel-body page-actions">
+      @if (flaggedCount() === 0) {
+        <button type="button" class="btn" [disabled]="sending()" (click)="confirm(sheet)">
+          Tout est correct, je confirme
+        </button>
+      } @else {
+        <button type="button" class="btn" [disabled]="sending() || !flagsComplete()" (click)="claim(sheet)">
+          Envoyer ma réclamation ({{ flaggedCount() }} ligne{{ flaggedCount() > 1 ? 's' : '' }})
+        </button>
+        @if (!flagsComplete()) {
+          <span class="kpi-hint">Écrivez ce qui ne va pas sur chaque ligne signalée.</span>
+        }
+      }
+    </div>
+  </section>
+}
+
+@for (sheet of answered(); track sheet.id) {
+  <p class="modal-note">
+    Fiche du {{ sheet.periodFrom | date: 'd MMM' }} au {{ sheet.periodTo | date: 'd MMM y' }} :
+    <strong>{{ sheet.totalAmount | number: '1.3-3' }} TND</strong>
+    <span class="badge {{ statuses[sheet.status].badge }}">{{ statuses[sheet.status].label }}</span>
+    @if (sheet.status === 'CLAIMED') {
+      — l'administration corrige votre réclamation et vous renverra une fiche.
+    }
+    @if (sheet.status === 'PAID' && sheet.paidAt) {
+      — payée le {{ sheet.paidAt | date: 'd MMM y' }}.
+    }
+  </p>
+}
+
+<div class="kpi-row">
+  <div class="kpi">
+    <span class="kpi-label">Gagné ce semestre, à ce jour</span>
+    <span class="kpi-value">{{ workTotal() | number: '1.3-3' }} TND</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">Heures payées</span>
+    <span class="kpi-value">{{ workHours() | number: '1.0-2' }} h</span>
+    <span class="kpi-hint">enseignement et surveillances</span>
+  </div>
+</div>
+
+<section class="panel" aria-labelledby="work-title">
+  <div class="panel-head">
+    <h2 id="work-title">Mon travail payé ce semestre</h2>
+  </div>
+  @if (work().length === 0) {
+    <p class="panel-body edu-muted">Rien à payer pour l'instant ce semestre.</p>
+  } @else {
+    <div class="table-scroll">
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Travail</th>
+            <th scope="col" class="num">Quantité</th>
+            <th scope="col" class="num">Tarif</th>
+            <th scope="col" class="num">Montant</th>
+          </tr>
+        </thead>
+        @for (group of linesByKind(work()); track group.kind) {
+          <tbody>
+            <tr>
+              <th scope="rowgroup" colspan="2">{{ kinds[group.kind].label }}</th>
+              <td class="num">
+                <strong>{{ group.quantity | number: '1.0-2' }} {{ unit(group.kind, group.quantity) }}</strong>
+              </td>
+              <td></td>
+              <td class="num">
+                <strong>{{ group.amount | number: '1.3-3' }}</strong>
+              </td>
+            </tr>
+            @for (line of group.lines; track line.sourceId) {
+              <tr>
+                <td>{{ line.workDate | date: 'EEE d MMM' }}</td>
+                <td>{{ line.label ?? kinds[line.kind].label }}</td>
+                <td class="num">{{ line.quantity | number: '1.0-2' }}</td>
+                <td class="num">{{ line.rate === null ? '—' : (line.rate | number: '1.3-3') }}</td>
+                <td class="num">{{ line.amount | number: '1.3-3' }}</td>
+              </tr>
+            }
+          </tbody>
+        }
+      </table>
+    </div>
+  }
+</section>

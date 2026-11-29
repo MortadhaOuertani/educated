@@ -62,6 +62,9 @@ class FinancesController {
     record TeacherPaymentRequest(@NotNull UUID teacherId, @NotNull LocalDate from, @NotNull LocalDate to) {
     }
 
+    record SemesterRequest(@NotNull UUID academicPeriodId) {
+    }
+
     private final FeeService fees;
     private final PaymentService payments;
     private final TeacherPaymentService teacherPayments;
@@ -174,6 +177,27 @@ class FinancesController {
     @Transactional
     TeacherPaymentDto prepareTeacherPayment(@Valid @RequestBody TeacherPaymentRequest r) {
         return views.teacherPayment(teacherPayments.prepare(r.teacherId(), r.from(), r.to()));
+    }
+
+    /** Générer les honoraires du semestre: a sheet for each teacher with unpaid work, sent to him to check. */
+    @PostMapping("/teacher-payments/generate")
+    @PreAuthorize("@perm.can('TeacherPayment', 'CREATE')")
+    @Transactional
+    List<TeacherPaymentDto> generateTeacherFees(@Valid @RequestBody SemesterRequest r) {
+        return teacherPayments.generateSemester(r.academicPeriodId()).stream().map(views::teacherPayment).toList();
+    }
+
+    /**
+     * Recalculer after a claim is fixed: the sheet is cancelled and a new one goes back to the teacher. Answers the
+     * new sheet, or 204 when nothing is left to pay.
+     */
+    @PostMapping("/teacher-payments/{id}/recalculate")
+    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    @Transactional
+    org.springframework.http.ResponseEntity<TeacherPaymentDto> recalculate(@PathVariable UUID id) {
+        return teacherPayments.recalculate(id).map(views::teacherPayment)
+                .map(org.springframework.http.ResponseEntity::ok)
+                .orElseGet(() -> org.springframework.http.ResponseEntity.noContent().build());
     }
 
     @PostMapping("/teacher-payments/{id}/pay")

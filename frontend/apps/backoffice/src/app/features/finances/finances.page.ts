@@ -2,15 +2,7 @@ import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import {
-  ApiService,
-  PUBLICATION_STATUS,
-  PageResponse,
-  SessionService,
-  Student,
-  errorMessage,
-  activeOnly,
-} from '@edu/core';
+import { ApiService, PageResponse, SessionService, Student, errorMessage } from '@edu/core';
 import {
   RowAction,
   RowActionsComponent,
@@ -29,7 +21,7 @@ import {
 } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
 
-type Dialog = 'payment' | 'schedule' | 'prepare';
+type Dialog = 'payment' | 'schedule';
 import {
   FEE_TYPE,
   FeeSchedule,
@@ -38,25 +30,22 @@ import {
   LevelOption,
   PAYMENT_METHOD,
   StudentAccount,
-  TeacherOption,
-  TeacherPayment,
   accountBalance,
   remainingAmount,
 } from './finances.model';
 import { RecordActions } from '../../shared/record-actions.service';
 import { day, money, toneOfBadge } from '../../shared/record-text';
 
-type Tab = 'cashier' | 'overdue' | 'fees' | 'teachers';
+type Tab = 'cashier' | 'overdue' | 'fees';
 
 /** The title of each list (its menu entry). */
 const TITLES: Record<Tab, string> = {
   cashier: "Compte d'un apprenant",
   overdue: 'Échéances en retard',
   fees: 'Frais par niveau',
-  teachers: 'Paiement des enseignants',
 };
 
-/** Finances: a student's account and payments, overdue installments, fees per level, paying teachers. */
+/** Finances: a student's account and payments, overdue installments, fees per level (teacher fees have their own screen). */
 @Component({
   selector: 'edu-finances-page',
   imports: [
@@ -81,7 +70,6 @@ export class FinancesPage {
   protected readonly session = inject(SessionService);
   private readonly year = inject(CurrentYearService);
 
-  protected readonly publication = PUBLICATION_STATUS;
   protected readonly feeTypes = FEE_TYPE;
   protected readonly methods = PAYMENT_METHOD;
   protected readonly installmentStatus = INSTALLMENT_STATUS;
@@ -92,18 +80,15 @@ export class FinancesPage {
   /** Each tab shows only when the role may read what it lists; the screen opens on the first one. */
   protected readonly canInstallments = this.session.can('Installment', 'READ');
   protected readonly canFees = this.session.can('FeeSchedule', 'READ');
-  protected readonly canTeacherPayments = this.session.can('TeacherPayment', 'READ');
   /** The list shown: one menu entry each (route data `tab`). */
   protected readonly tab = signal<Tab>(
     inject(ActivatedRoute).snapshot.data['tab'] ??
-      (this.canInstallments ? 'cashier' : this.canFees ? 'fees' : this.canTeacherPayments ? 'teachers' : 'cashier'),
+      (this.canInstallments ? 'cashier' : this.canFees ? 'fees' : 'cashier'),
   );
   protected readonly title = TITLES[this.tab()];
   protected readonly overdue = signal<Installment[]>([]);
-  protected readonly teacherPayments = signal<TeacherPayment[]>([]);
   protected readonly schedules = signal<FeeSchedule[]>([]);
   protected readonly levels = signal<LevelOption[]>([]);
-  protected readonly teachers = signal<TeacherOption[]>([]);
   protected readonly student = signal<Student | null>(null);
   protected readonly account = signal<StudentAccount | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -199,31 +184,6 @@ export class FinancesPage {
     measure: { value: f.amount, text: money(f.amount) },
     facts: [['Échéances', f.installmentsCount]],
   });
-  protected readonly teacherPaymentFields: FilterField[] = [
-    { key: 'teacherName', label: 'Enseignant' },
-    { key: 'periodFrom', label: 'Du', type: 'date' },
-    { key: 'periodTo', label: 'Au', type: 'date' },
-    { key: 'totalHours', label: 'Heures' },
-    { key: 'totalAmount', label: 'Montant' },
-    { key: 'status', label: 'État', type: 'select', options: optionsOf(PUBLICATION_STATUS) },
-  ];
-  protected readonly teacherPaymentFilters = signal<FilterValues>({});
-  protected readonly shownTeacherPayments = computed(() =>
-    applyFilters(this.teacherPayments(), this.teacherPaymentFields, this.teacherPaymentFilters()),
-  );
-  protected readonly teacherPaymentCard = (p: ReturnType<typeof this.shownTeacherPayments>[number]): RecordCard => ({
-    title: p.teacherName ?? '—',
-    subtitle: `${day(p.periodFrom)} au ${day(p.periodTo)}`,
-    measure: { value: p.totalAmount, text: money(p.totalAmount) },
-    status: {
-      label: this.publication[p.status] ?? p.status,
-      tone: p.status === 'PAID' ? 'success' : p.status === 'PENDING' ? 'warning' : '',
-    },
-    facts: [
-      ['Heures', p.totalHours],
-      ['Montant', money(p.totalAmount)],
-    ],
-  });
 
   protected matricule = '';
   protected amount: number | null = null;
@@ -231,7 +191,6 @@ export class FinancesPage {
   protected reference = '';
   protected newSchedule = { studyLevelId: '', feeType: 'TUITION', amount: 0, installmentsCount: 4 };
   protected editId: string | null = null;
-  protected prepare = { teacherId: '', from: '', to: '' };
 
   constructor() {
     this.year.load();
@@ -243,9 +202,6 @@ export class FinancesPage {
     });
     if (this.canInstallments) {
       this.loadOverdue();
-    }
-    if (this.canTeacherPayments) {
-      this.loadTeacherPayments();
     }
     if (this.session.can('StudyLevel', 'READ')) {
       this.api.get<LevelOption[]>('/parametrage/study-levels').subscribe({
@@ -262,16 +218,6 @@ export class FinancesPage {
     if (tab === 'fees') {
       this.loadSchedules();
     }
-    if (tab === 'teachers' && this.teachers().length === 0 && this.session.can('Teacher', 'READ')) {
-      this.api.get<TeacherOption[]>('/pedagogie/teachers').subscribe({
-        next: (list) => this.teachers.set(activeOnly(list)),
-        error: (e) => this.error.set(errorMessage(e)),
-      });
-    }
-  }
-
-  protected teacherLabel(t: TeacherOption): string {
-    return `${(t.person.lastName ?? '').toUpperCase()} ${t.person.firstName ?? ''}`.trim();
   }
 
   protected findStudent(): void {
@@ -316,18 +262,6 @@ export class FinancesPage {
     });
   }
 
-  protected prepareTeacherPayment(): void {
-    this.api.post('/finances/teacher-payments', this.prepare).subscribe({
-      next: () => {
-        this.error.set(null);
-        this.message.set('Paiement préparé à partir des heures validées.');
-        this.dialog.set(null);
-        this.loadTeacherPayments();
-      },
-      error: (e) => this.error.set(errorMessage(e)),
-    });
-  }
-
   protected isOpen(dialog: Dialog): boolean {
     return this.dialog() === dialog;
   }
@@ -359,16 +293,6 @@ export class FinancesPage {
   private loadOverdue(): void {
     this.api.get<Installment[]>('/finances/installments/overdue').subscribe({
       next: (list) => this.overdue.set(list),
-      error: (e) => this.error.set(errorMessage(e)),
-    });
-  }
-
-  private loadTeacherPayments(): void {
-    if (!this.session.can('TeacherPayment', 'READ')) {
-      return;
-    }
-    this.api.get<TeacherPayment[]>('/finances/teacher-payments').subscribe({
-      next: (list) => this.teacherPayments.set(list),
       error: (e) => this.error.set(errorMessage(e)),
     });
   }
@@ -415,28 +339,6 @@ export class FinancesPage {
       this.act.edit(ref, () => this.openSchedule(f)),
       this.act.activation(ref, f.active, done),
       this.act.remove(ref, done),
-    ];
-  }
-
-  protected paymentActions(p: TeacherPayment): (RowAction | null)[] {
-    const ref = { type: 'TeacherPayment', id: p.id, what: `le paiement de ${p.teacherName ?? 'cet enseignant'}` };
-    const done = () => this.loadTeacherPayments();
-    const post = (action: string) => () => this.api.post(`/finances/teacher-payments/${p.id}/${action}`, {});
-    return [
-      this.session.canRunAction('Payer')
-        ? this.act.call(ref, 'pay', post('pay'), done, {
-            confirm: `Marquer comme payé : ${p.teacherName}, ${p.totalAmount} TND ?`,
-            off: p.status === 'PENDING' ? null : 'déjà payé ou annulé',
-          })
-        : null,
-      this.session.canRunAction('Annuler paiements')
-        ? this.act.call(ref, 'undo', post('cancel'), done, {
-            label: 'Annuler le paiement',
-            confirm: `Annuler ${ref.what} ?`,
-            off: p.status === 'CANCELLED' ? 'déjà annulé' : null,
-          })
-        : null,
-      this.act.remove(ref, done, p.status === 'CANCELLED' ? null : 'annulez-le d’abord'),
     ];
   }
 }

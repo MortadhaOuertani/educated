@@ -71,7 +71,6 @@ export const JURY_ROLE: Record<string, string> = {
 
 export const EMPLOYMENT_TYPE: Record<string, string> = {
   PERMANENT: 'Permanent',
-  CONTRACT: 'Contractuel',
   VISITING: 'Vacataire',
 };
 

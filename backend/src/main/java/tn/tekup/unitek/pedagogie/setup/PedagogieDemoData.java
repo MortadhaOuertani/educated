@@ -120,7 +120,7 @@ class PedagogieDemoData implements ApplicationRunner {
 
         Teacher amira = teacher("DEMO-T-002", "Amira", "Ben Salah", Gender.FEMALE, "MC", EmploymentType.PERMANENT);
         Teacher karim = teacher("DEMO-T-003", "Karim", "Trabelsi", Gender.MALE, "MA", EmploymentType.PERMANENT);
-        Teacher sonia = teacher("DEMO-T-004", "Sonia", "Gharbi", Gender.FEMALE, "AS", EmploymentType.CONTRACT);
+        Teacher sonia = teacher("DEMO-T-004", "Sonia", "Gharbi", Gender.FEMALE, "AS", EmploymentType.VISITING);
         Teacher mehdi = teacher("DEMO-T-005", "Mehdi", "Jaziri", Gender.MALE, "ING", EmploymentType.VISITING);
 
         Subject bigData = subject("GL-BIGDATA", "Big Data et analytique", "2", 4);

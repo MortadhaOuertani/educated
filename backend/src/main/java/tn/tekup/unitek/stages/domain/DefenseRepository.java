@@ -14,4 +14,6 @@ public interface DefenseRepository extends JpaRepository<Defense, UUID> {
     List<Defense> findAllByInternship_StudentIdAndPublishedTrue(UUID studentId);
 
     boolean existsByInternship_Id(UUID internshipId);
+
+    List<Defense> findAllByDefenseDateBetween(java.time.LocalDate from, java.time.LocalDate to);
 }
