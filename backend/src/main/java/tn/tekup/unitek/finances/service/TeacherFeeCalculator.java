@@ -82,6 +82,49 @@ public class TeacherFeeCalculator {
                 .collect(Collectors.toSet());
     }
 
+    /**
+     * Hours taught and validated, from the start of the pay semester: their hours (corrected or recorded), whether
+     * they are evening work, and the day hours taught in the semester before them.
+     */
+    private record Taught(TeacherHoursInfo hours, BigDecimal taught, boolean evening, BigDecimal dayHoursBefore) {
+    }
+
+    private List<Taught> taught(UUID teacherId, LocalDate from, LocalDate to, LocalTime eveningStart,
+            Map<UUID, Integer> correctedSessions) {
+        List<TeacherHoursInfo> hours = new ArrayList<>(
+                attendance.validatedTeacherHours(teacherId, TeacherFeeRules.semesterStart(from), to));
+        hours.sort(Comparator.comparing(TeacherHoursInfo::date));
+        Map<UUID, SessionInfo> sessions = schedule.findSessions(hours.stream().map(TeacherHoursInfo::sessionId)
+                .filter(Objects::nonNull).toList()).stream().collect(Collectors.toMap(SessionInfo::id, Function.identity()));
+        List<Taught> result = new ArrayList<>();
+        BigDecimal dayHoursDone = BigDecimal.ZERO;
+        for (TeacherHoursInfo h : hours) {
+            SessionInfo session = sessions.get(h.sessionId());
+            boolean evening = session != null && TeacherFeeRules.isEvening(session.startTime(), eveningStart);
+            BigDecimal taught = hoursOf(correctedSessions, h.sessionId(), h.hours());
+            result.add(new Taught(h, taught, evening, dayHoursDone));
+            if (!evening) {
+                dayHoursDone = dayHoursDone.add(taught);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * A permanent teacher's day hours counted towards his grade's hours per semester (his charge), by session: the
+     * total taught in the pay semester once that session is done. Up to {@code to}.
+     */
+    public Map<UUID, BigDecimal> dayCharge(UUID teacherId, LocalDate from, LocalDate to, LocalTime eveningStart) {
+        Map<UUID, BigDecimal> charge = new HashMap<>();
+        for (Taught x : taught(teacherId, from, TeacherFeeRules.doneBy(to, LocalDate.now()), eveningStart,
+                correctedMinutes(teacherId).get(StatementItemKind.TEACHING))) {
+            if (!x.evening() && x.hours().sessionId() != null) {
+                charge.put(x.hours().sessionId(), x.dayHoursBefore().add(x.taught()));
+            }
+        }
+        return charge;
+    }
+
     /** All the teacher's paid work in the period, as fee lines (not saved). */
     public List<TeacherPaymentLine> feeLines(TeacherPayTerms t, LocalDate from, LocalDate end, PeriodWork work) {
         LocalDate to = TeacherFeeRules.doneBy(end, LocalDate.now());
@@ -91,25 +134,18 @@ public class TeacherFeeCalculator {
 
         // Hours taught: read from the start of the semester, so a permanent teacher's day hours count towards his
         // grade's hours per semester before any extra day hour is paid.
-        List<TeacherHoursInfo> hours = new ArrayList<>(
-                attendance.validatedTeacherHours(t.teacherId(), TeacherFeeRules.semesterStart(from), to));
-        hours.sort(Comparator.comparing(TeacherHoursInfo::date));
-        Map<UUID, SessionInfo> sessions = schedule.findSessions(hours.stream().map(TeacherHoursInfo::sessionId)
-                .filter(Objects::nonNull).toList()).stream().collect(Collectors.toMap(SessionInfo::id, Function.identity()));
-        BigDecimal dayHoursDone = BigDecimal.ZERO;
-        for (TeacherHoursInfo h : hours) {
-            SessionInfo session = sessions.get(h.sessionId());
-            boolean evening = session != null && TeacherFeeRules.isEvening(session.startTime(), work.eveningStart());
+        for (Taught x : taught(t.teacherId(), from, to, work.eveningStart(), corrected.get(StatementItemKind.TEACHING))) {
+            TeacherHoursInfo h = x.hours();
+            boolean evening = x.evening();
             boolean inPeriod = !h.date().isBefore(from);
-            BigDecimal taught = hoursOf(corrected.get(StatementItemKind.TEACHING), h.sessionId(), h.hours());
+            BigDecimal taught = x.taught();
             TeacherPaymentLine line = null;
             if (evening || !permanent) {
                 line = line(evening ? TeacherFeeKind.TEACHING_EVENING : TeacherFeeKind.TEACHING_DAY, h.id(), h.date(),
                         taught, evening ? t.eveningRate() : t.dayRate(),
                         evening ? "Enseignement du soir" : "Enseignement du jour");
             } else {
-                BigDecimal extra = TeacherFeeRules.extraDayHours(dayHoursDone, taught, t.semesterHours());
-                dayHoursDone = dayHoursDone.add(taught);
+                BigDecimal extra = TeacherFeeRules.extraDayHours(x.dayHoursBefore(), taught, t.semesterHours());
                 if (extra.signum() > 0) {
                     line = line(TeacherFeeKind.TEACHING_DAY_EXTRA, h.id(), h.date(), extra, t.dayRate(),
                             "Heure supplémentaire du jour (au-delà de " + t.semesterHours() + " h)");

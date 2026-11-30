@@ -121,6 +121,9 @@
               </td>
               <td>
                 <span class="badge {{ statuses[r.status].badge }}">{{ statuses[r.status].label }}</span>
+                @if (r.payment) {
+                  <span class="cell-sub">{{ payment(r).label }}</span>
+                }
               </td>
               <td class="row-actions-cell">
                 <div class="row-actions-inline">
@@ -129,7 +132,7 @@
                     class="icon-btn tone-neutral"
                     [attr.aria-label]="'Choisir un mois pour ' + r.teacherName"
                     title="Choisir un mois"
-                    (click)="picking.set(r)"
+                    (click)="pick(r)"
                   >
                     <edu-icon name="calendar" />
                   </button>
@@ -154,7 +157,10 @@
   (openChange)="!$event && picking.set(null)"
 >
   @if (picking(); as r) {
-    <p class="month-grid-head">{{ semesterName(month()) }} : payé à la fin du semestre, pour les mois approuvés.</p>
+    <p class="month-grid-head">
+      {{ semesterName(month()) }} : payé à la fin du semestre, pour les mois approuvés. Les semestres passés restent
+      dans la liste avec les flèches.
+    </p>
     <div class="month-grid" role="list">
       @for (m of months(); track m) {
         <button
@@ -166,6 +172,9 @@
         >
           <span>{{ yearOf(m) }}</span>
           <strong>{{ shortMonth(m) }}</strong>
+          @if (pickedMonth(m); as pm) {
+            <em class="month-cell-state" [class.month-cell-paid]="pm.payment === 'PAID'">{{ tileState(pm) }}</em>
+          }
         </button>
       }
     </div>

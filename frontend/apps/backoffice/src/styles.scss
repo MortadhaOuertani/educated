@@ -1736,6 +1736,18 @@ table.data td.list-empty {
   border-color: var(--edu-primary);
 }
 
+// The month's state on its tile (À vérifier, Approuvé, Payé...), green once paid.
+.month-cell-state {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+  font-style: normal;
+  font-weight: 600;
+}
+
+.month-cell-paid {
+  color: var(--edu-success);
+}
+
 .month-grid-head {
   margin: 0 0 var(--edu-space-3);
   color: var(--edu-muted);

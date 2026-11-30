@@ -1,191 +1,384 @@
-<header class="page-head">
-  <div class="page-head-text">
-    <h1>Mes honoraires</h1>
-    <p>
-      Suivez ce qui vous est payé pendant le semestre. Validez chaque mois dans « États de réalisation » : à la fin du
-      semestre, les mois approuvés par la direction sont payés.
-    </p>
-  </div>
-</header>
-
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-@if (notice()) {
-  <p class="edu-success" role="status">{{ notice() }}</p>
-}
-
-<div class="period-bar" role="radiogroup" aria-label="Semestre">
-  @for (p of periods(); track p.id) {
-    <button
-      type="button"
-      class="chip-toggle"
-      role="radio"
-      [attr.aria-checked]="periodId() === p.id"
-      [class.on]="periodId() === p.id"
-      (click)="choose(p.id)"
-    >
-      {{ p.name }}
-    </button>
-  }
-  @if (period(); as p) {
-    <span class="kpi-hint">du {{ p.startDate | date: 'd MMM' }} au {{ p.endDate | date: 'd MMM y' }}</span>
-  }
-</div>
-
-@if (rule(); as rule) {
-  <p class="modal-note">{{ rule }}</p>
-}
-
-@if (toCheck(); as sheet) {
-  <section class="panel" aria-labelledby="check-title">
-    <div class="panel-head">
-      <h2 id="check-title">Votre fiche est prête : vérifiez-la</h2>
-      <span class="badge {{ statuses[sheet.status].badge }}">{{ statuses[sheet.status].label }}</span>
+<div class="hx">
+  <header class="hx-header">
+    <div class="hx-title">
+      <h1>Mes honoraires</h1>
+      <p>Vos mois travaillés, leur validation et leur paiement, semestre par semestre.</p>
     </div>
-    <p class="panel-body">
-      Total : <strong>{{ sheet.totalAmount | number: '1.3-3' }} TND</strong> pour
-      {{ sheet.totalHours | number: '1.0-2' }} h. Cochez « Signaler » sur une ligne fausse et dites ce qui ne va pas.
-    </p>
-    <div class="table-scroll">
-      <table class="data">
-        <thead>
-          <tr>
-            <th scope="col">Date</th>
-            <th scope="col">Travail</th>
-            <th scope="col" class="num">Quantité</th>
-            <th scope="col" class="num">Montant</th>
-            <th scope="col">Signaler</th>
-          </tr>
-        </thead>
-        @for (group of linesByKind(sheet.lines); track group.kind) {
-          <tbody>
-            <tr>
-              <th scope="rowgroup" colspan="2">{{ kinds[group.kind].label }}</th>
-              <td class="num">
-                <strong>{{ group.quantity | number: '1.0-2' }} {{ unit(group.kind, group.quantity) }}</strong>
-              </td>
-              <td class="num">
-                <strong>{{ group.amount | number: '1.3-3' }}</strong>
-              </td>
-              <td></td>
-            </tr>
-            @for (line of group.lines; track line.sourceId) {
-              <tr>
-                <td>{{ line.workDate | date: 'EEE d MMM' }}</td>
-                <td>
-                  {{ line.label ?? kinds[line.kind].label }}
-                  @if (isFlagged(line)) {
-                    <label class="visually-hidden" [for]="'claim-' + line.id">Ce qui ne va pas</label>
-                    <input
-                      [id]="'claim-' + line.id"
-                      type="text"
-                      maxlength="1000"
-                      placeholder="Ce qui ne va pas (ex. séance de 2 h, pas 1,5 h)"
-                      [ngModel]="commentOf(line)"
-                      (ngModelChange)="comment(line, $event)"
-                    />
-                  }
-                </td>
-                <td class="num">{{ line.quantity | number: '1.0-2' }}</td>
-                <td class="num">{{ line.amount | number: '1.3-3' }}</td>
-                <td>
-                  <label>
-                    <input type="checkbox" [checked]="isFlagged(line)" (change)="toggle(line)" />
-                    <span class="visually-hidden">Signaler la ligne du {{ line.workDate | date: 'd MMM' }}</span>
-                  </label>
-                </td>
-              </tr>
-            }
-          </tbody>
-        }
-      </table>
+    <div class="hx-header-side">
+      <div class="hx-semswitch" role="group" aria-label="Semestre affiché">
+        <button
+          type="button"
+          class="hx-arrow"
+          aria-label="Semestre précédent"
+          [disabled]="semester() <= oldest()"
+          (click)="step(-1)"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></svg>
+        </button>
+        <span class="hx-semswitch-name stacked"
+          ><span>{{ semesterName(semester()) }}</span
+          ><small>{{ semesterRange(semester()) }}</small></span
+        >
+        <button type="button" class="hx-arrow" aria-label="Semestre suivant" [disabled]="isCurrent()" (click)="step(1)">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg>
+        </button>
+      </div>
+      @if (!isCurrent()) {
+        <button type="button" class="hx-ghost" (click)="toCurrent()">Revenir au semestre en cours</button>
+      }
     </div>
-    <div class="panel-body page-actions">
-      @if (flaggedCount() === 0) {
-        <button type="button" class="btn" [disabled]="sending()" (click)="confirm(sheet)">
+  </header>
+
+  @if (error()) {
+    <p class="edu-error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="hx-banner hx-banner-ok" role="status">
+      <span class="hx-check" aria-hidden="true"
+        ><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span
+      >{{ notice() }}
+    </p>
+  }
+
+  @if (isPast()) {
+    <p class="hx-banner hx-banner-ok" role="status">
+      <span class="hx-check" aria-hidden="true"
+        ><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg
+      ></span>
+      @if (paidOn(); as day) {
+        Semestre terminé. {{ paid() | number: '1.3-3' }} TND payés le {{ day }}.
+      } @else {
+        Semestre terminé.
+      }
+    </p>
+  }
+
+  @if (toCheck(); as sheet) {
+    <section class="hx-card hx-sheet" aria-labelledby="sheet-title">
+      <div class="hx-sheet-top">
+        <div class="hx-sheet-text">
+          <span class="hx-pill hx-pill-info big"
+            ><span class="hx-dot hx-dot-info" aria-hidden="true"></span>À vérifier</span
+          >
+          <h2 id="sheet-title">Votre fiche du semestre est prête</h2>
+          <p>Elle reprend vos mois approuvés. Ouvrez un mois pour vérifier ses séances, puis confirmez.</p>
+        </div>
+        <div class="hx-sheet-total">
+          <span>Total de la fiche</span>
+          <strong class="hx-num">{{ sheet.totalAmount | number: '1.3-3' }} <small>TND</small></strong>
+          <span class="hx-num">{{ sheet.totalHours | number: '1.0-2' }} h · {{ semesterRange(semester()) }}</span>
+        </div>
+      </div>
+      <div class="hx-divider" aria-hidden="true"></div>
+      <div class="hx-sheet-foot">
+        <ol class="hx-sheet-steps">
+          <li><span aria-hidden="true">1</span>Parcourez vos mois</li>
+          <li>
+            <span aria-hidden="true">2</span>Signalez une erreur dans <a routerLink="/etats">États de réalisation</a>
+          </li>
+          <li><span aria-hidden="true">3</span>Confirmez</li>
+        </ol>
+        <button type="button" class="hx-btn hx-btn-primary" [disabled]="sending()" (click)="confirm(sheet)">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
           Tout est correct, je confirme
         </button>
+      </div>
+    </section>
+  }
+
+  <div class="hx-kpis">
+    <div class="hx-kpi">
+      <div class="hx-kpi-head">
+        <span class="hx-icon hx-icon-info" aria-hidden="true"
+          ><svg viewBox="0 0 24 24">
+            <path d="M3 7h15a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l12-3v3M16 14h2" /></svg
+        ></span>
+        <span class="hx-kpi-label">{{ isCurrent() ? 'Gagné à ce jour' : 'Total du semestre' }}</span>
+      </div>
+      <span class="hx-kpi-value">{{ total() | number: '1.3-3' }} <small>TND</small></span>
+      <span class="hx-kpi-hint">{{
+        isCurrent() ? 'Depuis le 1er ' + monthLabel(months()[0]) : semesterRange(semester())
+      }}</span>
+    </div>
+    <div class="hx-kpi">
+      <div class="hx-kpi-head">
+        <span class="hx-icon hx-icon-info" aria-hidden="true"
+          ><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0" /></svg
+        ></span>
+        <span class="hx-kpi-label">Heures payées</span>
+      </div>
+      @if (period()) {
+        <span class="hx-kpi-value">{{ paidHours() | number: '1.0-2' }} <small>h</small></span>
       } @else {
-        <button type="button" class="btn" [disabled]="sending() || !flagsComplete()" (click)="claim(sheet)">
-          Envoyer ma réclamation ({{ flaggedCount() }} ligne{{ flaggedCount() > 1 ? 's' : '' }})
-        </button>
-        @if (!flagsComplete()) {
-          <span class="kpi-hint">Écrivez ce qui ne va pas sur chaque ligne signalée.</span>
+        <span class="hx-kpi-value">—</span>
+      }
+      <span class="hx-kpi-hint">Enseignement et surveillances</span>
+    </div>
+    <div class="hx-kpi">
+      <div class="hx-kpi-head">
+        <span class="hx-icon hx-icon-ok" aria-hidden="true"
+          ><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4" /></svg
+        ></span>
+        <span class="hx-kpi-label">Mois approuvés</span>
+      </div>
+      <span class="hx-kpi-value">{{ approvedCount() }} / {{ worked().length }}</span>
+      <span class="hx-segs" aria-hidden="true">
+        @for (m of worked(); track m.month) {
+          <span [class.on]="m.status === 'APPROVED'"></span>
         }
+      </span>
+      <span class="hx-kpi-hint"
+        >{{ worked().length }} mois travaillé{{ worked().length > 1 ? 's' : ''
+        }}{{ isCurrent() ? ' à ce jour' : '' }}</span
+      >
+    </div>
+    <div class="hx-kpi">
+      <div class="hx-kpi-head">
+        <span class="hx-icon hx-icon-warn" aria-hidden="true"
+          ><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 10h18M7 15h3" /></svg
+        ></span>
+        <span class="hx-kpi-label">Paiement du semestre</span>
+      </div>
+      <span class="hx-pill hx-pill-{{ payState().tone }} big">{{ payState().label }}</span>
+      <span class="hx-kpi-hint">{{ payState().hint }}</span>
+    </div>
+  </div>
+
+  <section class="hx-card hx-months" aria-labelledby="months-title">
+    <div class="hx-months-head">
+      <div class="hx-section-title">
+        <h2 id="months-title">Mes mois</h2>
+        <p>Un mois est payé quand vous l'avez validé et que la direction l'a approuvé.</p>
+      </div>
+      <div class="hx-legend" aria-hidden="true">
+        <span
+          ><span class="hx-tick on"
+            ><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span
+          >Fait</span
+        >
+        <span><span class="hx-tick"></span>En attente</span>
+      </div>
+    </div>
+    <div class="hx-monthcards">
+      @for (c of cards(); track c.key) {
+        <button
+          type="button"
+          class="hx-monthcard"
+          [class.on]="month() === c.key"
+          [class.future]="c.future"
+          [disabled]="c.future"
+          [attr.aria-pressed]="month() === c.key"
+          [attr.aria-label]="monthName(c.key) + ', ' + c.state.label"
+          (click)="pick(c.key)"
+        >
+          <span class="hx-monthcard-name"
+            ><strong>{{ monthLabel(c.key) }}</strong
+            ><small>{{ c.key.slice(0, 4) }}</small></span
+          >
+          <span class="hx-monthcard-amount">
+            <strong class="hx-num">{{
+              c.future ? '—' : (c.summary?.totalAmount ?? 0 | number: '1.3-3') + ' TND'
+            }}</strong>
+            <small class="hx-num">{{
+              c.future ? 'Pas encore commencé' : c.summary ? cardHours(c.summary) : 'Aucune heure'
+            }}</small>
+          </span>
+          @if (c.summary && !c.future && c.summary.totalAmount + c.summary.plannedSessions > 0) {
+            <span class="hx-monthcard-ticks">
+              <span
+                ><span class="hx-tick" [class.on]="!!c.summary.teacherApprovedAt"
+                  ><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span
+                >Validé par vous</span
+              >
+              <span
+                ><span class="hx-tick" [class.on]="!!c.summary.directionApprovedAt"
+                  ><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span
+                >Approuvé direction</span
+              >
+            </span>
+          }
+          <span class="hx-pill hx-pill-{{ c.state.tone }} small">{{ c.state.label }}</span>
+        </button>
       }
     </div>
   </section>
-}
 
-@for (sheet of answered(); track sheet.id) {
-  <p class="modal-note">
-    Fiche du {{ sheet.periodFrom | date: 'd MMM' }} au {{ sheet.periodTo | date: 'd MMM y' }} :
-    <strong>{{ sheet.totalAmount | number: '1.3-3' }} TND</strong>
-    <span class="badge {{ statuses[sheet.status].badge }}">{{ statuses[sheet.status].label }}</span>
-    @if (sheet.status === 'CLAIMED') {
-      — l'administration corrige votre réclamation et vous renverra une fiche.
-    }
-    @if (sheet.status === 'PAID' && sheet.paidAt) {
-      — payée le {{ sheet.paidAt | date: 'd MMM y' }}.
-    }
-  </p>
-}
+  <div class="hx-layout">
+    <section class="hx-card hx-monthdetail" aria-labelledby="month-title">
+      @if (selected(); as card) {
+        <div class="hx-monthdetail-head">
+          <div class="hx-monthdetail-title">
+            <div class="hx-section-title">
+              <h2 id="month-title" class="hx-month">{{ monthName(card.key) }}</h2>
+              <p>{{ hint() }}</p>
+            </div>
+            <span class="hx-pill hx-pill-{{ card.state.tone }} big">{{ card.state.label }}</span>
+          </div>
+          @if (statement(); as s) {
+            @if (s.totalAmount > 0 || s.plannedSessions > 0) {
+              <div class="hx-ticks">
+                <span
+                  ><span class="hx-tick lg" [class.on]="!!s.teacherApprovedAt"
+                    ><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span
+                  >{{
+                    s.teacherApprovedAt
+                      ? 'Validé par vous le ' + (s.teacherApprovedAt | date: 'd MMM')
+                      : 'Pas encore validé par vous'
+                  }}</span
+                >
+                <span
+                  ><span class="hx-tick lg" [class.on]="!!s.directionApprovedAt"
+                    ><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span
+                  >{{
+                    s.directionApprovedAt
+                      ? 'Approuvé par la direction le ' + (s.directionApprovedAt | date: 'd MMM')
+                      : 'En attente de la direction'
+                  }}</span
+                >
+              </div>
+            }
+            @if (s.status === 'OPEN' && !card.future && (s.totalAmount > 0 || s.plannedSessions > 0)) {
+              <div class="hx-needsyou">
+                <span>Vérifiez vos séances de {{ monthLabel(card.key) }}, puis validez le mois.</span>
+                <a class="hx-btn hx-btn-primary" routerLink="/etats" [queryParams]="{ mois: card.key }"
+                  >Valider {{ monthLabel(card.key) }}
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </a>
+              </div>
+            }
+          }
+        </div>
+        @if (statement(); as s) {
+          @for (g of groups(); track g.id) {
+            <div class="hx-group" [class.empty]="g.lines.length === 0">
+              <button type="button" class="hx-group-head" [attr.aria-expanded]="!!open()[g.id]" (click)="toggle(g.id)">
+                <span class="hx-group-what">
+                  <span class="hx-group-name"
+                    ><span class="hx-swatch" [style.background]="g.colour" aria-hidden="true"></span>{{ g.label }}</span
+                  >
+                  <span class="hx-group-meta">
+                    <span class="hx-share" aria-hidden="true"
+                      ><span [style.width]="share(g.amount)" [style.background]="g.colour"></span
+                    ></span>
+                    <span class="hx-num">{{
+                      g.lines.length === 0 ? 'Aucune ce mois-ci' : g.quantity + (g.rate ? ' · ' + g.rate : '')
+                    }}</span>
+                  </span>
+                </span>
+                <span class="hx-group-amount hx-num">{{ g.amount | number: '1.3-3' }} <small>TND</small></span>
+                <svg class="hx-chevron" [class.open]="open()[g.id]" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+              @if (open()[g.id] && g.lines.length === 0) {
+                <div class="hx-group-body">
+                  <p class="hx-groupempty">{{ g.empty }}</p>
+                </div>
+              } @else if (open()[g.id]) {
+                <div class="hx-group-body">
+                  <div class="hx-scroll hx-linesbox">
+                    <div class="hx-linestable">
+                      <div class="hx-linegrid hx-thead" aria-hidden="true">
+                        <span>Date</span><span>Séance</span><span class="r">Quantité</span
+                        ><span class="r">Montant</span>
+                      </div>
+                      @for (l of g.lines; track $index) {
+                        <div class="hx-linegrid hx-linerow">
+                          <span class="hx-subtle nowrap">{{ dateOf(l.date) }}</span>
+                          <span class="hx-what">
+                            <span class="hx-linetitle">{{ l.title }}</span>
+                            <span class="hx-sub">{{ l.sub }}</span>
+                          </span>
+                          <span class="r hx-num nowrap">{{ l.quantity }}</span>
+                          <span class="r hx-price">
+                            @if (l.amount > 0) {
+                              <strong>{{ l.amount | number: '1.3-3' }}</strong>
+                              @if (l.note) {
+                                <small>{{ l.note }}</small>
+                              }
+                            } @else if (l.note) {
+                              <small
+                                class="hx-pricenote"
+                                [class.included]="l.note.startsWith('Inclus') || l.note.startsWith('Compris')"
+                                >{{ l.note }}</small
+                              >
+                            } @else {
+                              <strong>0,000</strong>
+                            }
+                          </span>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+          <div class="hx-total">
+            <span>Total de {{ monthLabel(card.key) }}</span>
+            <strong class="hx-num">{{ s.totalAmount | number: '1.3-3' }} <small>TND</small></strong>
+          </div>
+        } @else {
+          <p class="hx-loading">Chargement…</p>
+        }
+      }
+    </section>
 
-<div class="kpi-row">
-  <div class="kpi">
-    <span class="kpi-label">Gagné ce semestre, à ce jour</span>
-    <span class="kpi-value">{{ workTotal() | number: '1.3-3' }} TND</span>
-  </div>
-  <div class="kpi">
-    <span class="kpi-label">Heures payées</span>
-    <span class="kpi-value">{{ workHours() | number: '1.0-2' }} h</span>
-    <span class="kpi-hint">enseignement et surveillances</span>
+    <aside class="hx-side">
+      <section class="hx-card hx-sidecard" aria-labelledby="history-title">
+        <div class="hx-sidecard-title">
+          <h2 id="history-title">Historique des semestres</h2>
+          <p>Vos semestres passés restent consultables, mois par mois.</p>
+        </div>
+        <div class="hx-histlist">
+          @for (sem of semesters(); track sem.name) {
+            <button
+              type="button"
+              class="hx-histitem"
+              [class.on]="sem.name === semesterName(semester())"
+              [attr.aria-current]="sem.name === semesterName(semester())"
+              (click)="showSemesterOf(sem.name)"
+            >
+              <span
+                ><strong>{{ sem.name }}</strong
+                ><small class="hx-num">{{ sem.total | number: '1.3-3' }} TND</small></span
+              >
+              <span
+                class="hx-pill small hx-pill-{{
+                  sem.name === currentName ? 'info' : sem.months.length > 0 && sem.paid >= sem.total ? 'ok' : 'muted'
+                }}"
+                >{{
+                  sem.name === currentName
+                    ? 'En cours'
+                    : sem.months.length > 0 && sem.paid >= sem.total
+                      ? 'Payée'
+                      : 'Terminé'
+                }}</span
+              >
+            </button>
+          }
+        </div>
+      </section>
+
+      <section class="hx-card hx-sidecard" aria-labelledby="rule-title">
+        <div class="hx-rulehead">
+          <h2 id="rule-title">Comment vous êtes payé</h2>
+          <span class="hx-badge">{{ permanent() ? 'Permanent' : 'Vacataire' }}</span>
+        </div>
+        <ul class="hx-rules">
+          @for (r of rules(); track r) {
+            <li>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>{{ r }}
+            </li>
+          }
+        </ul>
+        <div class="hx-divider" aria-hidden="true"></div>
+        <ol class="hx-rulesteps">
+          <li><span aria-hidden="true">1</span>Vous validez chaque mois</li>
+          <li><span aria-hidden="true">2</span>La direction l'approuve</li>
+          <li><span aria-hidden="true">3</span>En fin de semestre, les mois approuvés sont payés</li>
+        </ol>
+      </section>
+    </aside>
   </div>
 </div>
-
-<section class="panel" aria-labelledby="work-title">
-  <div class="panel-head">
-    <h2 id="work-title">Mon travail payé ce semestre</h2>
-  </div>
-  @if (work().length === 0) {
-    <p class="panel-body edu-muted">Rien à payer pour l'instant ce semestre.</p>
-  } @else {
-    <div class="table-scroll">
-      <table class="data">
-        <thead>
-          <tr>
-            <th scope="col">Date</th>
-            <th scope="col">Travail</th>
-            <th scope="col" class="num">Quantité</th>
-            <th scope="col" class="num">Tarif</th>
-            <th scope="col" class="num">Montant</th>
-          </tr>
-        </thead>
-        @for (group of linesByKind(work()); track group.kind) {
-          <tbody>
-            <tr>
-              <th scope="rowgroup" colspan="2">{{ kinds[group.kind].label }}</th>
-              <td class="num">
-                <strong>{{ group.quantity | number: '1.0-2' }} {{ unit(group.kind, group.quantity) }}</strong>
-              </td>
-              <td></td>
-              <td class="num">
-                <strong>{{ group.amount | number: '1.3-3' }}</strong>
-              </td>
-            </tr>
-            @for (line of group.lines; track line.sourceId) {
-              <tr>
-                <td>{{ line.workDate | date: 'EEE d MMM' }}</td>
-                <td>{{ line.label ?? kinds[line.kind].label }}</td>
-                <td class="num">{{ line.quantity | number: '1.0-2' }}</td>
-                <td class="num">{{ line.rate === null ? '—' : (line.rate | number: '1.3-3') }}</td>
-                <td class="num">{{ line.amount | number: '1.3-3' }}</td>
-              </tr>
-            }
-          </tbody>
-        }
-      </table>
-    </div>
-  }
-</section>

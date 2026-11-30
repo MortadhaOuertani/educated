@@ -1,318 +1,829 @@
-<header class="page-head">
-  <div class="page-head-text">
-    <h1>États de réalisation</h1>
-    <p>
-      Chaque mois, vérifiez votre travail : validez le mois, ou signalez les lignes fausses. Seuls les mois approuvés
-      par la direction sont payés à la fin du semestre.
-    </p>
-  </div>
-</header>
-
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-@if (notice()) {
-  <p class="edu-success" role="status">{{ notice() }}</p>
-}
-
-<div class="period-bar semester-bar">
-  <button type="button" class="btn btn-sm btn-secondary" (click)="stepSemester(-1)" aria-label="Semestre précédent">
-    <edu-icon name="chevron-left" />
-  </button>
-  <strong class="semester-name">{{ semesterName(month()) }}</strong>
-  <button type="button" class="btn btn-sm btn-secondary" (click)="stepSemester(1)" aria-label="Semestre suivant">
-    <edu-icon name="chevron-right" />
-  </button>
-  <div class="semester-months" role="radiogroup" aria-label="Mois du semestre">
-    @for (m of months(); track m) {
-      <button
-        type="button"
-        class="chip-toggle"
-        role="radio"
-        [attr.aria-checked]="month() === m"
-        [class.on]="month() === m"
-        [class.chip-now]="isCurrent(m)"
-        (click)="choose(m)"
-      >
-        {{ shortMonth(m) }}
-        @if (stateOf(m); as st) {
-          <span class="chip-count" [attr.aria-label]="statuses[st.status].label">{{
-            st.status === 'APPROVED' ? '✓' : st.status === 'CLAIMED' ? '!' : st.status === 'TEACHER_APPROVED' ? '…' : ''
-          }}</span>
-        }
+<div class="hx">
+  <header class="hx-header">
+    <div class="hx-title">
+      <h1>États de réalisation</h1>
+      <p>
+        {{
+          view() === 'month'
+            ? 'Chaque mois, vérifiez votre travail puis validez-le.'
+            : 'Tous vos mois travaillés, leur état et leur paiement.'
+        }}
+      </p>
+    </div>
+    <nav class="hx-seg" aria-label="Affichage">
+      <button type="button" [attr.aria-current]="view() === 'month' ? 'page' : null" (click)="show('month')">
+        Par mois
       </button>
-    }
-  </div>
-</div>
+      <button type="button" [attr.aria-current]="view() === 'history' ? 'page' : null" (click)="show('history')">
+        Historique
+      </button>
+    </nav>
+  </header>
 
-@if (statement(); as s) {
-  <section class="panel" aria-labelledby="month-title">
-    <div class="panel-head">
-      <h2 id="month-title">{{ monthName(month()) }}</h2>
-      <span class="badge {{ statuses[s.status].badge }}">{{ statuses[s.status].label }}</span>
-    </div>
-    <p class="panel-body">{{ help(s.status, started()) }}</p>
-    @if (s.directionComment) {
-      <p class="panel-body modal-note">Commentaire de la direction : {{ s.directionComment }}</p>
-    }
-  </section>
-
-  <div class="kpi-row">
-    <div class="kpi">
-      <span class="kpi-label">Total du mois</span>
-      <span class="kpi-value">{{ s.totalAmount | number: '1.3-3' }} DT</span>
-    </div>
-    <div class="kpi">
-      <span class="kpi-label">Séances</span>
-      <span class="kpi-value">{{ s.plannedSessions }}</span>
-      <span class="kpi-hint">{{ s.absences }} absence{{ s.absences > 1 ? 's' : '' }}</span>
-    </div>
-    <div class="kpi">
-      <span class="kpi-label">Heures comptées</span>
-      <span class="kpi-value">{{ s.countedHours | number: '1.2-2' }} h</span>
-    </div>
-    <div class="kpi">
-      <span class="kpi-label">Surveillances</span>
-      <span class="kpi-value">{{ s.plannedInvigilations }}</span>
-      <span class="kpi-hint">{{ s.invigilationHours | number: '1.2-2' }} h</span>
-    </div>
-  </div>
-
-  <section class="panel" aria-labelledby="sessions-title">
-    <div class="panel-head">
-      <h2 id="sessions-title">Mes séances</h2>
-    </div>
-    @if (s.sessions.length === 0) {
-      <p class="panel-body edu-muted">Aucune séance ce mois-ci.</p>
-    } @else {
-      <div class="table-scroll">
-        <table class="data">
-          <thead>
-            <tr>
-              <th scope="col">Séance</th>
-              <th scope="col">Matière · classe</th>
-              <th scope="col">Présence</th>
-              <th scope="col" class="num">Durée comptée</th>
-              <th scope="col" class="num">Montant</th>
-              <th scope="col">{{ open() ? 'Signaler' : 'Réclamation' }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (l of s.sessions; track l.sessionId) {
-              <tr>
-                <td>
-                  {{ l.date | date: 'EEE d MMM' }}<br /><span class="edu-muted"
-                    >{{ time(l.startTime) }} – {{ time(l.endTime) }}</span
-                  >
-                </td>
-                <td>
-                  {{ l.subject ?? '—' }}<br /><span class="edu-muted">{{ l.classCode }}</span>
-                  @if (isFlagged('TEACHING', l.sessionId)) {
-                    <label class="visually-hidden" [for]="'claim-' + l.sessionId">Ce qui ne va pas</label>
-                    <input
-                      [id]="'claim-' + l.sessionId"
-                      type="text"
-                      maxlength="1000"
-                      placeholder="Ce qui ne va pas (ex. séance de 2 h, pas 1 h 30)"
-                      [ngModel]="flagText('TEACHING', l.sessionId)"
-                      (ngModelChange)="setFlag('TEACHING', l.sessionId, $event)"
-                    />
-                  }
-                </td>
-                <td>
-                  {{ l.presence ? (presence[l.presence] ?? l.presence) : 'Pas d’appel' }}
-                  @if (l.absenceType) {
-                    <br /><span class="edu-muted">{{ l.absenceType }}</span>
-                  }
-                </td>
-                <td class="num">
-                  {{ minutes(l.countedMinutes) }}
-                  @if (l.corrected) {
-                    <br /><span class="edu-muted">corrigée par l'administration</span>
-                  }
-                </td>
-                <td class="num">
-                  {{ l.amount !== null ? (l.amount | number: '1.3-3') : '—' }}
-                  @if (l.payNote) {
-                    <br /><span class="edu-muted">{{ l.payNote }}</span>
-                  }
-                </td>
-                <td>
-                  @if (open()) {
-                    <label>
-                      <input
-                        type="checkbox"
-                        [checked]="isFlagged('TEACHING', l.sessionId)"
-                        (change)="toggle('TEACHING', l.sessionId)"
-                      />
-                      <span class="visually-hidden">Signaler la séance du {{ l.date | date: 'd MMM' }}</span>
-                    </label>
-                  } @else if (l.claimComment) {
-                    <span class="badge badge-danger">Signalée</span>
-                    <br /><span class="edu-muted">« {{ l.claimComment }} »</span>
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
-  </section>
-
-  @if (s.invigilations.length > 0) {
-    <section class="panel" aria-labelledby="invigilations-title">
-      <div class="panel-head">
-        <h2 id="invigilations-title">Mes surveillances</h2>
-      </div>
-      <div class="table-scroll">
-        <table class="data">
-          <thead>
-            <tr>
-              <th scope="col">Examen</th>
-              <th scope="col">Matière</th>
-              <th scope="col" class="num">Durée comptée</th>
-              <th scope="col" class="num">Montant</th>
-              <th scope="col">{{ open() ? 'Signaler' : 'Réclamation' }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (l of s.invigilations; track l.invigilationId) {
-              <tr>
-                <td>
-                  {{ l.date | date: 'EEE d MMM' }}
-                  @if (l.startTime) {
-                    <br /><span class="edu-muted">{{ time(l.startTime) }} – {{ time(l.endTime) }}</span>
-                  }
-                </td>
-                <td>
-                  {{ l.subject ?? '—' }}
-                  @if (isFlagged('INVIGILATION', l.invigilationId)) {
-                    <label class="visually-hidden" [for]="'claim-i-' + l.invigilationId">Ce qui ne va pas</label>
-                    <input
-                      [id]="'claim-i-' + l.invigilationId"
-                      type="text"
-                      maxlength="1000"
-                      placeholder="Ce qui ne va pas"
-                      [ngModel]="flagText('INVIGILATION', l.invigilationId)"
-                      (ngModelChange)="setFlag('INVIGILATION', l.invigilationId, $event)"
-                    />
-                  }
-                </td>
-                <td class="num">{{ minutes(l.countedMinutes) }}</td>
-                <td class="num">
-                  {{ l.amount !== null ? (l.amount | number: '1.3-3') : '—' }}
-                  @if (l.payNote) {
-                    <br /><span class="edu-muted">{{ l.payNote }}</span>
-                  }
-                </td>
-                <td>
-                  @if (open()) {
-                    <label>
-                      <input
-                        type="checkbox"
-                        [checked]="isFlagged('INVIGILATION', l.invigilationId)"
-                        (change)="toggle('INVIGILATION', l.invigilationId)"
-                      />
-                      <span class="visually-hidden">Signaler la surveillance du {{ l.date | date: 'd MMM' }}</span>
-                    </label>
-                  } @else if (l.claimComment) {
-                    <span class="badge badge-danger">Signalée</span>
-                    <br /><span class="edu-muted">« {{ l.claimComment }} »</span>
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
+  @if (error()) {
+    <p class="edu-error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="hx-banner hx-banner-ok" role="status">
+      <span class="hx-check" aria-hidden="true"
+        ><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span
+      >{{ notice() }}
+    </p>
   }
 
-  @if (s.supervisions.length > 0 || s.defenses.length > 0) {
-    <section class="panel" aria-labelledby="internships-title">
-      <div class="panel-head">
-        <h2 id="internships-title">Stages</h2>
+  @if (view() === 'month') {
+    <!-- ======================= Par mois ======================= -->
+    <div class="hx-row">
+      <div class="hx-semswitch" role="group" aria-label="Semestre">
+        <button type="button" class="hx-arrow" aria-label="Semestre précédent" (click)="stepSemester(-1)">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></svg>
+        </button>
+        <span class="hx-semswitch-name">{{ semesterName(month()) }}</span>
+        <button type="button" class="hx-arrow" aria-label="Semestre suivant" (click)="stepSemester(1)">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg>
+        </button>
       </div>
-      <div class="table-scroll">
-        <table class="data">
-          <thead>
-            <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Travail</th>
-              <th scope="col" class="num">Montant</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (l of s.supervisions; track l.internshipId) {
-              <tr>
-                <td>{{ l.approvedOn | date: 'd MMM' }}</td>
-                <td>Encadrement PFE : {{ l.title }} ({{ l.studentName }})</td>
-                <td class="num">
-                  {{ l.amount | number: '1.3-3' }}
-                  @if (l.payNote) {
-                    <br /><span class="edu-muted">{{ l.payNote }}</span>
-                  }
-                </td>
-              </tr>
-            }
-            @for (l of s.defenses; track l.defenseId) {
-              <tr>
-                <td>{{ l.date | date: 'd MMM' }}</td>
-                <td>{{ seats[l.role] ?? l.role }} : {{ l.title }}</td>
-                <td class="num">
-                  {{ l.amount | number: '1.3-3' }}
-                  @if (l.payNote) {
-                    <br /><span class="edu-muted">{{ l.payNote }}</span>
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
+      <div class="hx-pills" role="radiogroup" aria-label="Mois du semestre">
+        @for (m of months(); track m) {
+          <button
+            type="button"
+            class="hx-monthpill"
+            role="radio"
+            [attr.aria-checked]="month() === m"
+            [attr.aria-label]="pillLabel(m)"
+            [class.on]="month() === m"
+            [class.future]="isFuture(m)"
+            [disabled]="isFuture(m)"
+            (click)="choose(m)"
+          >
+            <span class="hx-dot hx-dot-{{ dotOf(m) }}" aria-hidden="true"></span>{{ shortMonth(m) }}
+          </button>
+        }
       </div>
-    </section>
-  }
+    </div>
 
-  @if (open()) {
-    <section class="panel" aria-labelledby="answer-title">
-      <div class="panel-head">
-        <h2 id="answer-title">Ma réponse</h2>
-      </div>
-      <div class="panel-body form">
-        <div class="field field-wide">
-          <label for="teacher-comment">Commentaire (facultatif)</label>
-          <textarea id="teacher-comment" rows="3" maxlength="4000" [(ngModel)]="comment"></textarea>
-        </div>
-        <div class="page-actions">
-          @if (flagCount() === 0) {
-            <button type="button" class="btn" [disabled]="sending()" (click)="approve()">
-              Tout est correct, je valide le mois
-            </button>
-          } @else {
-            <button type="button" class="btn" [disabled]="sending() || !flagsComplete()" (click)="claim()">
-              Envoyer ma réclamation ({{ flagCount() }} ligne{{ flagCount() > 1 ? 's' : '' }})
-            </button>
-            @if (!flagsComplete()) {
-              <span class="kpi-hint">Écrivez ce qui ne va pas sur chaque ligne signalée.</span>
+    @if (statement(); as s) {
+      <section class="hx-card hx-monthhead" aria-labelledby="month-title">
+        <div class="hx-monthhead-text">
+          <div class="hx-inline">
+            <h2 id="month-title">{{ title() }}</h2>
+            <span class="hx-pill hx-pill-{{ state[s.status].tone }}"
+              ><span class="hx-dot hx-dot-{{ state[s.status].tone }}" aria-hidden="true"></span
+              >{{ state[s.status].label }}</span
+            >
+            @if (summary(); as sum) {
+              @if (sum.payment) {
+                <span class="hx-pill hx-pill-{{ pay(sum).tone }}">{{ pay(sum).label }}</span>
+              }
             }
+          </div>
+          <p>{{ help(s.status, started()) }}</p>
+          @if (s.directionComment) {
+            <p class="hx-note">Commentaire de la direction : {{ s.directionComment }}</p>
           }
         </div>
+        <ol class="hx-steps" aria-label="Étapes du mois">
+          @for (label of steps; track label; let i = $index; let last = $last) {
+            <li class="hx-step" [class.on]="i === step()" [class.done]="i < step()">
+              <span aria-hidden="true">{{ i < step() ? '✓' : i + 1 }}</span
+              >{{ label }}
+            </li>
+            @if (!last) {
+              <li class="hx-step-sep" aria-hidden="true"></li>
+            }
+          }
+        </ol>
+      </section>
+
+      <div class="hx-kpis">
+        <div class="hx-kpi">
+          <span class="hx-kpi-label">Total du mois</span>
+          <span class="hx-kpi-value">{{ s.totalAmount | number: '1.3-3' }} <small>TND</small></span>
+          <span class="hx-kpi-hint">{{
+            summary()?.payment ? pay(summary()!).label : 'Payé une fois le mois approuvé'
+          }}</span>
+        </div>
+        <div class="hx-kpi">
+          <span class="hx-kpi-label">Séances</span>
+          <span class="hx-kpi-value">{{ s.plannedSessions }}</span>
+          <span class="hx-kpi-hint"
+            >{{ s.plannedSessions - s.absences }} faites · {{ s.absences }} absence{{ s.absences > 1 ? 's' : '' }}</span
+          >
+        </div>
+        <div class="hx-kpi">
+          <span class="hx-kpi-label">Heures comptées</span>
+          <span class="hx-kpi-value">{{ s.countedHours | number: '1.0-2' }} <small>h</small></span>
+          @if (s.chargeHours) {
+            <span class="hx-kpi-hint">Charge du semestre : {{ minutes(s.chargeDone) }} / {{ s.chargeHours }} h</span>
+            <span class="hx-bar" aria-hidden="true"
+              ><span [style.width.%]="s.chargeDone >= s.chargeHours ? 100 : (s.chargeDone / s.chargeHours) * 100"></span
+            ></span>
+          } @else {
+            <span class="hx-kpi-hint">Cours uniquement</span>
+          }
+        </div>
+        <div class="hx-kpi">
+          <span class="hx-kpi-label">Surveillances et stages</span>
+          <span class="hx-kpi-value">{{
+            s.plannedInvigilations + s.supervision.count + s.juryMember.count + s.juryPresident.count + s.reporter.count
+          }}</span>
+          <span class="hx-kpi-hint">{{ works() }}</span>
+        </div>
+      </div>
+
+      <section class="hx-card hx-work" aria-labelledby="lines-title">
+        <div class="hx-work-top">
+          <div class="hx-work-titlebar">
+            <h2 id="lines-title">Mon travail du mois</h2>
+            <div class="hx-tabs" role="tablist" aria-label="Type de travail">
+              @for (k of kindTabs; track k.id) {
+                <button type="button" role="tab" [attr.aria-selected]="kind() === k.id" (click)="kind.set(k.id)">
+                  {{ k.label }}<span class="hx-count">{{ counts()[k.id] }}</span>
+                </button>
+              }
+            </div>
+          </div>
+          <div class="hx-filters">
+            <label class="hx-search">
+              <span class="visually-hidden">Rechercher</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" />
+              </svg>
+              <input
+                type="search"
+                [ngModel]="query()"
+                (ngModelChange)="query.set($event)"
+                placeholder="Matière, classe ou salle"
+              />
+            </label>
+            <label>
+              <span class="visually-hidden">Classe</span>
+              <select [ngModel]="classCode()" (ngModelChange)="classCode.set($event)">
+                <option value="all">Toutes les classes</option>
+                @for (c of classes(); track c) {
+                  <option [value]="c">{{ c }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              <span class="visually-hidden">Présence</span>
+              <select [ngModel]="presence()" (ngModelChange)="presence.set($event)">
+                <option value="all">Toute présence</option>
+                <option value="Présent">Présent</option>
+                <option value="Absent">Absent</option>
+                <option value="À venir">À venir</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              class="hx-chip hx-chip-square"
+              [class.danger]="onlyFlagged()"
+              [attr.aria-pressed]="onlyFlagged()"
+              (click)="onlyFlagged.set(!onlyFlagged())"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
+              Signalées ({{ flagCount() + s.claims }})
+            </button>
+          </div>
+          <div class="hx-result">
+            <span>{{
+              shown().length === rows().length
+                ? rows().length + ' ligne' + (rows().length > 1 ? 's' : '') + ' ce mois-ci'
+                : shown().length + ' ligne' + (shown().length > 1 ? 's' : '') + ' sur ' + rows().length
+            }}</span>
+            @if (filtered()) {
+              <button type="button" class="hx-ghost" (click)="clearFilters()">Effacer les filtres</button>
+            }
+          </div>
+        </div>
+
+        <div class="hx-scroll">
+          <div class="hx-worktable">
+            <div class="hx-workgrid hx-thead" aria-hidden="true">
+              <span>Date</span>
+              <span>Travail</span>
+              <span>Présence</span>
+              <span class="r">Durée</span>
+              <span class="r">Montant</span>
+              <span class="r">Vérification</span>
+            </div>
+            @if (rows().length === 0) {
+              <div class="hx-empty">
+                <strong>Aucune séance ce mois-ci</strong>
+                <span>Rien à payer pour ce mois.</span>
+              </div>
+            } @else if (shown().length === 0) {
+              <div class="hx-empty">
+                <strong>Aucune ligne ne correspond</strong>
+                <span>Changez la recherche ou effacez les filtres.</span>
+              </div>
+            }
+            @for (w of weeks(); track w.label) {
+              <div class="hx-week">
+                <span>{{ w.label }}</span>
+                <span
+                  >{{ w.rows.length }} ligne{{ w.rows.length > 1 ? 's' : '' }} ·
+                  {{ w.total | number: '1.3-3' }} TND</span
+                >
+              </div>
+              @for (r of w.rows; track r.key) {
+                <div class="hx-line" [class.flagged]="isFlagged(r) || !!r.claimComment">
+                  <div class="hx-workgrid">
+                    <span class="hx-date"
+                      ><small>{{ dayOf(r).weekday }}</small
+                      ><strong>{{ dayOf(r).day }}</strong></span
+                    >
+                    <span class="hx-what">
+                      <span class="hx-what-title"
+                        ><strong>{{ r.title }}</strong
+                        ><span class="hx-tag {{ kinds[r.kind].tag }}">{{ kinds[r.kind].label }}</span></span
+                      >
+                      <span class="hx-sub">{{ r.sub }}</span>
+                    </span>
+                    <span class="hx-presence">
+                      <span
+                        class="hx-pres hx-pres-{{
+                          r.presence === 'Présent' ? 'ok' : r.presence === 'Absent' ? 'bad' : 'none'
+                        }}"
+                        >{{ r.presence }}</span
+                      >
+                      @if (r.presenceNote) {
+                        <small>{{ r.presenceNote }}</small>
+                      }
+                    </span>
+                    <span class="r hx-num">{{ r.duration }}</span>
+                    <span class="r hx-price">
+                      @if (r.amount > 0) {
+                        <strong>{{ r.amount | number: '1.3-3' }}</strong>
+                        @if (r.note) {
+                          <small>{{ r.note }}</small>
+                        }
+                      } @else if (r.note) {
+                        <small
+                          class="hx-pricenote"
+                          [class.included]="r.note.startsWith('Inclus') || r.note.startsWith('Compris')"
+                          >{{ r.note }}</small
+                        >
+                      } @else {
+                        <span class="hx-num">0,000</span>
+                      }
+                    </span>
+                    <span class="r">
+                      @if (open()) {
+                        @if (isFlagged(r)) {
+                          <button type="button" class="hx-flag on" aria-pressed="true" (click)="startFlag(r)">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
+                            Signalée
+                          </button>
+                        } @else {
+                          <button type="button" class="hx-flag" aria-pressed="false" (click)="startFlag(r)">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
+                            Signaler
+                          </button>
+                        }
+                      } @else if (r.claimComment) {
+                        <span class="hx-pill hx-pill-bad">Signalée</span>
+                      }
+                    </span>
+                  </div>
+                  @if (flagOf(r); as f) {
+                    <div class="hx-flagnote">
+                      <div>
+                        <span>
+                          @if (f.reason) {
+                            <span class="hx-reason">{{ f.reason }}</span>
+                          }
+                          « {{ f.comment }} »
+                        </span>
+                        <span>
+                          <button type="button" class="hx-ghost" (click)="startFlag(r)">Modifier</button>
+                          <button type="button" class="hx-ghost muted" (click)="removeFlag(r)">Retirer</button>
+                        </span>
+                      </div>
+                    </div>
+                  } @else if (r.claimComment) {
+                    <div class="hx-flagnote">
+                      <div>
+                        <span>Votre réclamation : « {{ r.claimComment }} »</span>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            }
+          </div>
+        </div>
+      </section>
+
+      <section class="hx-card hx-answer" aria-labelledby="answer-title">
+        <div class="hx-answer-top">
+          <div class="hx-answer-text">
+            <h2 id="answer-title">Ma réponse pour {{ monthName(month()).split(' ')[0] }}</h2>
+            <p>
+              @switch (s.status) {
+                @case ('OPEN') {
+                  {{
+                    !started()
+                      ? 'Vous répondrez une fois le mois commencé.'
+                      : answerCount() === 0
+                        ? 'Si tout est juste, validez. Sinon, signalez une ligne ou un problème sur le mois.'
+                        : 'Vos signalements partent ensemble. L’administration corrige puis vous renvoie le mois.'
+                  }}
+                }
+                @case ('CLAIMED') {
+                  Réclamation envoyée : l'administration corrige et vous renverra le mois.
+                }
+                @case ('TEACHER_APPROVED') {
+                  Validé le {{ s.teacherApprovedAt | date: 'dd/MM/yyyy' }}. Vous pouvez le désapprouver tant que la
+                  direction ne l'a pas approuvé.
+                }
+                @case ('APPROVED') {
+                  Approuvé par la direction le {{ s.directionApprovedAt | date: 'dd/MM/yyyy' }} : plus rien à faire.
+                }
+              }
+            </p>
+          </div>
+          <div class="hx-actions">
+            @if (open()) {
+              <button
+                type="button"
+                class="hx-btn hx-btn-ghost"
+                [attr.aria-expanded]="commentOpen()"
+                (click)="commentOpen.set(!commentOpen())"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z" />
+                </svg>
+                Ajouter un commentaire
+              </button>
+              <button type="button" class="hx-btn hx-btn-dangersoft" aria-haspopup="dialog" (click)="startFlag(null)">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path
+                    d="M12 8v5M12 16.5h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
+                  />
+                </svg>
+                Signaler un problème sur le mois
+              </button>
+              @if (answerCount() === 0) {
+                <button type="button" class="hx-btn hx-btn-primary" [disabled]="sending()" (click)="approve()">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
+                  Tout est correct, je valide {{ monthName(month()).split(' ')[0] }}
+                </button>
+              } @else {
+                <button type="button" class="hx-btn hx-btn-danger" [disabled]="sending()" (click)="claim()">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
+                  Envoyer ma réclamation ({{ answerCount() }} signalement{{ answerCount() > 1 ? 's' : '' }})
+                </button>
+              }
+            } @else if (s.status === 'TEACHER_APPROVED') {
+              <button type="button" class="hx-btn hx-btn-ghost" [disabled]="sending()" (click)="withdraw()">
+                Désapprouver le mois
+              </button>
+            }
+          </div>
+        </div>
+        @if (open() && commentOpen()) {
+          <div class="hx-field">
+            <label for="teacher-comment">Commentaire pour la direction (facultatif)</label>
+            <textarea
+              id="teacher-comment"
+              rows="3"
+              maxlength="3000"
+              [(ngModel)]="comment"
+              placeholder="Ex. la séance du 13 nov. a été rattrapée le 20."
+            ></textarea>
+          </div>
+        }
+        @if (issues().length > 0) {
+          <div class="hx-issues">
+            <span class="hx-issues-head">Problèmes signalés sur le mois</span>
+            @for (is of issues(); track $index) {
+              <div class="hx-issue">
+                <span>
+                  <span class="hx-reason">{{ is.reason ?? 'Autre' }}</span>
+                  « {{ is.comment }} »
+                </span>
+                <button type="button" class="hx-ghost muted" (click)="removeIssue($index)">Retirer</button>
+              </div>
+            }
+          </div>
+        }
+        @if (!open() && s.teacherComment) {
+          <p class="hx-note">Votre commentaire : {{ s.teacherComment }}</p>
+        }
+      </section>
+    } @else if (!error()) {
+      <p class="hx-loading">Chargement…</p>
+    }
+
+    @if (flagging(); as f) {
+      <div class="hx-overlay">
+        <div
+          class="hx-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="flag-title"
+          tabindex="-1"
+          (keydown.escape)="flagging.set(null)"
+        >
+          <div class="hx-dialog-head">
+            <span class="hx-dialog-icon danger" aria-hidden="true"
+              ><svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg
+            ></span>
+            <div>
+              <h2 id="flag-title">
+                {{
+                  f.key
+                    ? flags()[f.key]
+                      ? 'Modifier le signalement'
+                      : 'Signaler cette ligne'
+                    : 'Signaler un problème sur ' + monthName(month()).split(' ')[0]
+                }}
+              </h2>
+              <p>
+                {{
+                  f.key
+                    ? 'Dites ce qui est faux. L’administration corrigera la ligne et vous renverra le mois.'
+                    : 'Il manque quelque chose ou le total est faux ? Par exemple un jury PFE, une surveillance ou une séance rattrapée.'
+                }}
+              </p>
+            </div>
+            <button type="button" class="hx-close" aria-label="Fermer" (click)="flagging.set(null)">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            </button>
+          </div>
+          <div class="hx-dialog-body">
+            @if (flaggedRow(f); as r) {
+              <div class="hx-flagline">
+                <span class="hx-date small"
+                  ><small>{{ dayOf(r).weekday }}</small
+                  ><strong>{{ dayOf(r).day }}</strong></span
+                >
+                <span class="hx-what">
+                  <strong>{{ r.title }}</strong>
+                  <span class="hx-sub">{{ r.sub }}</span>
+                </span>
+                <strong class="hx-num">{{ r.amount > 0 ? (r.amount | number: '1.3-3') + ' TND' : '0,000 TND' }}</strong>
+              </div>
+            }
+            <fieldset class="hx-reasons">
+              <legend>{{ f.key ? 'Le problème (facultatif)' : 'Ce qui manque ou est faux (facultatif)' }}</legend>
+              <div>
+                @for (reason of reasonsOf(f); track reason) {
+                  <button
+                    type="button"
+                    class="hx-chip"
+                    [class.danger]="f.reason === reason"
+                    [attr.aria-pressed]="f.reason === reason"
+                    (click)="setReason(reason)"
+                  >
+                    {{ reason }}
+                  </button>
+                }
+              </div>
+            </fieldset>
+            <div class="hx-field">
+              <label for="flag-comment"
+                >{{ f.key ? 'Pourquoi signalez-vous cette ligne ?' : 'Décrivez le problème' }}
+                <span aria-hidden="true" class="hx-required">*</span></label
+              >
+              <textarea
+                id="flag-comment"
+                rows="4"
+                maxlength="900"
+                required
+                [ngModel]="f.comment"
+                (ngModelChange)="setFlagComment($event)"
+                [placeholder]="
+                  f.key ? 'Ex. la séance a duré 2 h, pas 1 h 30.' : 'Ex. jury de soutenance du 27 nov., salle A12.'
+                "
+              ></textarea>
+              <small>Envoyé à l'administration avec votre réclamation.</small>
+            </div>
+          </div>
+          <div class="hx-dialog-foot">
+            <button type="button" class="hx-btn hx-btn-ghost" (click)="flagging.set(null)">Annuler</button>
+            <button type="button" class="hx-btn hx-btn-danger" [disabled]="!f.comment.trim()" (click)="saveFlag()">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
+              Signaler
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+  } @else {
+    <!-- ======================= Historique ======================= -->
+    <div class="hx-kpis hx-kpis-3">
+      <div class="hx-kpi">
+        <div class="hx-kpi-head">
+          <span class="hx-icon hx-icon-ok" aria-hidden="true"
+            ><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg
+          ></span>
+          <span class="hx-kpi-label">Déjà payé</span>
+        </div>
+        <span class="hx-kpi-value">{{ paidTotal() | number: '1.3-3' }} <small>TND</small></span>
+        <span class="hx-kpi-hint">Sur {{ semesters().length }} semestre{{ semesters().length > 1 ? 's' : '' }}</span>
+      </div>
+      <div class="hx-kpi">
+        <div class="hx-kpi-head">
+          <span class="hx-icon hx-icon-info" aria-hidden="true"
+            ><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0" /></svg
+          ></span>
+          <span class="hx-kpi-label">À payer</span>
+        </div>
+        <span class="hx-kpi-value">{{ toPayTotal() | number: '1.3-3' }} <small>TND</small></span>
+        <span class="hx-kpi-hint">Mois approuvés, payés en fin de semestre</span>
+      </div>
+      <div class="hx-kpi hx-kpi-warn">
+        <div class="hx-kpi-head">
+          <span class="hx-icon hx-icon-warn" aria-hidden="true"
+            ><svg viewBox="0 0 24 24">
+              <path
+                d="M12 8v5M12 16.5h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
+              /></svg
+          ></span>
+          <span class="hx-kpi-label">Mois à vérifier</span>
+        </div>
+        <span class="hx-kpi-value">{{ toCheck().length }}</span>
+        @if (toCheck().length > 0) {
+          <button type="button" class="hx-link" (click)="openMonth(toCheck()[toCheck().length - 1])">
+            Vérifier mois par mois
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </button>
+        } @else {
+          <span class="hx-kpi-hint">Tout est à jour</span>
+        }
+      </div>
+    </div>
+
+    <section class="hx-card hx-filtercard" aria-label="Filtres">
+      <div class="hx-filters">
+        <label class="hx-search">
+          <span class="visually-hidden">Rechercher un mois</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" />
+          </svg>
+          <input
+            type="search"
+            [ngModel]="historyQuery()"
+            (ngModelChange)="historyQuery.set($event)"
+            placeholder="Rechercher un mois (ex. mars)"
+          />
+        </label>
+        <label>
+          <span class="visually-hidden">Semestre</span>
+          <select [ngModel]="historySemester()" (ngModelChange)="historySemester.set($event)">
+            <option value="all">Tous les semestres</option>
+            @for (sem of semesters(); track sem.name) {
+              <option [value]="sem.name">{{ sem.name }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          <span class="visually-hidden">Paiement</span>
+          <select [ngModel]="historyPayment()" (ngModelChange)="historyPayment.set($event)">
+            <option value="all">Tout paiement</option>
+            <option value="paid">Payé</option>
+            <option value="toPay">À payer en fin de semestre</option>
+            <option value="none">Pas encore approuvé</option>
+          </select>
+        </label>
+      </div>
+      <div class="hx-result">
+        <div class="hx-chips" role="group" aria-label="État du mois">
+          @for (c of stateChips(); track c.id) {
+            <button
+              type="button"
+              class="hx-chip hx-chip-state"
+              [class.on]="historyState() === c.id"
+              [attr.aria-pressed]="historyState() === c.id"
+              (click)="historyState.set(c.id)"
+            >
+              <span class="hx-dot hx-dot-{{ c.tone }}" aria-hidden="true"></span>{{ c.label }}
+              <span class="hx-chip-count">{{ c.count }}</span>
+            </button>
+          }
+        </div>
+        <span class="hx-result-right">
+          {{
+            historyFiltered()
+              ? shownMonths() + ' mois sur ' + (history()?.length ?? 0)
+              : (history()?.length ?? 0) + ' mois au total'
+          }}
+          @if (historyFiltered()) {
+            <button type="button" class="hx-ghost" (click)="clearHistoryFilters()">Effacer les filtres</button>
+          }
+        </span>
       </div>
     </section>
-  } @else {
-    @if (s.teacherComment) {
-      <p class="modal-note">Votre commentaire : {{ s.teacherComment }}</p>
+
+    @if (history() === null) {
+      <p class="hx-loading">Chargement…</p>
+    } @else if (semesters().length === 0) {
+      <div class="hx-nores">
+        <strong>Aucun mois travaillé pour l'instant</strong>
+      </div>
+    } @else if (shownSemesters().length === 0) {
+      <div class="hx-nores">
+        <strong>Aucun mois ne correspond</strong>
+        <span>Essayez un autre filtre.</span>
+        <button type="button" class="hx-btn hx-btn-ghost" (click)="clearHistoryFilters()">Effacer les filtres</button>
+      </div>
     }
-    @if (s.status === 'TEACHER_APPROVED') {
-      <div class="page-actions">
-        <button type="button" class="btn btn-secondary" [disabled]="sending()" (click)="withdraw()">
-          Désapprouver le mois
+    @for (sem of shownSemesters(); track sem.name) {
+      <section class="hx-card hx-sem" [attr.aria-label]="sem.name">
+        <button
+          type="button"
+          class="hx-sem-head"
+          [attr.aria-expanded]="!closed()[sem.name]"
+          (click)="toggleSemester(sem.name)"
+        >
+          <span class="hx-sem-name">
+            <svg aria-hidden="true" viewBox="0 0 24 24" [class.open]="!closed()[sem.name]">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+            <span>
+              <span class="hx-inline">
+                <strong>{{ sem.name }}</strong>
+                <span class="hx-pill hx-pill-{{ semesterStatus(sem.name, sem.months).tone }}">{{
+                  semesterStatus(sem.name, sem.months).label
+                }}</span>
+              </span>
+              <small
+                >{{ semesterRange(keyOf(sem.months[0])) }} · {{ sem.months.length }} mois travaillé{{
+                  sem.months.length > 1 ? 's' : ''
+                }}</small
+              >
+            </span>
+          </span>
+          <span class="hx-sem-total">
+            <span
+              ><strong>{{ sem.total | number: '1.3-3' }} <small>TND</small></strong
+              ><small>{{ paidText(sem.total, sem.paid) }}</small></span
+            >
+            <span class="hx-bar hx-bar-green" aria-hidden="true"
+              ><span [style.width]="paidShare(sem.total, sem.paid)"></span
+            ></span>
+          </span>
         </button>
-        <span class="kpi-hint">Possible tant que la direction ne l'a pas approuvé.</span>
+        @if (toValidate(sem.months).length > 0) {
+          <div class="hx-openbanner">
+            <span class="hx-openbanner-text">
+              <span class="hx-icon hx-icon-sm" aria-hidden="true"
+                ><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2M9 14l2 2 4-4" /></svg
+              ></span>
+              <span>
+                <strong
+                  >{{ toValidate(sem.months).length }} mois attend{{
+                    toValidate(sem.months).length > 1 ? 'ent' : ''
+                  }}
+                  votre validation</strong
+                >
+                <small>{{ openText(sem.months) }}</small>
+              </span>
+            </span>
+            <button
+              type="button"
+              class="hx-btn hx-btn-primary"
+              aria-haspopup="dialog"
+              (click)="openBatch(sem.name, sem.months)"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 7 17l-5-5M22 10l-7.5 7.5L13 16" /></svg>
+              Valider le semestre ({{ toValidate(sem.months).length }} mois)
+            </button>
+          </div>
+        }
+        @if (done()[sem.name]) {
+          <p class="hx-banner hx-banner-ok hx-banner-inset" role="status">
+            <span class="hx-check" aria-hidden="true"
+              ><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span
+            >{{ done()[sem.name] }}
+          </p>
+        }
+        @if (!closed()[sem.name]) {
+          <div class="hx-scroll">
+            <div class="hx-histtable">
+              <div class="hx-histgrid hx-thead" aria-hidden="true">
+                <span>Mois</span>
+                <span class="r">Séances</span>
+                <span class="r">Heures</span>
+                <span class="r">Total</span>
+                <span>État</span>
+                <span>Paiement</span>
+                <span></span>
+              </div>
+              @for (m of sem.months; track keyOf(m)) {
+                <div class="hx-histgrid hx-histrow">
+                  <span class="hx-what">
+                    <strong class="hx-month">{{ monthName(keyOf(m)) }}</strong>
+                    <span class="hx-subtle">{{ note(m) }}</span>
+                  </span>
+                  <span class="r hx-num">{{ m.plannedSessions }}</span>
+                  <span class="r hx-num">{{ hours(m.countedHours) }}</span>
+                  <span class="r hx-num"
+                    ><strong>{{ m.totalAmount | number: '1.3-3' }}</strong></span
+                  >
+                  <span
+                    ><span class="hx-pill hx-pill-{{ state[m.status].tone }}"
+                      ><span class="hx-dot-current" aria-hidden="true"></span>{{ state[m.status].label }}</span
+                    ></span
+                  >
+                  <span
+                    ><span class="hx-pill hx-pill-{{ pay(m).tone }}">{{ pay(m).label }}</span></span
+                  >
+                  <button
+                    type="button"
+                    class="hx-open"
+                    [attr.aria-label]="'Ouvrir ' + monthName(keyOf(m))"
+                    (click)="openMonth(m)"
+                  >
+                    Ouvrir
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg>
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    @if (batch(); as b) {
+      <div class="hx-overlay">
+        <div
+          class="hx-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="batch-title"
+          tabindex="-1"
+          (keydown.escape)="batch.set(null)"
+        >
+          <div class="hx-dialog-head">
+            <span class="hx-dialog-icon" aria-hidden="true"
+              ><svg viewBox="0 0 24 24"><path d="M18 6 7 17l-5-5M22 10l-7.5 7.5L13 16" /></svg
+            ></span>
+            <div>
+              <h2 id="batch-title">Valider le {{ b.name.charAt(0).toLowerCase() + b.name.slice(1) }}</h2>
+              <p>Vous confirmez que ces mois sont justes. Ils partent ensuite chez la direction pour approbation.</p>
+            </div>
+            <button type="button" class="hx-close" aria-label="Fermer" (click)="batch.set(null)">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            </button>
+          </div>
+          <div class="hx-dialog-body">
+            <fieldset class="hx-batch">
+              <legend>Mois à valider</legend>
+              @for (k of b.keys; track k) {
+                <label class="hx-batch-item" [class.on]="b.chosen[k]" [for]="'batch-' + k">
+                  <input [id]="'batch-' + k" type="checkbox" [checked]="b.chosen[k]" (change)="toggleBatch(k)" />
+                  <span class="hx-what">
+                    <strong class="hx-month">{{ monthName(k) }}</strong>
+                    <span class="hx-sub"
+                      >{{ stateOf(k)?.plannedSessions ?? 0 }} séances · {{ hours(stateOf(k)?.countedHours ?? 0) }}
+                      @if (stateOf(k); as m) {
+                        @if (note(m)) {
+                          · {{ note(m) }}
+                        }
+                      }
+                    </span>
+                  </span>
+                  <strong class="hx-num">{{ stateOf(k)?.totalAmount ?? 0 | number: '1.3-3' }} TND</strong>
+                </label>
+              }
+            </fieldset>
+            <div class="hx-warnnote">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path
+                  d="M12 8v5M12 16.5h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
+                />
+              </svg>
+              <span
+                >Une erreur dans un mois ? Décochez-le, puis signalez-la depuis
+                <button type="button" class="hx-inlinelink" (click)="batch.set(null); show('month')">Par mois</button
+                >.</span
+              >
+            </div>
+          </div>
+          <div class="hx-dialog-foot hx-dialog-foot-split">
+            <span class="hx-num hx-subtle"
+              >{{ batchChosen().length }} mois sélectionné{{ batchChosen().length > 1 ? 's' : '' }} ·
+              {{ batchTotal() | number: '1.3-3' }} TND</span
+            >
+            <span class="hx-actions">
+              <button type="button" class="hx-btn hx-btn-ghost" (click)="batch.set(null)">Annuler</button>
+              <button
+                type="button"
+                class="hx-btn hx-btn-primary"
+                [disabled]="sending() || batchChosen().length === 0"
+                (click)="confirmBatch()"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
+                {{ batchChosen().length > 0 ? 'Valider ' + batchChosen().length + ' mois' : 'Valider' }}
+              </button>
+            </span>
+          </div>
+        </div>
       </div>
     }
   }
-} @else if (!error()) {
-  <p class="edu-muted">Chargement…</p>
-}
+</div>

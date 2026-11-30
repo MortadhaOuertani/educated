@@ -32,6 +32,10 @@ public class Notification extends TenantEntity {
 
     private UUID targetId;
 
+    /** The screen it opens in the recipient's app ("/etats?mois=2026-11"); null opens nothing. */
+    @Column(length = 300)
+    private String link;
+
     private Instant readAt;
 
     private Instant pushSentAt;
@@ -87,6 +91,14 @@ public class Notification extends TenantEntity {
 
     public void setTargetId(UUID targetId) {
         this.targetId = targetId;
+    }
+
+    public String getLink() {
+        return link;
+    }
+
+    public void setLink(String link) {
+        this.link = link;
     }
 
     public Instant getReadAt() {

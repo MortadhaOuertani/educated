@@ -6,12 +6,16 @@
 /** OPEN: waiting for the teacher; CLAIMED: he flagged lines; TEACHER_APPROVED: he validated it; APPROVED: paid. */
 export type StatementStatus = 'OPEN' | 'CLAIMED' | 'TEACHER_APPROVED' | 'APPROVED';
 
-export const STATEMENT_STATUS: Record<StatementStatus, { label: string; badge: string }> = {
-  OPEN: { label: "En attente de l'enseignant", badge: 'badge-info' },
-  CLAIMED: { label: 'Réclamation', badge: 'badge-danger' },
-  TEACHER_APPROVED: { label: "Validé par l'enseignant", badge: 'badge-warning' },
-  APPROVED: { label: 'Approuvé', badge: 'badge-success' },
+/** Each state with its label, a short one for small places (a month tile) and its badge. */
+export const STATEMENT_STATUS: Record<StatementStatus, { label: string; short: string; badge: string }> = {
+  OPEN: { label: "En attente de l'enseignant", short: 'À vérifier', badge: 'badge-info' },
+  CLAIMED: { label: 'Réclamation', short: 'Réclamation', badge: 'badge-danger' },
+  TEACHER_APPROVED: { label: "Validé par l'enseignant", short: 'Validé', badge: 'badge-warning' },
+  APPROVED: { label: 'Approuvé', short: 'Approuvé', badge: 'badge-success' },
 };
+
+/** Where a month's work is in the semester sheets: PAID, or IN_SHEET (in a sheet, still to pay). */
+export type StatementPayment = 'PAID' | 'IN_SHEET';
 
 /** A teacher's presence at a session. */
 export const PRESENCE: Record<string, string> = {
@@ -50,6 +54,8 @@ export interface StatementSession {
   payNote: string | null;
   amount: number | null;
   claimComment: string | null;
+  /** Starts at or after the first evening time slot. */
+  evening: boolean;
 }
 
 export interface StatementInvigilation {
@@ -99,6 +105,9 @@ export interface Statement {
   employeeNumber: string | null;
   gradeLabel: string | null;
   permanent: boolean;
+  /** A permanent teacher's day hours per semester (his charge, in his salary), and those taught by the month's end. */
+  chargeHours: number | null;
+  chargeDone: number;
   year: number;
   month: number;
   status: StatementStatus;
@@ -130,7 +139,10 @@ export interface Statement {
   defenses: StatementDefense[];
 }
 
-/** A teacher's row in the list of a month. */
+/**
+ * A teacher's month in short (a row of the list of a month, GET /finances/statements?month=, or of a teacher's
+ * months, GET /finances/statements/{teacherId} and /teacher/statements, newest first).
+ */
 export interface StatementSummary {
   teacherId: string;
   teacherName: string;
@@ -148,6 +160,38 @@ export interface StatementSummary {
   claims: number;
   teacherApprovedAt: string | null;
   directionApprovedAt: string | null;
+  /** In a semester sheet: PAID (on paidAt) or IN_SHEET (to pay); null while in no sheet. */
+  payment: StatementPayment | null;
+  paidAt: string | null;
+  /** What the paid sheets gave for the month's work. */
+  paidAmount: number;
+  /** Validated teaching hours, and the month's invigilations, PFE students approved and jury seats. */
+  countedHours: number;
+  invigilations: number;
+  pfeStudents: number;
+  juries: number;
+}
+
+/**
+ * Where a month stands for payment: paid on a day, to pay (in the semester sheet), paid at the end of the semester
+ * (approved, no sheet yet), or not approved yet.
+ */
+export function paymentOf(s: Pick<StatementSummary, 'status' | 'payment' | 'paidAt'>): {
+  label: string;
+  badge: string;
+} {
+  if (s.payment === 'PAID') {
+    return {
+      label: s.paidAt ? `Payé le ${new Date(s.paidAt).toLocaleDateString('fr-FR')}` : 'Payé',
+      badge: 'badge-success',
+    };
+  }
+  if (s.payment === 'IN_SHEET') {
+    return { label: 'À payer', badge: 'badge-warning' };
+  }
+  return s.status === 'APPROVED'
+    ? { label: 'Payé en fin de semestre', badge: 'badge-info' }
+    : { label: 'Pas encore approuvé', badge: '' };
 }
 
 /** Hours (or students) done against due, the difference, the price and the amount of the extra (never below 0). */
@@ -253,6 +297,41 @@ export function monthsBetween(from: string, to: string): string[] {
   return months;
 }
 
+/** A semester of the teacher's history: its months (newest first), what they are worth and what is paid. */
+export interface SemesterHistory {
+  name: string;
+  months: StatementSummary[];
+  total: number;
+  paid: number;
+}
+
+/** His months grouped by pay semester (September to February, March to August), newest semester first. */
+export function bySemester(months: StatementSummary[]): SemesterHistory[] {
+  const semesters: SemesterHistory[] = [];
+  for (const m of months) {
+    const name = semesterName(monthKey(m.year, m.month));
+    let semester = semesters.find((s) => s.name === name);
+    if (!semester) {
+      semester = { name, months: [], total: 0, paid: 0 };
+      semesters.push(semester);
+    }
+    semester.months.push(m);
+    semester.total = roundAmount(semester.total + m.totalAmount);
+    semester.paid = roundAmount(semester.paid + m.paidAmount);
+  }
+  return semesters;
+}
+
+/** "sept. 2026 → févr. 2027" for the semester holding a month. */
+export function semesterRange(key: string): string {
+  const months = semesterMonths(key);
+  const short = (k: string) => {
+    const [y, m] = k.split('-').map(Number);
+    return new Date(y, m - 1, 1).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' });
+  };
+  return `${short(months[0])} → ${short(months[5])}`;
+}
+
 /** Minutes as hours and minutes ("90" gives "1 h 30"). */
 export function minutesText(minutes: number | null): string {
   if (minutes === null) {
@@ -261,4 +340,9 @@ export function minutesText(minutes: number | null): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, '0')}`;
+}
+
+/** An amount rounded to the millime. */
+function roundAmount(n: number): number {
+  return Math.round(n * 1000) / 1000;
 }

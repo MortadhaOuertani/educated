@@ -183,6 +183,11 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content(request))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("teacherPayment.nothingToPay"));
+        // His month says so on the session: included in his charge, with the hours done against his grade's.
+        String included = body(mvc.perform(get("/api/teacher/statements/2026-11").with(as("teacher.demo")))
+                .andExpect(jsonPath("$.chargeHours").isNumber()));
+        List<String> notes = read(included, "$.sessions[?(@.sessionId == '" + sessionId + "')].payNote");
+        assertThat(notes.getFirst()).startsWith("Inclus dans votre charge (");
 
         setEmploymentType(teacherId, "PERMANENT", "VISITING");
         try {
@@ -228,6 +233,10 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value("CLAIMED"))
                     .andExpect(jsonPath("$.claims").value(1));
+            // The staff who handle teacher fees get a notification that opens his month.
+            List<String> links = read(body(mvc.perform(get("/api/me/notifications").with(as("superadmin")))),
+                    "$[?(@.title == 'Réclamation sur un état de réalisation')].link");
+            assertThat(links).contains("/honoraires/etats/" + teacherId + "/2026-11");
             mvc.perform(post(statement + "/approve").with(as("superadmin")))
                     .andExpect(status().isUnprocessableContent())
                     .andExpect(jsonPath("$.code").value("statement.claimed"));
@@ -242,6 +251,22 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
             mvc.perform(post(statement + "/reopen").with(as("superadmin")))
                     .andExpect(jsonPath("$.status").value("OPEN"))
                     .andExpect(jsonPath("$.claims").value(0));
+            // His notification opens the month in his portal.
+            mvc.perform(get("/api/me/notifications").with(as("teacher.demo")))
+                    .andExpect(jsonPath("$[0].link").value("/etats?mois=2026-11"));
+
+            // A problem on the whole month (a missing jury...) is claimed without a flagged line, never empty.
+            mvc.perform(post("/api/teacher/statements/2026-11/claim").with(as("teacher.demo"))
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"lines\": []}"))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("statement.claimEmpty"));
+            mvc.perform(post("/api/teacher/statements/2026-11/claim").with(as("teacher.demo"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"lines\": [], \"comment\": \"[Jury PFE manquant] Jury du 27 nov.\"}"))
+                    .andExpect(jsonPath("$.status").value("CLAIMED"))
+                    .andExpect(jsonPath("$.teacherComment").value("[Jury PFE manquant] Jury du 27 nov."));
+            mvc.perform(post(statement + "/reopen").with(as("superadmin")))
+                    .andExpect(jsonPath("$.status").value("OPEN"));
             mvc.perform(post("/api/teacher/statements/2026-11/approve").with(as("teacher.demo"))
                             .contentType(MediaType.APPLICATION_JSON).content("{\"comment\": \"OK\"}"))
                     .andExpect(jsonPath("$.status").value("TEACHER_APPROVED"));
@@ -271,6 +296,10 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
             assertThat(states).containsExactly("CONFIRMED");
             List<String> ids = read(sheets, mine + ".id");
             String sheetId = ids.getFirst();
+            String november = "$[?(@.year == 2026 && @.month == 11)]";
+            mvc.perform(get("/api/teacher/statements").with(as("teacher.demo")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath(november + ".payment").value("IN_SHEET"));
 
             // Once in a sheet, the month cannot be disapproved; the sheet is paid once.
             mvc.perform(post(statement + "/disapprove").with(as("superadmin")))
@@ -278,6 +307,18 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
                     .andExpect(jsonPath("$.code").value("statement.inSheet"));
             mvc.perform(post("/api/finances/teacher-payments/" + sheetId + "/pay").with(as("superadmin")))
                     .andExpect(jsonPath("$.status").value("PAID"));
+
+            // His months keep it as history, now paid: the teacher and the staff both see it.
+            mvc.perform(get("/api/teacher/statements").with(as("teacher.demo")))
+                    .andExpect(jsonPath(november + ".status").value("APPROVED"))
+                    .andExpect(jsonPath(november + ".payment").value("PAID"))
+                    .andExpect(jsonPath(november + ".paidAt").isNotEmpty())
+                    .andExpect(jsonPath(november + ".paidAmount").value(90.0));
+            mvc.perform(get("/api/finances/statements/" + teacherId).with(as("superadmin")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath(november + ".payment").value("PAID"));
+            mvc.perform(get("/api/finances/statements?month=2026-11").with(as("superadmin")))
+                    .andExpect(jsonPath(mine + ".payment").value("PAID"));
             mvc.perform(post("/api/finances/teacher-payments/generate").with(as("superadmin"))
                             .contentType(MediaType.APPLICATION_JSON).content(semester))
                     .andExpect(jsonPath(mine).isEmpty());

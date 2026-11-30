@@ -1,4 +1,5 @@
 import { DatePipe, KeyValuePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ApiService, LiveService, errorMessage } from '@edu/core';
@@ -7,7 +8,7 @@ import { NOTIFICATION_TYPE, NewsItem, NotificationItem, Preference, isShown } fr
 /** Notifications, news and the choice of which notifications to receive, the same in the three portals. */
 @Component({
   selector: 'edu-notifications-page',
-  imports: [DatePipe, KeyValuePipe],
+  imports: [DatePipe, KeyValuePipe, RouterLink],
   templateUrl: './notifications.page.html',
 })
 export class NotificationsPage {

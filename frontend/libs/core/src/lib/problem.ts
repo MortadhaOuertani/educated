@@ -56,6 +56,7 @@ const GENERIC: Record<string, string> = {
   'statement.inSheet': 'Ce mois est dans une fiche de paiement du semestre : annulez-la d’abord.',
   'statement.notOpen': 'Ce mois n’attend pas votre réponse.',
   'statement.claimComment': 'Dites ce qui ne va pas sur chaque ligne signalée.',
+  'statement.claimEmpty': 'Signalez une ligne ou décrivez le problème sur le mois.',
   'statement.minutes': 'La durée doit être entre 0 et 1440 minutes.',
   'statement.notTeacherApproved': 'Ce mois n’est pas approuvé par l’enseignant.',
   'statement.reminderPending': 'L’enseignant n’a pas encore lu la dernière notification.',

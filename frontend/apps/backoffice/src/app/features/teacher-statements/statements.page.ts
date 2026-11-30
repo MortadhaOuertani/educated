@@ -10,6 +10,7 @@ import {
   errorMessage,
   monthKey,
   monthName,
+  paymentOf,
   semesterMonths,
   semesterName,
   shiftMonth,
@@ -57,6 +58,7 @@ export class StatementsPage {
   protected readonly monthName = monthName;
   protected readonly semesterName = semesterName;
   protected readonly shortMonth = shortMonthName;
+  protected readonly payment = paymentOf;
 
   /** The month shown in the list (its figures and approvals): the one in the address ("?mois="), else this month. */
   protected readonly month = signal(
@@ -65,8 +67,9 @@ export class StatementsPage {
   );
   protected readonly rows = signal<StatementSummary[] | null>(null);
   protected readonly error = signal<string | null>(null);
-  /** The teacher whose calendar is open. */
+  /** The teacher whose calendar is open, and his months (their state and payment). */
   protected readonly picking = signal<StatementSummary | null>(null);
+  protected readonly pickedMonths = signal<StatementSummary[]>([]);
 
   /** The six months of the semester shown: paid together at its end. */
   protected readonly months = computed(() => semesterMonths(this.month()));
@@ -125,6 +128,25 @@ export class StatementsPage {
 
   protected link(r: StatementSummary): string[] {
     return ['/honoraires/etats', r.teacherId, this.month()];
+  }
+
+  /** Opens a teacher's calendar with the state of each of his months. */
+  protected pick(r: StatementSummary): void {
+    this.picking.set(r);
+    this.pickedMonths.set([]);
+    this.api.get<StatementSummary[]>(`/finances/statements/${r.teacherId}`).subscribe({
+      next: (months) => this.pickedMonths.set(months),
+    });
+  }
+
+  /** A month of the open calendar, if the teacher worked in it. */
+  protected pickedMonth(key: string): StatementSummary | undefined {
+    return this.pickedMonths().find((m) => monthKey(m.year, m.month) === key);
+  }
+
+  /** What a calendar tile says: paid, to pay, or the month's state. */
+  protected tileState(m: StatementSummary): string {
+    return m.payment ? paymentOf(m).label.replace(/ le .*/, '') : STATEMENT_STATUS[m.status].short;
   }
 
   protected open(teacherId: string, month: string): void {

@@ -42,11 +42,17 @@ public class NotificationService {
 
     /** What the browser receives live for a new notification (same fields as the notifications list). */
     public record LiveNotification(UUID id, String type, String title, String body, String targetType, UUID targetId,
-            Instant createdAt) {
+            String link, Instant createdAt) {
     }
 
     public int notifyUsers(Collection<UUID> userIds, NotificationType type, String title, String body,
             String targetType, UUID targetId) {
+        return notifyUsers(userIds, type, title, body, targetType, targetId, null);
+    }
+
+    /** Notifies these accounts; {@code link} is the screen the notification opens in their app (or null). */
+    public int notifyUsers(Collection<UUID> userIds, NotificationType type, String title, String body,
+            String targetType, UUID targetId, String link) {
         int sent = 0;
         for (UUID userId : new LinkedHashSet<>(userIds)) {
             boolean wanted = preferences.findByUserIdAndNotificationType(userId, type)
@@ -61,9 +67,10 @@ public class NotificationService {
             notification.setBody(body);
             notification.setTargetType(targetType);
             notification.setTargetId(targetId);
+            notification.setLink(link);
             Notification saved = notifications.save(notification);
             live.sendAfterCommit(List.of(userId), "notification", new LiveNotification(saved.getId(), type.name(),
-                    title, body, targetType, targetId, Instant.now()));
+                    title, body, targetType, targetId, link, Instant.now()));
             sent++;
         }
         return sent;
@@ -83,6 +90,21 @@ public class NotificationService {
     public int notifyPeopleAfterCommit(PersonType type, Collection<UUID> personIds, NotificationType notificationType,
             String title, String body, String targetType, UUID targetId) {
         return notifyPeople(type, personIds, notificationType, title, body, targetType, targetId);
+    }
+
+    /** Same, with the screen the notification opens in their app. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public int notifyPeopleAfterCommit(PersonType type, Collection<UUID> personIds, NotificationType notificationType,
+            String title, String body, String targetType, UUID targetId, String link) {
+        return notifyUsers(accounts.userIdsOf(type, personIds), notificationType, title, body, targetType, targetId,
+                link);
+    }
+
+    /** Notifies these accounts (staff, for example) in a transaction of its own, for the event listeners. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public int notifyUsersAfterCommit(Collection<UUID> userIds, NotificationType notificationType, String title,
+            String body, String targetType, UUID targetId, String link) {
+        return notifyUsers(userIds, notificationType, title, body, targetType, targetId, link);
     }
 
     @Transactional(readOnly = true)

@@ -54,6 +54,13 @@ class TeacherStatementsController {
         return statements.month(parseMonth(month));
     }
 
+    /** A teacher's months, newest first, with their figures, approvals and payment. */
+    @GetMapping("/statements/{teacherId}")
+    @PreAuthorize("@perm.can('TeacherPayment', 'READ')")
+    List<StatementSummary> history(@PathVariable UUID teacherId) {
+        return statements.history(teacherId);
+    }
+
     @GetMapping("/statements/{teacherId}/{month}")
     @PreAuthorize("@perm.can('TeacherPayment', 'READ')")
     Statement statement(@PathVariable UUID teacherId, @PathVariable String month) {

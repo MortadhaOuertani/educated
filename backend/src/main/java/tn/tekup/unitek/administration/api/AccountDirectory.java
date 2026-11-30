@@ -9,7 +9,10 @@ import org.springframework.transaction.annotation.Transactional;
 import tn.tekup.unitek.administration.domain.UserAccount;
 import tn.tekup.unitek.administration.domain.UserAccountRepository;
 import tn.tekup.unitek.administration.domain.UserRoleRepository;
+import tn.tekup.unitek.administration.security.RoleRules;
+import tn.tekup.unitek.administration.service.RoleAssignments;
 import tn.tekup.unitek.shared.domain.PersonType;
+import tn.tekup.unitek.shared.security.Operation;
 
 /** Finds the accounts behind students, teachers and staff, so other modules can notify them. */
 @Service
@@ -21,10 +24,21 @@ public class AccountDirectory {
 
     private final UserAccountRepository accounts;
     private final UserRoleRepository userRoles;
+    private final RoleAssignments roleAssignments;
 
-    AccountDirectory(UserAccountRepository accounts, UserRoleRepository userRoles) {
+    AccountDirectory(UserAccountRepository accounts, UserRoleRepository userRoles, RoleAssignments roleAssignments) {
         this.accounts = accounts;
         this.userRoles = userRoles;
+        this.roleAssignments = roleAssignments;
+    }
+
+    /**
+     * Staff accounts whose roles today allow this operation on this kind of record (a Super Admin's role allows
+     * everything): who to tell when there is such work to handle.
+     */
+    public List<UUID> staffAllowedTo(String targetType, Operation operation) {
+        return usersOfEstablishment(PersonType.STAFF).stream()
+                .filter(id -> RoleRules.can(roleAssignments.activeRoles(id), targetType, operation)).toList();
     }
 
     /** Account ids of the given students or teachers (people without an account are skipped). */

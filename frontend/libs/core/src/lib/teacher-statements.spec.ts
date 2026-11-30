@@ -4,6 +4,7 @@ import {
   monthStarted,
   monthsBetween,
   paidPeriod,
+  paymentOf,
   semesterMonths,
   semesterName,
   shiftMonth,
@@ -44,6 +45,15 @@ describe('teacher statements', () => {
       startDate: '2027-03-01',
       endDate: '2027-08-31',
     });
+  });
+
+  it('says where a month stands for payment', () => {
+    expect(paymentOf({ status: 'APPROVED', payment: 'PAID', paidAt: '2027-02-12T10:00:00Z' }).label).toBe(
+      'Payé le 12/02/2027',
+    );
+    expect(paymentOf({ status: 'APPROVED', payment: 'IN_SHEET', paidAt: null }).label).toBe('À payer');
+    expect(paymentOf({ status: 'APPROVED', payment: null, paidAt: null }).label).toBe('Payé en fin de semestre');
+    expect(paymentOf({ status: 'OPEN', payment: null, paidAt: null }).label).toBe('Pas encore approuvé');
   });
 
   it('knows whether a month has started', () => {

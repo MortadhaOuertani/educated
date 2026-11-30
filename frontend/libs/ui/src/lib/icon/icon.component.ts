@@ -51,6 +51,8 @@ export type IconName =
   | 'power'
   | 'ban'
   | 'more'
+  | 'flag'
+  | 'alert'
   | 'eye-off'
   | 'lock'
   | 'unlock'

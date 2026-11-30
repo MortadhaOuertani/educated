@@ -14,12 +14,12 @@ import tn.tekup.unitek.shared.security.Operation;
  * The rules of the role editor. A user with several roles gets an action as soon as one role allows it.
  * An administrative role allows everything.
  */
-final class RoleRules {
+public final class RoleRules {
 
     private RoleRules() {
     }
 
-    static boolean can(Collection<Role> roles, String targetType, Operation operation) {
+    public static boolean can(Collection<Role> roles, String targetType, Operation operation) {
         return roles.stream().anyMatch(role -> can(role, targetType, operation));
     }
 

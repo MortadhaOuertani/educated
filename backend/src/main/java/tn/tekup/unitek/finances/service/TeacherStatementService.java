@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,9 +25,11 @@ import tn.tekup.unitek.assiduite.api.TeacherSessionFact;
 import tn.tekup.unitek.emploidutemps.api.ScheduleDirectory;
 import tn.tekup.unitek.emploidutemps.api.SessionInfo;
 import tn.tekup.unitek.examens.api.InvigilationInfo;
+import tn.tekup.unitek.finances.api.TeacherStatementAnswered;
 import tn.tekup.unitek.finances.api.TeacherStatementChanged;
 import tn.tekup.unitek.finances.domain.StatementItemKind;
 import tn.tekup.unitek.finances.domain.TeacherFeeKind;
+import tn.tekup.unitek.finances.domain.TeacherPayment;
 import tn.tekup.unitek.finances.domain.TeacherPaymentLine;
 import tn.tekup.unitek.finances.domain.TeacherPaymentLineRepository;
 import tn.tekup.unitek.finances.domain.TeacherPaymentStatus;
@@ -107,7 +110,7 @@ public class TeacherStatementService {
     public record SessionLine(UUID sessionId, LocalDate date, LocalTime startTime, LocalTime endTime, String subject,
             String classCode, LocalTime callOpenedAt, LocalTime callConfirmedAt, String presence, String absenceType,
             Integer recordedMinutes, Integer countedMinutes, boolean corrected, boolean hoursValidated,
-            BigDecimal rate, String payNote, BigDecimal amount, String claimComment) {
+            BigDecimal rate, String payNote, BigDecimal amount, String claimComment, boolean evening) {
     }
 
     /** An exam invigilation of the month. */
@@ -126,9 +129,14 @@ public class TeacherStatementService {
             BigDecimal rate, BigDecimal amount, String payNote) {
     }
 
-    /** The whole état de réalisation of a teacher for a month. */
+    /**
+     * The whole état de réalisation of a teacher for a month. For a permanent teacher, {@code chargeHours} is his
+     * grade's day hours per semester (his charge) and {@code chargeDone} the day hours taught in the semester by the
+     * end of the month: his day sessions are included in his salary until the charge is reached.
+     */
     public record Statement(UUID id, Long recordNumber, UUID teacherId, String teacherName, String employeeNumber,
-            String gradeLabel, boolean permanent, int year, int month, String status, String teacherComment,
+            String gradeLabel, boolean permanent, Integer chargeHours, BigDecimal chargeDone, int year, int month,
+            String status, String teacherComment,
             String directionComment, Instant teacherApprovedAt, Instant directionApprovedAt, Instant reminderSentAt,
             boolean inPaidSheet,
             int plannedSessions, int absences, int collectiveAbsences, BigDecimal countedHours,
@@ -138,48 +146,119 @@ public class TeacherStatementService {
             List<InvigilationLine> invigilations, List<SupervisionLine> supervisions, List<DefenseLine> defenses) {
     }
 
-    /** A teacher's row in the list: his month in short. */
+    /**
+     * A teacher's month in short: its figures, its approvals and its payment. {@code payment} is PAID (last paid on
+     * {@code paidAt}), IN_SHEET (in a semester sheet, still to pay) or null (in no sheet yet); {@code paidAmount} is
+     * what the paid sheets gave for the month's work. {@code countedHours} are the validated teaching hours; the
+     * month's invigilations, PFE students approved and jury seats are counted too.
+     */
     public record StatementSummary(UUID teacherId, String teacherName, String employeeNumber, String gradeLabel,
             boolean permanent, int year, int month, String status, BigDecimal teachingAmount,
             BigDecimal invigilationAmount, BigDecimal internshipAmount, BigDecimal totalAmount, int plannedSessions,
-            int claims, Instant teacherApprovedAt, Instant directionApprovedAt) {
+            int claims, Instant teacherApprovedAt, Instant directionApprovedAt, String payment, Instant paidAt,
+            BigDecimal paidAmount, BigDecimal countedHours, int invigilations, int pfeStudents, int juries) {
     }
 
-    /** A month of a teacher and its state, for his list of months. */
-    public record MonthState(int year, int month, String status, int claims) {
+    /** Where a month's work stands in the semester sheets: PAID on a day, or IN_SHEET (still to pay). */
+    private record PaymentState(String status, Instant paidAt, BigDecimal paidAmount) {
     }
 
-    @Transactional(readOnly = true)
-    public List<MonthState> monthsOf(UUID teacherId) {
-        return statements.findAllByTeacherId(teacherId).stream()
-                .sorted(Comparator.comparing(TeacherStatement::yearMonth))
-                .map(s -> new MonthState(s.getYear(), s.getMonth(), s.getStatus().name(), claims(s))).toList();
-    }
-
+    /** Every active teacher's month (the list of a month). */
     @Transactional(readOnly = true)
     public List<StatementSummary> month(YearMonth month) {
         Map<UUID, TeacherStatement> stored = new HashMap<>();
         statements.findAllByYearAndMonth(month.getYear(), month.getMonthValue())
                 .forEach(s -> stored.put(s.getTeacherId(), s));
+        Map<UUID, PaymentState> payments = paymentStates(paymentLines.findAllByPayment_StatusNotAndWorkDateBetween(
+                TeacherPaymentStatus.CANCELLED, month.atDay(1), month.atEndOfMonth()), l -> l.getPayment().getTeacherId());
         TeacherFeeCalculator.PeriodWork work = calculator.periodWork(month.atDay(1), month.atEndOfMonth());
         return teaching.payTermsOfActiveTeachers().stream()
                 .sorted(Comparator.comparing(TeacherPayTerms::fullName))
-                .map(t -> {
-                    List<TeacherPaymentLine> fees = calculator.feeLines(t, month.atDay(1), month.atEndOfMonth(), work);
-                    TeacherStatement s = stored.get(t.teacherId());
-                    BigDecimal teachingAmount = sum(fees, TEACHING);
-                    BigDecimal invigilationAmount = sum(fees, INVIGILATION);
-                    BigDecimal internshipAmount = sum(fees, EnumSet.of(TeacherFeeKind.SUPERVISION,
-                            TeacherFeeKind.JURY, TeacherFeeKind.REPORTER));
-                    return new StatementSummary(t.teacherId(), t.fullName(), t.employeeNumber(), t.gradeLabel(),
-                            t.permanent(), month.getYear(), month.getMonthValue(), status(s), teachingAmount,
-                            invigilationAmount, internshipAmount,
-                            teachingAmount.add(invigilationAmount).add(internshipAmount),
-                            schedule.sessionsOfTeacher(t.teacherId(), month.atDay(1), month.atEndOfMonth()).size(),
-                            claims(s), s == null ? null : s.getTeacherApprovedAt(),
-                            s == null ? null : s.getDirectionApprovedAt());
-                })
+                .map(t -> summary(t, month, stored.get(t.teacherId()), work, payments.get(t.teacherId())))
                 .toList();
+    }
+
+    /**
+     * A teacher's months, newest first: every month he worked in or answered, from the start of the current academic
+     * year (or of his first état, if older) to this month. Paid months and past semesters stay, as his history.
+     */
+    @Transactional(readOnly = true)
+    public List<StatementSummary> history(UUID teacherId) {
+        TeacherPayTerms t = teaching.payTermsOf(teacherId).orElseThrow(() -> new NotFoundException("Teacher", teacherId));
+        Map<YearMonth, TeacherStatement> stored = new HashMap<>();
+        statements.findAllByTeacherId(teacherId).forEach(s -> stored.put(s.yearMonth(), s));
+        Map<YearMonth, PaymentState> payments = paymentStates(paymentLines
+                .findAllByPayment_TeacherIdAndPayment_StatusNot(teacherId, TeacherPaymentStatus.CANCELLED),
+                l -> YearMonth.from(l.getWorkDate()));
+        YearMonth first = TeacherFeeRules.semesterFirstMonth(parametrage.currentAcademicYear()
+                .map(y -> YearMonth.from(y.startDate())).orElse(YearMonth.now()));
+        for (YearMonth m : stored.keySet()) {
+            first = m.isBefore(first) ? m : first;
+        }
+        for (YearMonth m : payments.keySet()) {
+            first = m.isBefore(first) ? m : first;
+        }
+        List<StatementSummary> months = new ArrayList<>();
+        for (YearMonth m = YearMonth.now(); !m.isBefore(first); m = m.minusMonths(1)) {
+            StatementSummary row = summary(t, m, stored.get(m), calculator.periodWork(m.atDay(1), m.atEndOfMonth()),
+                    payments.get(m));
+            if (row.plannedSessions() > 0 || row.totalAmount().signum() > 0 || stored.containsKey(m)) {
+                months.add(row);
+            }
+        }
+        return months;
+    }
+
+    private StatementSummary summary(TeacherPayTerms t, YearMonth month, TeacherStatement s,
+            TeacherFeeCalculator.PeriodWork work, PaymentState payment) {
+        List<TeacherPaymentLine> fees = calculator.feeLines(t, month.atDay(1), month.atEndOfMonth(), work);
+        BigDecimal teachingAmount = sum(fees, TEACHING);
+        BigDecimal invigilationAmount = sum(fees, INVIGILATION);
+        BigDecimal internshipAmount = sum(fees, EnumSet.of(TeacherFeeKind.SUPERVISION, TeacherFeeKind.JURY,
+                TeacherFeeKind.REPORTER));
+        LocalDate from = month.atDay(1);
+        LocalDate to = TeacherFeeRules.doneBy(month.atEndOfMonth(), LocalDate.now());
+        BigDecimal hours = from.isAfter(to) ? BigDecimal.ZERO
+                : attendance.validatedTeacherHours(t.teacherId(), from, to).stream()
+                        .map(h -> h.hours() == null ? BigDecimal.ZERO : h.hours())
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+        int invigilations = (int) work.invigilations().stream().filter(i -> t.teacherId().equals(i.teacherId()))
+                .count();
+        int pfeStudents = (int) internships.pfeSupervisionsOf(t.teacherId()).stream()
+                .filter(p -> !p.approvedOn().isBefore(from) && !p.approvedOn().isAfter(month.atEndOfMonth())).count();
+        int juries = (int) work.juryDuties().stream().filter(d -> t.teacherId().equals(d.teacherId())).count();
+        return new StatementSummary(t.teacherId(), t.fullName(), t.employeeNumber(), t.gradeLabel(), t.permanent(),
+                month.getYear(), month.getMonthValue(), status(s), teachingAmount, invigilationAmount,
+                internshipAmount, teachingAmount.add(invigilationAmount).add(internshipAmount),
+                schedule.sessionsOfTeacher(t.teacherId(), month.atDay(1), month.atEndOfMonth()).size(), claims(s),
+                s == null ? null : s.getTeacherApprovedAt(), s == null ? null : s.getDirectionApprovedAt(),
+                payment == null ? null : payment.status(), payment == null ? null : payment.paidAt(),
+                payment == null ? BigDecimal.ZERO : payment.paidAmount(), hours, invigilations, pfeStudents, juries);
+    }
+
+    /** The payment of each month (or teacher) from the lines of the live sheets. */
+    private static <K> Map<K, PaymentState> paymentStates(List<TeacherPaymentLine> lines,
+            Function<TeacherPaymentLine, K> key) {
+        Map<K, PaymentState> states = new HashMap<>();
+        for (TeacherPaymentLine line : lines) {
+            TeacherPayment p = line.getPayment();
+            PaymentState state = p.getStatus() == TeacherPaymentStatus.PAID
+                    ? new PaymentState("PAID", p.getPaidAt(), line.getAmount().amount())
+                    : new PaymentState("IN_SHEET", null, BigDecimal.ZERO);
+            states.merge(key.apply(line), state, TeacherStatementService::together);
+        }
+        return states;
+    }
+
+    /**
+     * Two sheets holding work of the same month: work still to pay shows before paid work, the last payment day is
+     * kept and the amounts paid add up.
+     */
+    private static PaymentState together(PaymentState a, PaymentState b) {
+        String status = a.status().equals("IN_SHEET") || b.status().equals("IN_SHEET") ? "IN_SHEET" : "PAID";
+        Instant paidAt = a.paidAt() == null || (b.paidAt() != null && b.paidAt().isAfter(a.paidAt())) ? b.paidAt()
+                : a.paidAt();
+        return new PaymentState(status, paidAt, a.paidAmount().add(b.paidAmount()));
     }
 
     @Transactional(readOnly = true)
@@ -195,6 +274,9 @@ public class TeacherStatementService {
         fees.forEach(f -> feeBySource.put(f.getTeacherAttendanceId() != null ? f.getTeacherAttendanceId()
                 : f.getSourceId(), f));
         LocalTime eveningStart = work.eveningStart();
+        // A permanent teacher's day hours counted towards his charge, session by session.
+        Map<UUID, BigDecimal> charge = t.permanent() ? calculator.dayCharge(teacherId, from, to, eveningStart)
+                : Map.of();
 
         // Sessions: every session planned for him this month, with its presence and attendance call.
         List<SessionInfo> planned = schedule.sessionsOfTeacher(teacherId, from, to);
@@ -227,8 +309,10 @@ public class TeacherStatementService {
                     time(fact == null ? null : fact.callConfirmedAt()), presence(fact, absent),
                     absenceType(absent, cancelled, everyoneAbsent), recorded, counted, corrected != null, validated,
                     fee == null ? null : fee.getRate(), s.date().isAfter(LocalDate.now()) ? "À venir"
-                            : payNote(fee, t.permanent(), evening, absent || cancelled, validated || corrected != null),
-                    fee == null ? null : fee.getAmount().amount(), item == null ? null : item.getClaimComment()));
+                            : sessionNote(fee, t, evening, absent || cancelled, validated || corrected != null,
+                                    counted, charge.get(s.id())),
+                    fee == null ? null : fee.getAmount().amount(), item == null ? null : item.getClaimComment(),
+                    evening));
         }
 
         // Invigilations of the month (published).
@@ -285,9 +369,10 @@ public class TeacherStatementService {
         BigDecimal total = teachingAmount.add(invigilationAmount).add(supervision.amount()).add(member.amount())
                 .add(president.amount()).add(reporter.amount());
         TeacherStatement s = stored.orElse(null);
+        BigDecimal chargeDone = charge.values().stream().max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
         return new Statement(s == null ? null : s.getId(), s == null ? null : s.getRecordNumber(), teacherId,
-                t.fullName(), t.employeeNumber(), t.gradeLabel(), t.permanent(), month.getYear(),
-                month.getMonthValue(), status(s), s == null ? null : s.getTeacherComment(),
+                t.fullName(), t.employeeNumber(), t.gradeLabel(), t.permanent(),
+                t.permanent() ? t.semesterHours() : null, chargeDone, month.getYear(), month.getMonthValue(), status(s), s == null ? null : s.getTeacherComment(),
                 s == null ? null : s.getDirectionComment(), s == null ? null : s.getTeacherApprovedAt(),
                 s == null ? null : s.getDirectionApprovedAt(), s == null ? null : s.getReminderSentAt(),
                 inPaidSheet(teacherId, month), planned.size(), absences,
@@ -308,7 +393,7 @@ public class TeacherStatementService {
         s.setStatus(TeacherStatementStatus.TEACHER_APPROVED);
         s.setTeacherApprovedAt(Instant.now());
         s.setReminderSentAt(null);
-        events.publishEvent(new WorkSubmitted(TenantContext.requireEstablishment(), "TeacherStatement", s.getId()));
+        answered(s, "VALIDATED");
         return statement(teacherId, month);
     }
 
@@ -322,7 +407,7 @@ public class TeacherStatementService {
                 "You have not approved this month.");
         s.setStatus(TeacherStatementStatus.OPEN);
         s.setTeacherApprovedAt(null);
-        events.publishEvent(new WorkSubmitted(TenantContext.requireEstablishment(), "TeacherStatement", s.getId()));
+        answered(s, "WITHDRAWN");
         return statement(teacherId, month);
     }
 
@@ -330,11 +415,17 @@ public class TeacherStatementService {
     public record Claim(StatementItemKind kind, UUID sourceId, String comment) {
     }
 
-    /** The teacher flags lines; the staff fix them and send the month back to him. */
+    /**
+     * The teacher flags lines, or describes a problem on the whole month in his comment (a missing jury, a wrong
+     * total...); the staff fix them and send the month back to him.
+     */
     public Statement teacherClaim(UUID teacherId, YearMonth month, List<Claim> claims, String comment) {
         TeacherStatement s = open(teacherId, month);
         requireStatus(s, TeacherStatementStatus.OPEN, "statement.notOpen", "This month is not waiting for you.");
-        if (claims.isEmpty() || claims.stream().anyMatch(c -> c.comment() == null || c.comment().isBlank())) {
+        if (claims.isEmpty() && (comment == null || comment.isBlank())) {
+            throw new BusinessRuleException("statement.claimEmpty", "Flag a line or describe the problem.");
+        }
+        if (claims.stream().anyMatch(c -> c.comment() == null || c.comment().isBlank())) {
             throw new BusinessRuleException("statement.claimComment", "Say what is wrong on each flagged line.");
         }
         for (Claim c : claims) {
@@ -343,7 +434,7 @@ public class TeacherStatementService {
         s.setTeacherComment(blankToNull(comment));
         s.setStatus(TeacherStatementStatus.CLAIMED);
         s.setReminderSentAt(null);
-        events.publishEvent(new WorkSubmitted(TenantContext.requireEstablishment(), "TeacherStatement", s.getId()));
+        answered(s, "CLAIMED");
         return statement(teacherId, month);
     }
 
@@ -425,6 +516,8 @@ public class TeacherStatementService {
         requireStatus(s, TeacherStatementStatus.OPEN, "statement.notOpen", "This month is not waiting for the teacher.");
         s.setStatus(TeacherStatementStatus.TEACHER_APPROVED);
         s.setTeacherApprovedAt(Instant.now());
+        s.setReminderSentAt(null);
+        changed(s, "VALIDATED_FOR_YOU");
         return statement(teacherId, month);
     }
 
@@ -445,6 +538,7 @@ public class TeacherStatementService {
                 "The teacher has not approved this month.");
         s.setStatus(TeacherStatementStatus.OPEN);
         s.setTeacherApprovedAt(null);
+        changed(s, "WITHDRAWN_FOR_YOU");
         return statement(teacherId, month);
     }
 
@@ -483,6 +577,7 @@ public class TeacherStatementService {
                 : TeacherStatementStatus.TEACHER_APPROVED);
         s.setDirectionApprovedAt(null);
         s.setDirectionApprovedByUserId(null);
+        changed(s, "DISAPPROVED");
         return statement(teacherId, month);
     }
 
@@ -501,8 +596,23 @@ public class TeacherStatementService {
     }
 
     private void changed(TeacherStatement s) {
+        changed(s, s.getStatus().name());
+    }
+
+    /** Tells the teacher what the direction did with his month. */
+    private void changed(TeacherStatement s, String what) {
+        statements.flush();
         events.publishEvent(new TeacherStatementChanged(TenantContext.requireEstablishment(), s.getId(),
-                s.getTeacherId(), s.getYear(), s.getMonth(), s.getStatus().name()));
+                s.getTeacherId(), s.getYear(), s.getMonth(), what));
+    }
+
+    /** Tells the staff (live, and with a notification) that the teacher answered about his month. */
+    private void answered(TeacherStatement s, String answer) {
+        statements.flush();
+        String name = teaching.payTermsOf(s.getTeacherId()).map(TeacherPayTerms::fullName).orElse("Un enseignant");
+        events.publishEvent(new WorkSubmitted(TenantContext.requireEstablishment(), "TeacherStatement", s.getId()));
+        events.publishEvent(new TeacherStatementAnswered(TenantContext.requireEstablishment(), s.getId(),
+                s.getTeacherId(), name, s.getYear(), s.getMonth(), answer, claims(s)));
     }
 
     /** Nobody validates, approves or is reminded about a month that has not started yet. */
@@ -560,6 +670,32 @@ public class TeacherStatementService {
     }
 
     /** Why a line has no price: included in the salary, not validated yet, or absent. */
+    /**
+     * What a session's price column says when it shows no amount, or what an amount is for. A permanent teacher's day
+     * session is included in his charge (his grade's hours per semester, in his salary) until the charge is reached;
+     * the hours beyond it are paid as heures supplémentaires.
+     */
+    private static String sessionNote(TeacherPaymentLine fee, TeacherPayTerms t, boolean evening, boolean absent,
+            boolean counted, Integer countedMinutes, BigDecimal chargeAfter) {
+        if (fee != null && fee.getKind() == TeacherFeeKind.TEACHING_DAY_EXTRA) {
+            boolean whole = countedMinutes != null && fee.getQuantity().compareTo(hours(countedMinutes)) >= 0;
+            return whole ? "Heure supplémentaire : au-delà de votre charge de " + t.semesterHours() + " h"
+                    : hoursText(fee.getQuantity()) + " au-delà de votre charge de " + t.semesterHours()
+                            + " h, le reste inclus";
+        }
+        if (fee == null && !absent && counted && t.permanent() && !evening && t.semesterHours() != null
+                && chargeAfter != null) {
+            return "Inclus dans votre charge (" + hoursText(chargeAfter) + " / " + t.semesterHours() + " h)";
+        }
+        return payNote(fee, t.permanent(), evening, absent, counted);
+    }
+
+    /** "121 h" or "1 h 30". */
+    private static String hoursText(BigDecimal hours) {
+        int minutes = hours.multiply(BigDecimal.valueOf(60)).setScale(0, RoundingMode.HALF_UP).intValue();
+        return minutes % 60 == 0 ? minutes / 60 + " h" : minutes / 60 + " h " + String.format("%02d", minutes % 60);
+    }
+
     private static String payNote(TeacherPaymentLine fee, boolean permanent, boolean evening, boolean absent,
             boolean counted) {
         if (fee != null) {

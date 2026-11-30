@@ -47,6 +47,9 @@
           @if (n.body) {
             <p>{{ n.body }}</p>
           }
+          @if (n.link) {
+            <a [routerLink]="n.link" (click)="n.readAt || markRead(n)">Ouvrir</a>
+          }
           <span class="edu-muted">{{ n.createdAt | date: 'd MMM y, HH:mm' }}</span>
         </div>
         @if (!n.readAt) {

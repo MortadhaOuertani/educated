@@ -17,10 +17,10 @@ final class CommunicationDtos {
     }
 
     record NotificationDto(UUID id, Long recordNumber, String type, String title, String body, String targetType, UUID targetId,
-            Instant createdAt, Instant readAt) {
+            String link, Instant createdAt, Instant readAt) {
         static NotificationDto from(Notification n) {
             return new NotificationDto(n.getId(), n.getRecordNumber(), n.getNotificationType().name(), n.getTitle(), n.getBody(),
-                    n.getTargetType(), n.getTargetId(), n.getCreatedAt(), n.getReadAt());
+                    n.getTargetType(), n.getTargetId(), n.getLink(), n.getCreatedAt(), n.getReadAt());
         }
     }
 

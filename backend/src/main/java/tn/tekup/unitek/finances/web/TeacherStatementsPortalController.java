@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tn.tekup.unitek.finances.domain.StatementItemKind;
 import tn.tekup.unitek.finances.service.TeacherStatementService;
 import tn.tekup.unitek.finances.service.TeacherStatementService.Claim;
-import tn.tekup.unitek.finances.service.TeacherStatementService.MonthState;
+import tn.tekup.unitek.finances.service.TeacherStatementService.StatementSummary;
 import tn.tekup.unitek.finances.service.TeacherStatementService.Statement;
 import tn.tekup.unitek.shared.domain.PersonType;
 import tn.tekup.unitek.shared.security.CurrentUserProvider;
@@ -37,7 +37,8 @@ class TeacherStatementsPortalController {
             @NotBlank @Size(max = 1000) String comment) {
     }
 
-    record ClaimRequest(@NotNull @Size(min = 1) List<@Valid ClaimedLine> lines, @Size(max = 4000) String comment) {
+    /** Flagged lines (may be none) and a comment, which also holds the problems on the whole month. */
+    record ClaimRequest(@NotNull List<@Valid ClaimedLine> lines, @Size(max = 4000) String comment) {
     }
 
     private final TeacherStatementService statements;
@@ -48,10 +49,10 @@ class TeacherStatementsPortalController {
         this.currentUserProvider = currentUserProvider;
     }
 
-    /** The months already answered or approved, with their state. */
+    /** His months, newest first, with their figures, approvals and payment: past semesters stay as history. */
     @GetMapping
-    List<MonthState> months() {
-        return statements.monthsOf(teacherId());
+    List<StatementSummary> months() {
+        return statements.history(teacherId());
     }
 
     @GetMapping("/{month}")

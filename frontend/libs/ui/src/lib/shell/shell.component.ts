@@ -103,6 +103,7 @@ export class ShellComponent {
   protected readonly currentGroup = computed(() => groupOfUrl(this.navGroups(), this.url()) ?? this.navGroups()[0]);
 
   protected readonly searchDialog = viewChild<ElementRef<HTMLDialogElement>>('searchDialog');
+  private readonly notificationsMenu = viewChild<ElementRef<HTMLElement>>('notificationsMenu');
   protected readonly query = signal('');
   protected readonly highlighted = signal(0);
   /** The screens matching the search, with the module they belong to. */
@@ -314,6 +315,20 @@ export class ShellComponent {
         error: () => this.notifications.set([]),
       });
     }
+  }
+
+  /** Opens what a notification is about (its link), marking it read. */
+  protected openNotification(item: NotificationItem): void {
+    this.readNotification(item);
+    if (item.link) {
+      this.notificationsMenu()?.nativeElement.hidePopover();
+      void this.router.navigateByUrl(item.link);
+    }
+  }
+
+  /** A pop-up: its link, else the notifications page. */
+  protected toastLink(toast: LiveNotification): string {
+    return toast.link ?? '/notifications';
   }
 
   protected readNotification(item: NotificationItem): void {

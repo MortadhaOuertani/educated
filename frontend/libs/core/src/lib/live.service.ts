@@ -14,6 +14,8 @@ export interface LiveNotification {
   body: string | null;
   targetType: string | null;
   targetId: string | null;
+  /** The screen it opens in this app ("/etats?mois=2026-11"), if any. */
+  link?: string | null;
   createdAt: string;
 }
 

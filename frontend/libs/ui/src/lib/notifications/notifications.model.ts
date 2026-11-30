@@ -3,6 +3,8 @@ export interface NotificationItem {
   type: string;
   title: string;
   body: string | null;
+  /** The screen it opens in this app ("/etats?mois=2026-11"), if any. */
+  link?: string | null;
   createdAt: string;
   readAt: string | null;
 }

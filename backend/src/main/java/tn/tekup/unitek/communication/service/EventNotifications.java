@@ -16,7 +16,9 @@ import tn.tekup.unitek.examens.api.ReportCardsPublished;
 import tn.tekup.unitek.finances.api.PaymentReceived;
 import tn.tekup.unitek.finances.api.PaymentReminderSent;
 import tn.tekup.unitek.finances.api.TeacherFeesReady;
+import tn.tekup.unitek.finances.api.TeacherStatementAnswered;
 import tn.tekup.unitek.finances.api.TeacherStatementChanged;
+import tn.tekup.unitek.shared.security.Operation;
 import tn.tekup.unitek.pedagogie.api.MakeUpConfirmed;
 import tn.tekup.unitek.pedagogie.api.TeachingAssignmentInfo;
 import tn.tekup.unitek.pedagogie.api.TeachingDirectory;
@@ -161,14 +163,13 @@ class EventNotifications {
         TenantContext.runAs(e.establishmentId(), () -> notifyInNewTransaction(PersonType.TEACHER,
                 List.of(e.teacherId()), NotificationType.REQUEST, "Honoraires calculés",
                 what + " (" + e.totalAmount() + " TND) sont calculés à partir de vos mois approuvés.",
-                "TeacherPayment", e.paymentId()));
+                "TeacherPayment", e.paymentId(), "/honoraires"));
     }
 
-    /** The direction approved the teacher's month, or sent it back for him to check again. */
+    /** What the direction did with the teacher's month: he is told, and the notification opens that month. */
     @TransactionalEventListener
     void on(TeacherStatementChanged e) {
-        String month = java.time.Month.of(e.month()).getDisplayName(java.time.format.TextStyle.FULL,
-                java.util.Locale.FRENCH) + " " + e.year();
+        String month = monthName(e.year(), e.month());
         String title;
         String body;
         switch (e.status()) {
@@ -176,9 +177,21 @@ class EventNotifications {
                 title = "État de réalisation approuvé";
                 body = "Votre état de réalisation de " + month + " est approuvé : il sera payé avec le semestre.";
             }
+            case "DISAPPROVED" -> {
+                title = "Approbation retirée";
+                body = "La direction a retiré son approbation de " + month + " : il n'est plus payé pour l'instant.";
+            }
             case "REMINDER" -> {
                 title = "État de réalisation à approuver";
                 body = "Votre état de réalisation de " + month + " attend votre approbation : vérifiez-le et approuvez-le.";
+            }
+            case "VALIDATED_FOR_YOU" -> {
+                title = "Mois validé pour vous";
+                body = "La direction a validé " + month + " à votre place. Vous pouvez le consulter.";
+            }
+            case "WITHDRAWN_FOR_YOU" -> {
+                title = "Validation retirée";
+                body = "La direction a retiré la validation de " + month + " : vérifiez-le et validez-le.";
             }
             default -> {
                 title = "État de réalisation à revoir";
@@ -187,7 +200,48 @@ class EventNotifications {
         }
         TenantContext.runAs(e.establishmentId(), () -> notifyInNewTransaction(PersonType.TEACHER,
                 List.of(e.teacherId()), NotificationType.REQUEST, title, body,
-                "TeacherStatement", e.statementId()));
+                "TeacherStatement", e.statementId(), "/etats?mois=" + monthKey(e.year(), e.month())));
+    }
+
+    /**
+     * A teacher validated his month, took his validation back, or claimed: the staff who handle teacher fees are
+     * told, and the notification opens the month in the back office.
+     */
+    @TransactionalEventListener
+    void on(TeacherStatementAnswered e) {
+        String month = monthName(e.year(), e.month());
+        String title;
+        String body;
+        switch (e.answer()) {
+            case "VALIDATED" -> {
+                title = "État de réalisation validé";
+                body = e.teacherName() + " a validé " + month + " : il attend l'approbation de la direction.";
+            }
+            case "WITHDRAWN" -> {
+                title = "Validation retirée par l'enseignant";
+                body = e.teacherName() + " a retiré sa validation de " + month + ".";
+            }
+            default -> {
+                title = "Réclamation sur un état de réalisation";
+                String what = e.claims() == 0 ? "un problème sur le mois"
+                        : e.claims() + (e.claims() > 1 ? " lignes" : " ligne");
+                body = e.teacherName() + " signale " + what + " en " + month
+                        + " : corrigez, puis renvoyez-lui le mois.";
+            }
+        }
+        String link = "/honoraires/etats/" + e.teacherId() + "/" + monthKey(e.year(), e.month());
+        TenantContext.runAs(e.establishmentId(), () -> notifications.notifyUsersAfterCommit(
+                accounts.staffAllowedTo("TeacherPayment", Operation.WRITE), NotificationType.REQUEST, title, body,
+                "TeacherStatementAnswer", e.statementId(), link));
+    }
+
+    private static String monthName(int year, int month) {
+        return java.time.Month.of(month).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.FRENCH)
+                + " " + year;
+    }
+
+    private static String monthKey(int year, int month) {
+        return year + "-" + (month < 10 ? "0" : "") + month;
     }
 
     @TransactionalEventListener
@@ -222,6 +276,12 @@ class EventNotifications {
     private void notifyInNewTransaction(PersonType type, List<UUID> personIds, NotificationType notificationType,
             String title, String body, String targetType, UUID targetId) {
         notifications.notifyPeopleAfterCommit(type, personIds, notificationType, title, body, targetType, targetId);
+    }
+
+    private void notifyInNewTransaction(PersonType type, List<UUID> personIds, NotificationType notificationType,
+            String title, String body, String targetType, UUID targetId, String link) {
+        notifications.notifyPeopleAfterCommit(type, personIds, notificationType, title, body, targetType, targetId,
+                link);
     }
 
     private String subjectName(UUID establishmentId, UUID assignmentId) {
