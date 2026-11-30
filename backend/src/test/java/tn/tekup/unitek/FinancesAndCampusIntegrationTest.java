@@ -144,6 +144,19 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("OPEN"))
                 .andExpect(jsonPath("$.teacherApprovedAt").isEmpty());
+
+        // A month still to come holds no work done: nobody validates it or reminds the teacher about it yet.
+        String later = java.time.YearMonth.now().plusMonths(2).toString();
+        String future = "/api/finances/statements/" + teacherId + "/" + later;
+        mvc.perform(post(future + "/teacher-approve").with(as("superadmin")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("statement.notStarted"));
+        mvc.perform(post(future + "/remind").with(as("superadmin")))
+                .andExpect(jsonPath("$.code").value("statement.notStarted"));
+        mvc.perform(post("/api/teacher/statements/" + later + "/approve").with(as("teacher.demo"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("statement.notStarted"));
     }
 
     @Test

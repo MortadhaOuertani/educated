@@ -57,6 +57,29 @@
   font-weight: 700;
 }
 
+// A pay semester with its arrows, then its six months (états de réalisation); this month is framed.
+.semester-name {
+  min-width: 11rem;
+  font-size: var(--edu-text-lg);
+  text-align: center;
+}
+
+.semester-months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--edu-space-2);
+  margin-inline-start: var(--edu-space-2);
+
+  .chip-toggle {
+    text-transform: capitalize;
+  }
+
+  .chip-toggle.chip-now:not(.on) {
+    border-color: var(--edu-primary);
+    color: var(--edu-primary);
+  }
+}
+
 // A small coloured dot before a label: the severity of a point.
 .sev-dot {
   flex-shrink: 0;

@@ -293,15 +293,19 @@ Endpoints: `/api/stages/*`; student side: `/api/student/internships`; teacher si
 - Fee schedules per level.
 - Fee plan per student, split into installments (created automatically on enrollment).
 - Payments with receipt numbers; overdue installments and payment reminders.
-- Teacher fees (honoraires), priced by the teacher's grade and paid once per semester. At the end of the semester,
-  "Générer les honoraires du semestre" makes a sheet per teacher, ready to pay, from his **approved months**.
+- Teacher fees (honoraires), priced by the teacher's grade and paid once per semester. A pay semester is six months:
+  **September to February**, then **March to August** (an academic semester is paid with the months of the pay
+  semester it ends in, so a Semestre 1 ending in January also pays February). At the end of the semester,
+  "Générer les honoraires du semestre" makes a sheet per teacher, ready to pay, from his **approved months**. The
+  états de réalisation (back office and teacher portal) show the six months of one semester, with arrows to the
+  previous or next semester.
   Each month is an **état de réalisation** (back office: Honoraires enseignants → États de réalisation): the teacher's
   sessions (planned times, attendance call as real start and end, presence, absence type, minutes counted, price),
   invigilations, PFE students and juries, with the amounts. The teacher checks it in his portal ("États de
   réalisation"): he validates the month or flags wrong lines with a comment. The staff correct a duration, send the
   month back, and the direction approves it (or approves without the teacher, never with open claims). A month in a
   sheet cannot be disapproved. Meetings (réunions) are shown but not recorded yet.
-  **Heures supplémentaires** shows, per semester, the hours done against due by day and evening, and the PFE students
+  **Heures supplémentaires** shows, per pay semester, the hours done against due by day and evening, and the PFE students
   against due; a shortfall is shown, never deducted.
   Who is paid for what:
   - a **vacataire** is paid for every validated hour (day or evening price), every published invigilation (day or

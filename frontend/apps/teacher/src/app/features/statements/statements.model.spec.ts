@@ -12,4 +12,8 @@ describe('my monthly statements', () => {
     expect(statusHelp('OPEN')).toContain('validez');
     expect(statusHelp('APPROVED')).toContain('payé');
   });
+
+  it('says when a month has not started yet', () => {
+    expect(statusHelp('OPEN', false)).toContain('pas encore commencé');
+  });
 });

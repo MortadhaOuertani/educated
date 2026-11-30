@@ -46,7 +46,7 @@ export interface MonthWeek {
   label: string;
 }
 
-/** The weeks of a month, Monday to Sunday, the first and last ones cut at the month's edges. */
+/** The weeks of a month, Monday to Sunday, the first and last ones cut at the month's edges ("2–8", or "1" for one day). */
 export function weeksOfMonth(month: string): MonthWeek[] {
   const { from, to } = monthBounds(month);
   const weeks: MonthWeek[] = [];
@@ -56,7 +56,8 @@ export function weeksOfMonth(month: string): MonthWeek[] {
     const sunday = new Date(start);
     sunday.setDate(start.getDate() + ((7 - start.getDay()) % 7));
     const stop = sunday < end ? sunday : end;
-    weeks.push({ from: isoDay(start), to: isoDay(stop), label: `${start.getDate()}–${stop.getDate()}` });
+    const days = start.getDate() === stop.getDate() ? `${start.getDate()}` : `${start.getDate()}–${stop.getDate()}`;
+    weeks.push({ from: isoDay(start), to: isoDay(stop), label: days });
     start = new Date(stop);
     start.setDate(stop.getDate() + 1);
   }

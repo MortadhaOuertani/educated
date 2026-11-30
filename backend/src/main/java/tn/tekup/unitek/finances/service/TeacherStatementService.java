@@ -300,6 +300,7 @@ public class TeacherStatementService {
 
     /** The teacher says the month is right. */
     public Statement teacherApprove(UUID teacherId, YearMonth month, String comment) {
+        requireStarted(month);
         TeacherStatement s = open(teacherId, month);
         requireStatus(s, TeacherStatementStatus.OPEN, "statement.notOpen", "This month is not waiting for you.");
         s.getItems().forEach(i -> i.setClaimComment(null));
@@ -368,6 +369,7 @@ public class TeacherStatementService {
 
     /** Re-notifier l'enseignant: reminds the teacher that his month waits for his approval. */
     public Statement remind(UUID teacherId, YearMonth month) {
+        requireStarted(month);
         TeacherStatement s = open(teacherId, month);
         requireStatus(s, TeacherStatementStatus.OPEN, "statement.notOpen", "This month is not waiting for the teacher.");
         if (s.getReminderSentAt() != null) {
@@ -381,11 +383,18 @@ public class TeacherStatementService {
         return statement(teacherId, month);
     }
 
-    /** The teacher read a notification about his month: the staff may remind him again. */
+    /**
+     * The teacher read a notification about his month: the staff may remind him again. The back office is told live,
+     * so "Notifié le … · pas encore lu" turns back into "Re-notifier l'enseignant" without reloading.
+     */
     @org.springframework.context.event.EventListener
     public void on(tn.tekup.unitek.shared.events.NotificationSeen e) {
         if ("TeacherStatement".equals(e.targetType())) {
-            statements.findById(e.targetId()).ifPresent(s -> s.setReminderSentAt(null));
+            statements.findById(e.targetId()).filter(s -> s.getReminderSentAt() != null).ifPresent(s -> {
+                s.setReminderSentAt(null);
+                events.publishEvent(new WorkSubmitted(TenantContext.requireEstablishment(), "TeacherStatementRead",
+                        s.getId()));
+            });
         }
     }
 
@@ -411,6 +420,7 @@ public class TeacherStatementService {
             throw new BusinessRuleException("statement.superAdminOnly",
                     "Only a Super Admin can validate a month for the teacher.");
         }
+        requireStarted(month);
         TeacherStatement s = open(teacherId, month);
         requireStatus(s, TeacherStatementStatus.OPEN, "statement.notOpen", "This month is not waiting for the teacher.");
         s.setStatus(TeacherStatementStatus.TEACHER_APPROVED);
@@ -493,6 +503,13 @@ public class TeacherStatementService {
     private void changed(TeacherStatement s) {
         events.publishEvent(new TeacherStatementChanged(TenantContext.requireEstablishment(), s.getId(),
                 s.getTeacherId(), s.getYear(), s.getMonth(), s.getStatus().name()));
+    }
+
+    /** Nobody validates, approves or is reminded about a month that has not started yet. */
+    private static void requireStarted(YearMonth month) {
+        if (!TeacherFeeRules.hasStarted(month, LocalDate.now())) {
+            throw new BusinessRuleException("statement.notStarted", "This month has not started yet.");
+        }
     }
 
     private static void requireStatus(TeacherStatement s, TeacherStatementStatus wanted, String code, String message) {

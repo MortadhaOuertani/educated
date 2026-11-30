@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -87,10 +88,13 @@ public class TeacherOvertimeService {
         BigDecimal dayAmount = BigDecimal.ZERO;
         BigDecimal eveningAmount = BigDecimal.ZERO;
         for (AcademicPeriodInfo p : periods) {
-            List<TeacherHoursInfo> hours = attendance.validatedTeacherHours(t.teacherId(), p.startDate(),
-                    TeacherFeeRules.doneBy(p.endDate(), LocalDate.now()));
+            // A semester's months for pay: September to February, or March to August.
+            LocalDate from = TeacherPaymentService.paidFrom(p);
+            LocalDate to = TeacherPaymentService.paidTo(p);
+            List<TeacherHoursInfo> hours = attendance.validatedTeacherHours(t.teacherId(), from,
+                    TeacherFeeRules.doneBy(to, LocalDate.now()));
             Map<UUID, SessionInfo> sessions = schedule.findSessions(hours.stream().map(TeacherHoursInfo::sessionId)
-                    .toList()).stream().collect(Collectors.toMap(SessionInfo::id, Function.identity()));
+                    .filter(Objects::nonNull).toList()).stream().collect(Collectors.toMap(SessionInfo::id, Function.identity()));
             BigDecimal day = BigDecimal.ZERO;
             BigDecimal evening = BigDecimal.ZERO;
             for (TeacherHoursInfo h : hours) {
@@ -105,14 +109,14 @@ public class TeacherOvertimeService {
                 }
             }
             // Hours are due from the start of a semester: one not started yet owes none.
-            boolean started = !p.startDate().isAfter(LocalDate.now());
+            boolean started = !from.isAfter(LocalDate.now());
             BigDecimal dayDue = started && t.permanent() && t.semesterHours() != null
                     ? BigDecimal.valueOf(t.semesterHours()) : BigDecimal.ZERO;
             Balance dayBalance = balance(day, dayDue, t.dayRate());
             Balance eveningBalance = balance(evening, BigDecimal.ZERO, t.eveningRate());
             dayAmount = dayAmount.add(dayBalance.amount());
             eveningAmount = eveningAmount.add(eveningBalance.amount());
-            semesters.add(new SemesterBalance(p.id(), p.name(), p.startDate(), p.endDate(), dayBalance, eveningBalance));
+            semesters.add(new SemesterBalance(p.id(), p.name(), from, to, dayBalance, eveningBalance));
         }
 
         // PFE students of the year (approved internships of a nature with a defense).

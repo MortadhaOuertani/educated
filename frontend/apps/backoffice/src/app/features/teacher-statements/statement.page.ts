@@ -15,6 +15,7 @@ import {
   errorMessage,
   minutesText,
   monthName,
+  monthStarted,
   shiftMonth,
   shortTime,
 } from '@edu/core';
@@ -86,9 +87,17 @@ export class StatementPage {
       { key: 'invigilations' as Part, label: 'Surveillances', count: s?.invigilations.length ?? 0 },
       { key: 'meetings' as Part, label: 'Réunions', count: 0 },
       { key: 'internships' as Part, label: 'Stages', count: (s?.supervisions.length ?? 0) + (s?.defenses.length ?? 0) },
-      { key: 'comments' as Part, label: 'Commentaires', count: null },
+      // The teacher's and the direction's comments, and each line the teacher claimed.
+      {
+        key: 'comments' as Part,
+        label: 'Commentaires',
+        count: [s?.teacherComment, s?.directionComment].filter(Boolean).length + (s?.claims ?? 0),
+      },
     ];
   });
+  /** A month still to come: nobody approves it or reminds the teacher about it yet. */
+  protected readonly started = computed(() => !!this.month() && monthStarted(this.month()));
+  protected readonly notStarted = 'Ce mois n’a pas encore commencé';
   /** Changes are closed once the direction approved the month. */
   protected readonly locked = computed(() => this.statement()?.status === 'APPROVED');
 
@@ -110,7 +119,8 @@ export class StatementPage {
     inject(LiveService)
       .work.pipe(takeUntilDestroyed(inject(DestroyRef)))
       .subscribe((work) => {
-        if (work.kind === 'TeacherStatement') {
+        // The teacher answered, or read the reminder (the "pas encore lu" button turns back).
+        if (work.kind === 'TeacherStatement' || work.kind === 'TeacherStatementRead') {
           this.load();
         }
       });

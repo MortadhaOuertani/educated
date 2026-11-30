@@ -1666,20 +1666,6 @@ table.data td.list-empty {
 // Laid out like the old system's screens, in Clair: a sky banner with the teacher, the month and the approvals, one
 // card per kind of work with its figures, then the detail behind tiles.
 
-.month-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--edu-space-3);
-  margin-block-end: var(--edu-space-4);
-
-  strong {
-    min-width: 9rem;
-    font-size: var(--edu-text-lg);
-    text-align: center;
-    text-transform: capitalize;
-  }
-}
-
 // A second, quieter line inside a table cell (matricule, planned times, a note).
 .cell-sub {
   display: block;
@@ -1711,10 +1697,10 @@ table.data td.list-empty {
   gap: 2px;
 }
 
-// The month picker: one tile per month of the year, the current one framed.
+// The month picker: the six months of a semester in two rows, the current one framed.
 .month-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
 
@@ -1748,6 +1734,12 @@ table.data td.list-empty {
 
 .month-cell-current {
   border-color: var(--edu-primary);
+}
+
+.month-grid-head {
+  margin: 0 0 var(--edu-space-3);
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
 }
 
 // Banner of an état: total, month card with its arrows, approvals.
@@ -2127,12 +2119,24 @@ table.data td.list-empty {
   // Two equal buttons side by side, as wide as the longer label needs, a little apart.
   display: inline-grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 8px;
 
   .btn {
     min-width: 0;
     padding-inline: 10px;
     font-size: var(--edu-text-sm);
     white-space: nowrap;
+  }
+}
+
+// On a phone the pair takes the whole line, each half wrapping its label rather than overflowing.
+@media (max-width: 720px) {
+  .btn-pair {
+    display: grid;
+    flex: 1 1 100%;
+
+    .btn {
+      white-space: normal;
+    }
   }
 }

@@ -14,6 +14,7 @@ import {
   errorMessage,
   feeUnit,
   linesByKind,
+  paidPeriod,
 } from '@edu/core';
 import {
   FilterBarComponent,
@@ -82,8 +83,9 @@ export class TeacherFeesPage {
   protected readonly linesByKind = linesByKind;
   protected readonly unit = feeUnit;
 
+  /** The semesters of the year, each with the months it pays (September to February, March to August). */
   protected readonly periods = computed<AcademicPeriod[]>(() =>
-    [...(this.year.year()?.periods ?? [])].sort((a, b) => a.orderIndex - b.orderIndex),
+    [...(this.year.year()?.periods ?? [])].sort((a, b) => a.orderIndex - b.orderIndex).map(paidPeriod),
   );
   private readonly chosenPeriodId = signal<string | null>(null);
   /** The semester shown: the one chosen, else the one running today. */
@@ -142,6 +144,11 @@ export class TeacherFeesPage {
     return chosen && months.includes(chosen) ? chosen : months.includes(today) ? today : (months[0] ?? today);
   });
   protected readonly weeks = computed(() => weeksOfMonth(this.month()));
+  /** "nov." after each week's days in the weekly table. */
+  protected readonly monthShort = computed(() => {
+    const [year, month] = this.month().split('-').map(Number);
+    return new Date(year, month - 1, 1).toLocaleDateString('fr-FR', { month: 'short' });
+  });
   protected readonly weekRows = computed(() => weeklyByTeacher(this.ofSemester(), this.weeks(), this.weekScope()));
   protected readonly weekSums = computed(() => weekTotals(this.weekRows(), this.weeks().length));
   protected readonly weekGrandTotal = computed(() => this.weekSums().reduce((a, b) => a + b, 0));

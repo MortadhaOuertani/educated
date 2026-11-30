@@ -2,8 +2,8 @@
   <div class="page-head-text">
     <h1>Paiements du semestre</h1>
     <p>
-      Payés à la fin de chaque semestre, avec les tarifs du grade. Chaque enseignant vérifie sa fiche dans son espace
-      avant le paiement. Un vacataire est payé pour tout son travail ; un permanent pour ses heures de jour au-delà de
+      Payés à la fin de chaque semestre, avec les tarifs du grade, pour les seuls mois approuvés dans les états de
+      réalisation (chaque enseignant les a vérifiés mois par mois). Un vacataire est payé pour tout son travail ; un permanent pour ses heures de jour au-delà de
       la charge de son grade, le travail du soir et les étudiants PFE au-delà du nombre de son grade.
     </p>
   </div>
@@ -199,7 +199,7 @@
             <tr>
               <th scope="col">Enseignant</th>
               @for (w of weeks(); track w.from) {
-                <th scope="col" class="num">Sem. {{ w.label }}</th>
+                <th scope="col" class="num">{{ w.label }} {{ monthShort() }}</th>
               }
               <th scope="col" class="num">Total du mois</th>
             </tr>

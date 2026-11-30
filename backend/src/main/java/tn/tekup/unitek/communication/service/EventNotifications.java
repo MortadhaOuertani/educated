@@ -61,7 +61,8 @@ class EventNotifications {
             "StudentAbsenceRequest", "Nouveau justificatif d'absence",
             "MakeUpRequest", "Nouvelle demande de rattrapage",
             "TeacherPayment", "Un enseignant a répondu à sa fiche d'honoraires",
-            "TeacherStatement", "Un enseignant a répondu à son état de réalisation");
+            "TeacherStatement", "Un enseignant a répondu à son état de réalisation",
+            "TeacherStatementRead", "Un enseignant a lu le rappel de son état de réalisation");
 
     /** Tells the staff live that a student or a teacher sent something to handle; nothing is stored. */
     @TransactionalEventListener

@@ -1,6 +1,6 @@
 @if (statement(); as s) {
   <header class="record-head statement-head">
-    <a class="record-back" routerLink="/honoraires/etats" aria-label="Retour aux états" title="Retour aux états">
+    <a class="record-back" routerLink="/honoraires/etats" [queryParams]="{ mois: month() }" aria-label="Retour aux états" title="Retour aux états">
       <edu-icon name="chevron-left" />
     </a>
     <div class="record-head-text">
@@ -68,8 +68,8 @@
             <button
               type="button"
               class="btn btn-secondary"
-              [disabled]="busy() || !isStatus('OPEN')"
-              title="Approuver le mois à la place de l'enseignant"
+              [disabled]="busy() || !isStatus('OPEN') || !started()"
+              [title]="started() ? 'Approuver le mois à la place de l’enseignant' : notStarted"
               (click)="validateForTeacher()"
             >
               <edu-icon name="approve" /> Approuver enseignant
@@ -128,11 +128,13 @@
         <button
           type="button"
           class="btn btn-secondary"
-          [disabled]="busy() || (isStatus('OPEN') && !!s.reminderSentAt)"
+          [disabled]="busy() || (isStatus('OPEN') && (!!s.reminderSentAt || !started()))"
           [title]="
             isStatus('CLAIMED')
               ? 'Renvoyer le mois corrigé à l’enseignant pour approbation'
-              : s.reminderSentAt
+              : !started()
+                ? notStarted
+                : s.reminderSentAt
                 ? 'Déjà notifié : possible à nouveau quand l’enseignant aura lu la notification'
                 : 'Rappeler à l’enseignant d’approuver son mois'
           "
@@ -296,7 +298,7 @@
   <nav class="record-nav" aria-label="Détail du mois">
     @for (p of parts(); track p.key) {
       <button type="button" [attr.aria-current]="part() === p.key ? 'page' : null" (click)="part.set(p.key)">
-        <strong>{{ p.count ?? '' }}</strong>
+        <strong>{{ p.count }}</strong>
         <span>{{ p.label }}</span>
       </button>
     }

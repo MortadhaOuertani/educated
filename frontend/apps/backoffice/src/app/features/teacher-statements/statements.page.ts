@@ -1,7 +1,7 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   ApiService,
   LiveService,
@@ -10,8 +10,10 @@ import {
   errorMessage,
   monthKey,
   monthName,
-  monthsBetween,
+  semesterMonths,
+  semesterName,
   shiftMonth,
+  shortMonthName,
 } from '@edu/core';
 import {
   FilterBarComponent,
@@ -26,11 +28,11 @@ import {
   RowActionsComponent,
   applyFilters,
 } from '@edu/ui';
-import { CurrentYearService } from '../../core/current-year.service';
 
 /**
- * États de réalisation: every teacher with what his month is worth and who approved it. The calendar button of a
- * teacher picks a month and opens its état (sessions, invigilations, internships, comments, approvals).
+ * États de réalisation: every teacher with what his month is worth and who approved it, month by month inside a pay
+ * semester (September to February, March to August). The calendar button of a teacher picks a month of the semester
+ * and opens its état (sessions, invigilations, internships, comments, approvals).
  */
 @Component({
   selector: 'edu-statements-page',
@@ -50,23 +52,24 @@ import { CurrentYearService } from '../../core/current-year.service';
 export class StatementsPage {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
-  private readonly year = inject(CurrentYearService);
 
   protected readonly statuses = STATEMENT_STATUS;
   protected readonly monthName = monthName;
+  protected readonly semesterName = semesterName;
+  protected readonly shortMonth = shortMonthName;
 
-  /** The month shown in the list (its figures and approvals); the current month at first. */
-  protected readonly month = signal(monthKey(new Date().getFullYear(), new Date().getMonth() + 1));
+  /** The month shown in the list (its figures and approvals): the one in the address ("?mois="), else this month. */
+  protected readonly month = signal(
+    inject(ActivatedRoute).snapshot.queryParamMap.get('mois') ??
+      monthKey(new Date().getFullYear(), new Date().getMonth() + 1),
+  );
   protected readonly rows = signal<StatementSummary[] | null>(null);
   protected readonly error = signal<string | null>(null);
   /** The teacher whose calendar is open. */
   protected readonly picking = signal<StatementSummary | null>(null);
 
-  /** The months of the academic year chosen in the top bar. */
-  protected readonly months = computed(() => {
-    const y = this.year.year();
-    return y ? monthsBetween(y.startDate, y.endDate) : [];
-  });
+  /** The six months of the semester shown: paid together at its end. */
+  protected readonly months = computed(() => semesterMonths(this.month()));
 
   protected readonly fields: FilterField[] = [
     { key: 'teacherName', label: 'Enseignant' },
@@ -97,20 +100,26 @@ export class StatementsPage {
   });
 
   constructor() {
-    this.year.load();
     this.load();
     // A teacher validating or claiming his month shows at once.
     inject(LiveService)
       .work.pipe(takeUntilDestroyed(inject(DestroyRef)))
       .subscribe((work) => {
-        if (work.kind === 'TeacherStatement') {
+        if (work.kind === 'TeacherStatement' || work.kind === 'TeacherStatementRead') {
           this.load();
         }
       });
   }
 
-  protected step(by: number): void {
-    this.month.set(shiftMonth(this.month(), by));
+  /** The same month of the previous or next semester. */
+  protected stepSemester(by: number): void {
+    this.choose(shiftMonth(this.month(), 6 * by));
+  }
+
+  protected choose(month: string): void {
+    this.month.set(month);
+    // Kept in the address, so coming back from a teacher's month shows the same month.
+    void this.router.navigate([], { queryParams: { mois: month }, replaceUrl: true });
     this.load();
   }
 
@@ -125,11 +134,6 @@ export class StatementsPage {
 
   protected rowActions(r: StatementSummary): RowAction[] {
     return [{ kind: 'view', label: `Voir ${monthName(this.month())}`, link: this.link(r) }];
-  }
-
-  protected shortMonth(key: string): string {
-    const [y, m] = key.split('-').map(Number);
-    return new Date(y, m - 1, 1).toLocaleDateString('fr-FR', { month: 'short' });
   }
 
   protected yearOf(key: string): string {

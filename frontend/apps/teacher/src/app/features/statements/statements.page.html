@@ -15,24 +15,34 @@
   <p class="edu-success" role="status">{{ notice() }}</p>
 }
 
-<div class="period-bar" role="radiogroup" aria-label="Mois">
-  @for (m of months(); track m) {
-    <button
-      type="button"
-      class="chip-toggle"
-      role="radio"
-      [attr.aria-checked]="month() === m"
-      [class.on]="month() === m"
-      (click)="choose(m)"
-    >
-      {{ shortMonth(m) }}
-      @if (stateOf(m); as st) {
-        <span class="chip-count" [attr.aria-label]="statuses[st.status].label">{{
-          st.status === 'APPROVED' ? '✓' : st.status === 'CLAIMED' ? '!' : st.status === 'TEACHER_APPROVED' ? '…' : ''
-        }}</span>
-      }
-    </button>
-  }
+<div class="period-bar semester-bar">
+  <button type="button" class="btn btn-sm btn-secondary" (click)="stepSemester(-1)" aria-label="Semestre précédent">
+    <edu-icon name="chevron-left" />
+  </button>
+  <strong class="semester-name">{{ semesterName(month()) }}</strong>
+  <button type="button" class="btn btn-sm btn-secondary" (click)="stepSemester(1)" aria-label="Semestre suivant">
+    <edu-icon name="chevron-right" />
+  </button>
+  <div class="semester-months" role="radiogroup" aria-label="Mois du semestre">
+    @for (m of months(); track m) {
+      <button
+        type="button"
+        class="chip-toggle"
+        role="radio"
+        [attr.aria-checked]="month() === m"
+        [class.on]="month() === m"
+        [class.chip-now]="isCurrent(m)"
+        (click)="choose(m)"
+      >
+        {{ shortMonth(m) }}
+        @if (stateOf(m); as st) {
+          <span class="chip-count" [attr.aria-label]="statuses[st.status].label">{{
+            st.status === 'APPROVED' ? '✓' : st.status === 'CLAIMED' ? '!' : st.status === 'TEACHER_APPROVED' ? '…' : ''
+          }}</span>
+        }
+      </button>
+    }
+  </div>
 </div>
 
 @if (statement(); as s) {
@@ -41,7 +51,7 @@
       <h2 id="month-title">{{ monthName(month()) }}</h2>
       <span class="badge {{ statuses[s.status].badge }}">{{ statuses[s.status].label }}</span>
     </div>
-    <p class="panel-body">{{ help(s.status) }}</p>
+    <p class="panel-body">{{ help(s.status, started()) }}</p>
     @if (s.directionComment) {
       <p class="panel-body modal-note">Commentaire de la direction : {{ s.directionComment }}</p>
     }

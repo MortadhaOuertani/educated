@@ -30,8 +30,6 @@ import tn.tekup.unitek.finances.domain.TeacherStatement;
 import tn.tekup.unitek.finances.domain.TeacherStatementItem;
 import tn.tekup.unitek.finances.domain.TeacherStatementRepository;
 import tn.tekup.unitek.finances.domain.TeacherStatementStatus;
-import tn.tekup.unitek.parametrage.api.AcademicPeriodInfo;
-import tn.tekup.unitek.parametrage.api.ParametrageDirectory;
 import tn.tekup.unitek.pedagogie.api.TeacherPayTerms;
 import tn.tekup.unitek.shared.domain.Money;
 import tn.tekup.unitek.stages.api.InternshipDirectory;
@@ -50,16 +48,14 @@ public class TeacherFeeCalculator {
     private final ScheduleDirectory schedule;
     private final ExamDirectory exams;
     private final InternshipDirectory internships;
-    private final ParametrageDirectory parametrage;
     private final TeacherStatementRepository statements;
 
     TeacherFeeCalculator(AttendanceDirectory attendance, ScheduleDirectory schedule, ExamDirectory exams,
-            InternshipDirectory internships, ParametrageDirectory parametrage, TeacherStatementRepository statements) {
+            InternshipDirectory internships, TeacherStatementRepository statements) {
         this.attendance = attendance;
         this.schedule = schedule;
         this.exams = exams;
         this.internships = internships;
-        this.parametrage = parametrage;
         this.statements = statements;
     }
 
@@ -79,14 +75,6 @@ public class TeacherFeeCalculator {
         return schedule.eveningStart();
     }
 
-    /** The first day of the semester holding this day, or the day itself when it is in no semester. */
-    public LocalDate semesterStart(LocalDate day) {
-        return parametrage.currentAcademicYear().stream()
-                .flatMap(year -> parametrage.periodsOf(year.id()).stream())
-                .filter(p -> !day.isBefore(p.startDate()) && !day.isAfter(p.endDate()))
-                .map(AcademicPeriodInfo::startDate).findFirst().orElse(day);
-    }
-
     /** The months of this teacher the direction approved: only their work is paid. */
     public Set<YearMonth> approvedMonths(UUID teacherId) {
         return statements.findAllByTeacherId(teacherId).stream()
@@ -104,7 +92,7 @@ public class TeacherFeeCalculator {
         // Hours taught: read from the start of the semester, so a permanent teacher's day hours count towards his
         // grade's hours per semester before any extra day hour is paid.
         List<TeacherHoursInfo> hours = new ArrayList<>(
-                attendance.validatedTeacherHours(t.teacherId(), semesterStart(from), to));
+                attendance.validatedTeacherHours(t.teacherId(), TeacherFeeRules.semesterStart(from), to));
         hours.sort(Comparator.comparing(TeacherHoursInfo::date));
         Map<UUID, SessionInfo> sessions = schedule.findSessions(hours.stream().map(TeacherHoursInfo::sessionId)
                 .filter(Objects::nonNull).toList()).stream().collect(Collectors.toMap(SessionInfo::id, Function.identity()));

@@ -9,19 +9,34 @@
   <p class="edu-error" role="alert">{{ error() }}</p>
 }
 
-<div class="month-bar">
-  <button type="button" class="btn btn-sm btn-secondary" (click)="step(-1)" aria-label="Mois précédent">
+<div class="period-bar semester-bar">
+  <button type="button" class="btn btn-sm btn-secondary" (click)="stepSemester(-1)" aria-label="Semestre précédent">
     <edu-icon name="chevron-left" />
   </button>
-  <strong>{{ monthName(month()) }}</strong>
-  <button type="button" class="btn btn-sm btn-secondary" (click)="step(1)" aria-label="Mois suivant">
+  <strong class="semester-name">{{ semesterName(month()) }}</strong>
+  <button type="button" class="btn btn-sm btn-secondary" (click)="stepSemester(1)" aria-label="Semestre suivant">
     <edu-icon name="chevron-right" />
   </button>
+  <div class="semester-months" role="radiogroup" aria-label="Mois du semestre">
+    @for (m of months(); track m) {
+      <button
+        type="button"
+        class="chip-toggle"
+        role="radio"
+        [attr.aria-checked]="month() === m"
+        [class.on]="month() === m"
+        [class.chip-now]="isCurrent(m)"
+        (click)="choose(m)"
+      >
+        {{ shortMonth(m) }}
+      </button>
+    }
+  </div>
 </div>
 
 <div class="kpi-row">
   <div class="kpi">
-    <span class="kpi-label">Honoraires du mois</span>
+    <span class="kpi-label">Honoraires de {{ monthName(month()) }}</span>
     <span class="kpi-value">{{ total() | number: '1.3-3' }} DT</span>
   </div>
   <div class="kpi" [class.kpi-risk]="waiting() > 0">
@@ -139,6 +154,7 @@
   (openChange)="!$event && picking.set(null)"
 >
   @if (picking(); as r) {
+    <p class="month-grid-head">{{ semesterName(month()) }} : payé à la fin du semestre, pour les mois approuvés.</p>
     <div class="month-grid" role="list">
       @for (m of months(); track m) {
         <button

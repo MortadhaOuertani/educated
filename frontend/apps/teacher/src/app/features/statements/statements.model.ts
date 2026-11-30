@@ -20,9 +20,12 @@ export function claimLines(flags: Record<string, string>): { kind: string; sourc
 }
 
 /** What the teacher can do with the month, in one sentence. */
-export function statusHelp(status: StatementStatus): string {
+export function statusHelp(status: StatementStatus, started = true): string {
   switch (status) {
     case 'OPEN':
+      if (!started) {
+        return "Ce mois n'a pas encore commencé : vous le vérifierez une fois votre travail fait.";
+      }
       return 'Vérifiez vos séances et surveillances : validez le mois, ou signalez les lignes fausses.';
     case 'CLAIMED':
       return "Votre réclamation est envoyée. L'administration corrige et vous renverra le mois à vérifier.";

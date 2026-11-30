@@ -68,7 +68,7 @@ describe('teacher fees', () => {
 
   it('cuts a month into weeks from Monday to Sunday', () => {
     // November 2026 starts on a Sunday and ends on a Monday.
-    expect(weeksOfMonth('2026-11').map((w) => w.label)).toEqual(['1–1', '2–8', '9–15', '16–22', '23–29', '30–30']);
+    expect(weeksOfMonth('2026-11').map((w) => w.label)).toEqual(['1', '2–8', '9–15', '16–22', '23–29', '30']);
     expect(weeksOfMonth('2026-11')[1]).toEqual({ from: '2026-11-02', to: '2026-11-08', label: '2–8' });
   });
 

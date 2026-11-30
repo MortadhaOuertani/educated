@@ -13,6 +13,7 @@ import {
   feeTotal,
   feeUnit,
   linesByKind,
+  paidPeriod,
 } from '@edu/core';
 import { MyFees, TeacherPeriod, payRule, sheetToCheck } from './fees.model';
 
@@ -69,7 +70,8 @@ export class FeesPage {
   constructor() {
     this.api.get<TeacherPeriod[]>('/teacher/periods').subscribe({
       next: (periods) => {
-        const sorted = [...periods].sort((a, b) => a.orderIndex - b.orderIndex);
+        // Each semester with the months it pays: September to February, March to August.
+        const sorted = [...periods].sort((a, b) => a.orderIndex - b.orderIndex).map(paidPeriod);
         this.periods.set(sorted);
         const today = new Date().toISOString().slice(0, 10);
         const running = sorted.find((p) => p.startDate <= today && today <= p.endDate);

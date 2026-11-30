@@ -76,10 +76,12 @@ public class TeacherPaymentService {
      */
     public List<TeacherPayment> generateSemester(UUID periodId) {
         AcademicPeriodInfo period = period(periodId);
-        TeacherFeeCalculator.PeriodWork work = calculator.periodWork(period.startDate(), period.endDate());
+        LocalDate from = paidFrom(period);
+        LocalDate to = paidTo(period);
+        TeacherFeeCalculator.PeriodWork work = calculator.periodWork(from, to);
         List<TeacherPayment> created = new ArrayList<>();
         for (TeacherPayTerms terms : teaching.payTermsOfActiveTeachers()) {
-            List<TeacherPaymentLine> unpaid = unpaid(terms, period.startDate(), period.endDate(), work);
+            List<TeacherPaymentLine> unpaid = unpaid(terms, from, to, work);
             if (!unpaid.isEmpty()) {
                 created.add(send(sheet(terms.teacherId(), period, unpaid), period));
             }
@@ -107,8 +109,8 @@ public class TeacherPaymentService {
     @Transactional(readOnly = true)
     public List<TeacherPaymentLine> workOf(UUID teacherId, UUID periodId) {
         AcademicPeriodInfo period = period(periodId);
-        return calculator.feeLines(terms(teacherId), period.startDate(), period.endDate(),
-                calculator.periodWork(period.startDate(), period.endDate()));
+        return calculator.feeLines(terms(teacherId), paidFrom(period), paidTo(period),
+                calculator.periodWork(paidFrom(period), paidTo(period)));
     }
 
     /** The teacher says every line of his sheet is correct: it can now be paid. */
@@ -212,6 +214,18 @@ public class TeacherPaymentService {
         return teaching.payTermsOf(teacherId).orElseThrow(() -> new NotFoundException("Teacher", teacherId));
     }
 
+    /**
+     * The months a semester pays: September to February, or March to August. A semester is paid with the months it
+     * ends in (a Semestre 1 ending in January pays September to February).
+     */
+    static LocalDate paidFrom(AcademicPeriodInfo period) {
+        return TeacherFeeRules.semesterStart(period.endDate());
+    }
+
+    static LocalDate paidTo(AcademicPeriodInfo period) {
+        return TeacherFeeRules.semesterEnd(period.endDate());
+    }
+
     private AcademicPeriodInfo period(UUID periodId) {
         return parametrage.findAcademicPeriod(periodId)
                 .orElseThrow(() -> new NotFoundException("AcademicPeriod", periodId));
@@ -236,8 +250,8 @@ public class TeacherPaymentService {
         payment.setTeacherId(teacherId);
         if (period != null) {
             payment.setAcademicPeriodId(period.id());
-            payment.setPeriodFrom(period.startDate());
-            payment.setPeriodTo(period.endDate());
+            payment.setPeriodFrom(paidFrom(period));
+            payment.setPeriodTo(paidTo(period));
         }
         payment.setStatus(TeacherPaymentStatus.CONFIRMED);
         BigDecimal hours = BigDecimal.ZERO;

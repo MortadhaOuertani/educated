@@ -196,6 +196,45 @@ export function shiftMonth(key: string, by: number): string {
   return monthKey(Math.floor(index / 12), (index % 12) + 1);
 }
 
+/** Whether a month has started: a month still to come holds no work to check or approve yet. */
+export function monthStarted(key: string, today = new Date()): boolean {
+  const [year, month] = key.split('-').map(Number);
+  return new Date(year, month - 1, 1) <= today;
+}
+
+/**
+ * The six months of the pay semester holding a month: September to February (Semestre 1), or March to August
+ * (Semestre 2). Honoraires are paid by semester, from the months approved in it.
+ */
+export function semesterMonths(key: string): string[] {
+  const [year, month] = key.split('-').map(Number);
+  const first = month >= 9 ? monthKey(year, 9) : month <= 2 ? monthKey(year - 1, 9) : monthKey(year, 3);
+  return [0, 1, 2, 3, 4, 5].map((i) => shiftMonth(first, i));
+}
+
+/**
+ * The months an academic semester pays, from the month it ends in: a Semestre 1 ending in January pays from
+ * 1 September to the end of February, a Semestre 2 ending in July from 1 March to 31 August.
+ */
+export function paidPeriod<T extends { startDate: string; endDate: string }>(period: T): T {
+  const months = semesterMonths(period.endDate.slice(0, 7));
+  const [year, month] = months[5].split('-').map(Number);
+  const lastDay = new Date(year, month, 0).getDate();
+  return { ...period, startDate: `${months[0]}-01`, endDate: `${months[5]}-${String(lastDay).padStart(2, '0')}` };
+}
+
+/** "Semestre 1 · 2026-2027" for a month from September 2026 to February 2027, "Semestre 2 · 2026-2027" after. */
+export function semesterName(key: string): string {
+  const [year, month] = semesterMonths(key)[0].split('-').map(Number);
+  return month === 9 ? `Semestre 1 · ${year}-${year + 1}` : `Semestre 2 · ${year - 1}-${year}`;
+}
+
+/** "nov." for "2026-11". */
+export function shortMonthName(key: string): string {
+  const [year, month] = key.split('-').map(Number);
+  return new Date(year, month - 1, 1).toLocaleDateString('fr-FR', { month: 'short' });
+}
+
 /** "octobre 2026". */
 export function monthName(key: string): string {
   const [year, month] = key.split('-').map(Number);

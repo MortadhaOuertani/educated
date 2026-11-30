@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.YearMonth;
 
 /**
  * Who is paid for what (honoraires):
@@ -16,6 +17,8 @@ import java.time.LocalTime;
  * PFE students above his grade's number (12 by default) in the same academic year.</li>
  * </ul>
  * A day hour and an evening hour each have their own price on the grade. Work that starts at or after the first evening time slot is evening work.
+ * <p>
+ * Honoraires are paid by semester: September to February, then March to August.
  */
 final class TeacherFeeRules {
 
@@ -31,6 +34,30 @@ final class TeacherFeeRules {
      */
     static LocalDate doneBy(LocalDate end, LocalDate today) {
         return end.isAfter(today) ? today : end;
+    }
+
+    /** A month can be checked and approved once it has started: a month still to come holds no work done yet. */
+    static boolean hasStarted(YearMonth month, LocalDate today) {
+        return !month.atDay(1).isAfter(today);
+    }
+
+    /** The first month of the pay semester holding this month: September (to February) or March (to August). */
+    static YearMonth semesterFirstMonth(YearMonth month) {
+        int m = month.getMonthValue();
+        if (m >= 9) {
+            return YearMonth.of(month.getYear(), 9);
+        }
+        return m <= 2 ? YearMonth.of(month.getYear() - 1, 9) : YearMonth.of(month.getYear(), 3);
+    }
+
+    /** The first day of the pay semester holding this day (1 September or 1 March). */
+    static LocalDate semesterStart(LocalDate day) {
+        return semesterFirstMonth(YearMonth.from(day)).atDay(1);
+    }
+
+    /** The last day of the pay semester holding this day (end of February or 31 August). */
+    static LocalDate semesterEnd(LocalDate day) {
+        return semesterFirstMonth(YearMonth.from(day)).plusMonths(5).atEndOfMonth();
     }
 
     static boolean isEvening(LocalTime start, LocalTime eveningStart) {

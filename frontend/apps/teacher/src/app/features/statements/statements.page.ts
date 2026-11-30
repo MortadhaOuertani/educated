@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { IconComponent } from '@edu/ui';
 import {
   ApiService,
   JURY_SEAT,
@@ -13,24 +14,24 @@ import {
   minutesText,
   monthKey,
   monthName,
-  monthsBetween,
+  monthStarted,
+  semesterMonths,
+  semesterName,
+  shiftMonth,
+  shortMonthName,
   shortTime,
 } from '@edu/core';
 import { MonthState, claimLines, statusHelp } from './statements.model';
 
-interface Period {
-  startDate: string;
-  endDate: string;
-}
-
 /**
  * États de réalisation: the teacher checks each month of his work (sessions, invigilations, PFE students, juries),
  * then validates it or flags the wrong lines with a comment. The direction approves the month; only approved months
- * are paid at the end of the semester.
+ * are paid at the end of the semester (September to February, March to August), so the page shows the six months of
+ * one semester.
  */
 @Component({
   selector: 'edu-statements-page',
-  imports: [DatePipe, DecimalPipe, FormsModule],
+  imports: [DatePipe, DecimalPipe, FormsModule, IconComponent],
   templateUrl: './statements.page.html',
 })
 export class StatementsPage {
@@ -42,11 +43,14 @@ export class StatementsPage {
   protected readonly time = shortTime;
   protected readonly minutes = minutesText;
   protected readonly monthName = monthName;
+  protected readonly semesterName = semesterName;
+  protected readonly shortMonth = shortMonthName;
   protected readonly help = statusHelp;
 
-  protected readonly months = signal<string[]>([]);
   protected readonly states = signal<MonthState[]>([]);
   protected readonly month = signal(monthKey(new Date().getFullYear(), new Date().getMonth() + 1));
+  /** The six months of the semester shown. */
+  protected readonly months = computed(() => semesterMonths(this.month()));
   protected readonly statement = signal<Statement | null>(null);
   /** The flagged lines and what is wrong with each. */
   protected readonly flags = signal<Record<string, string>>({});
@@ -57,18 +61,11 @@ export class StatementsPage {
 
   protected readonly flagCount = computed(() => Object.keys(this.flags()).length);
   protected readonly flagsComplete = computed(() => Object.values(this.flags()).every((c) => c.trim().length > 0));
-  protected readonly open = computed(() => this.statement()?.status === 'OPEN');
+  /** The month waits for the teacher's answer: open, and already started. */
+  protected readonly started = computed(() => monthStarted(this.month()));
+  protected readonly open = computed(() => this.statement()?.status === 'OPEN' && this.started());
 
   constructor() {
-    this.api.get<Period[]>('/teacher/periods').subscribe({
-      next: (periods) => {
-        if (periods.length > 0) {
-          const from = periods.map((p) => p.startDate).sort()[0];
-          const to = periods.map((p) => p.endDate).sort()[periods.length - 1];
-          this.months.set(monthsBetween(from, to));
-        }
-      },
-    });
     this.loadStates();
     this.load();
     // The direction approving or sending a month back arrives as a notification.
@@ -88,13 +85,17 @@ export class StatementsPage {
     this.load();
   }
 
-  protected stateOf(month: string): MonthState | undefined {
-    return this.states().find((s) => monthKey(s.year, s.month) === month);
+  /** The same month of the previous or next semester. */
+  protected stepSemester(by: number): void {
+    this.choose(shiftMonth(this.month(), 6 * by));
   }
 
-  protected shortMonth(key: string): string {
-    const [y, m] = key.split('-').map(Number);
-    return new Date(y, m - 1, 1).toLocaleDateString('fr-FR', { month: 'short' });
+  protected isCurrent(month: string): boolean {
+    return month === monthKey(new Date().getFullYear(), new Date().getMonth() + 1);
+  }
+
+  protected stateOf(month: string): MonthState | undefined {
+    return this.states().find((s) => monthKey(s.year, s.month) === month);
   }
 
   protected isFlagged(kind: 'TEACHING' | 'INVIGILATION', id: string): boolean {
