@@ -91,6 +91,62 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void onlyTheSuperAdminApprovesAMonthTheTeacherHasNotValidated() throws Exception {
+        String teacherId = read(body(mvc.perform(get("/api/teacher/profile").with(as("teacher.demo")))), "$.id");
+        String statement = "/api/finances/statements/" + teacherId + "/2026-09";
+
+        // A finance officer may approve months, but not one the teacher has not validated yet.
+        String role = read(body(mvc.perform(post("/api/administration/roles").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"name": "Responsable honoraires", "description": "Approuve les états",
+                                 "permissionPolicy": "DENY_ALL_BY_DEFAULT"}
+                                """))
+                .andExpect(status().isCreated())), "$.id");
+        mvc.perform(put("/api/administration/roles/" + role + "/layers").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"description": "Approuve les états", "visibleModules": ["FINANCES"],
+                                 "typePermissions": [
+                                   {"targetType": "TeacherPayment", "read": "ALLOW", "write": "ALLOW",
+                                    "create": "INHERIT", "delete": "INHERIT", "navigate": "INHERIT"}],
+                                 "navigationPermissions": [], "deniedActions": []}
+                                """))
+                .andExpect(status().isOk());
+        String officer = signIn("scolarite.agent");
+        mvc.perform(post("/api/administration/users/" + officer + "/roles").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roleId\":\"" + role + "\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post(statement + "/approve").with(as("scolarite.agent")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("statement.teacherFirst"));
+        mvc.perform(post(statement + "/teacher-approve").with(as("scolarite.agent")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("statement.superAdminOnly"));
+
+        // The Super Admin validates it for the teacher, then the direction approves it.
+        mvc.perform(post(statement + "/approve").with(as("superadmin")))
+                .andExpect(jsonPath("$.code").value("statement.teacherFirst"));
+        mvc.perform(post(statement + "/teacher-approve").with(as("superadmin")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("TEACHER_APPROVED"))
+                .andExpect(jsonPath("$.teacherApprovedAt").isNotEmpty());
+        mvc.perform(post(statement + "/approve").with(as("scolarite.agent")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"));
+        // Each approval can be taken back, the direction's first.
+        mvc.perform(post(statement + "/teacher-disapprove").with(as("superadmin")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("statement.approved"));
+        mvc.perform(post(statement + "/disapprove").with(as("superadmin")))
+                .andExpect(jsonPath("$.status").value("TEACHER_APPROVED"));
+        mvc.perform(post(statement + "/teacher-disapprove").with(as("scolarite.agent")))
+                .andExpect(jsonPath("$.code").value("statement.superAdminOnly"));
+        mvc.perform(post(statement + "/teacher-disapprove").with(as("superadmin")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.teacherApprovedAt").isEmpty());
+    }
+
+    @Test
     void onlyApprovedMonthsArePaidInTheSemesterSheet() throws Exception {
         String sessionId = read(body(mvc.perform(get("/api/teacher/sessions?from=2026-11-02&to=2026-11-02")
                 .with(as("teacher.demo")))), "$[0].id");
@@ -135,6 +191,22 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
                             .contentType(MediaType.APPLICATION_JSON).content(semester))
                     .andExpect(jsonPath(mine).isEmpty());
 
+            // The staff can remind him to approve it while it waits for him.
+            mvc.perform(post(statement + "/remind").with(as("superadmin")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("OPEN"))
+                    .andExpect(jsonPath("$.reminderSentAt").isNotEmpty());
+            // Not again until he reads it.
+            mvc.perform(post(statement + "/remind").with(as("superadmin")))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("statement.reminderPending"));
+            mvc.perform(post("/api/me/notifications/read-all").with(as("teacher.demo")))
+                    .andExpect(status().is2xxSuccessful());
+            mvc.perform(get(statement).with(as("superadmin")))
+                    .andExpect(jsonPath("$.reminderSentAt").isEmpty());
+            mvc.perform(post(statement + "/remind").with(as("superadmin")))
+                    .andExpect(status().isOk());
+
             // He claims the session: the direction cannot approve until the claim is fixed.
             mvc.perform(post("/api/teacher/statements/2026-11/claim").with(as("teacher.demo"))
                             .contentType(MediaType.APPLICATION_JSON)
@@ -160,9 +232,21 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
             mvc.perform(post("/api/teacher/statements/2026-11/approve").with(as("teacher.demo"))
                             .contentType(MediaType.APPLICATION_JSON).content("{\"comment\": \"OK\"}"))
                     .andExpect(jsonPath("$.status").value("TEACHER_APPROVED"));
+            // He can take his approval back until the direction approves; then he approves again.
+            mvc.perform(post(statement + "/remind").with(as("superadmin")))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("statement.notOpen"));
+            mvc.perform(post("/api/teacher/statements/2026-11/withdraw").with(as("teacher.demo")))
+                    .andExpect(jsonPath("$.status").value("OPEN"));
+            mvc.perform(post("/api/teacher/statements/2026-11/approve").with(as("teacher.demo"))
+                            .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(jsonPath("$.status").value("TEACHER_APPROVED"));
             mvc.perform(post(statement + "/approve").with(as("superadmin")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value("APPROVED"));
+            mvc.perform(post("/api/teacher/statements/2026-11/withdraw").with(as("teacher.demo")))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("statement.approved"));
 
             // The semester sheet now pays the corrected 2 h at the day price (45 TND), ready to pay.
             String sheets = body(mvc.perform(post("/api/finances/teacher-payments/generate").with(as("superadmin"))

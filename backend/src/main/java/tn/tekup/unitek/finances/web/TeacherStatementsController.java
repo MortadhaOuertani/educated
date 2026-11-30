@@ -40,9 +40,6 @@ class TeacherStatementsController {
     record CorrectionRequest(@NotNull StatementItemKind kind, @NotNull UUID sourceId, Integer minutes) {
     }
 
-    record ApproveRequest(boolean withoutTeacher) {
-    }
-
     private final TeacherStatementService statements;
     private final TeacherOvertimeService overtime;
 
@@ -78,17 +75,38 @@ class TeacherStatementsController {
         return statements.correct(teacherId, parseMonth(month), r.kind(), r.sourceId(), r.minutes());
     }
 
+    /** Re-notifier l'enseignant: a reminder that the month waits for his approval. */
+    @PostMapping("/statements/{teacherId}/{month}/remind")
+    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    Statement remind(@PathVariable UUID teacherId, @PathVariable String month) {
+        return statements.remind(teacherId, parseMonth(month));
+    }
+
     @PostMapping("/statements/{teacherId}/{month}/reopen")
     @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
     Statement reopen(@PathVariable UUID teacherId, @PathVariable String month) {
         return statements.reopen(teacherId, parseMonth(month));
     }
 
+    /** Valider pour l'enseignant (Super Admin only). */
+    @PostMapping("/statements/{teacherId}/{month}/teacher-approve")
+    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    Statement teacherApprove(@PathVariable UUID teacherId, @PathVariable String month) {
+        return statements.teacherApproveFor(teacherId, parseMonth(month));
+    }
+
+    /** Désapprouver pour l'enseignant (Super Admin only). */
+    @PostMapping("/statements/{teacherId}/{month}/teacher-disapprove")
+    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    Statement teacherDisapprove(@PathVariable UUID teacherId, @PathVariable String month) {
+        return statements.teacherDisapproveFor(teacherId, parseMonth(month));
+    }
+
+    /** Approuver (direction), once the teacher validated the month. */
     @PostMapping("/statements/{teacherId}/{month}/approve")
     @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
-    Statement approve(@PathVariable UUID teacherId, @PathVariable String month,
-            @RequestBody(required = false) ApproveRequest r) {
-        return statements.approve(teacherId, parseMonth(month), r != null && r.withoutTeacher());
+    Statement approve(@PathVariable UUID teacherId, @PathVariable String month) {
+        return statements.approve(teacherId, parseMonth(month));
     }
 
     @PostMapping("/statements/{teacherId}/{month}/disapprove")

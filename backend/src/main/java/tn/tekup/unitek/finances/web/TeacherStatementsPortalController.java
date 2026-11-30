@@ -65,6 +65,12 @@ class TeacherStatementsPortalController {
                 r == null ? null : r.comment());
     }
 
+    /** Takes back his approval, until the direction approves the month. */
+    @PostMapping("/{month}/withdraw")
+    Statement withdraw(@PathVariable String month) {
+        return statements.teacherWithdraw(teacherId(), TeacherStatementsController.parseMonth(month));
+    }
+
     @PostMapping("/{month}/claim")
     Statement claim(@PathVariable String month, @Valid @RequestBody ClaimRequest r) {
         return statements.teacherClaim(teacherId(), TeacherStatementsController.parseMonth(month),

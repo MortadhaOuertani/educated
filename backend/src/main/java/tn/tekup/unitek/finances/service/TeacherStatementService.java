@@ -129,7 +129,8 @@ public class TeacherStatementService {
     /** The whole état de réalisation of a teacher for a month. */
     public record Statement(UUID id, Long recordNumber, UUID teacherId, String teacherName, String employeeNumber,
             String gradeLabel, boolean permanent, int year, int month, String status, String teacherComment,
-            String directionComment, Instant teacherApprovedAt, Instant directionApprovedAt, boolean inPaidSheet,
+            String directionComment, Instant teacherApprovedAt, Instant directionApprovedAt, Instant reminderSentAt,
+            boolean inPaidSheet,
             int plannedSessions, int absences, int collectiveAbsences, BigDecimal countedHours,
             BigDecimal teachingAmount, int plannedInvigilations, BigDecimal invigilationHours,
             BigDecimal invigilationAmount, boolean meetingsTracked, Figure supervision, Figure juryMember,
@@ -288,7 +289,8 @@ public class TeacherStatementService {
                 t.fullName(), t.employeeNumber(), t.gradeLabel(), t.permanent(), month.getYear(),
                 month.getMonthValue(), status(s), s == null ? null : s.getTeacherComment(),
                 s == null ? null : s.getDirectionComment(), s == null ? null : s.getTeacherApprovedAt(),
-                s == null ? null : s.getDirectionApprovedAt(), inPaidSheet(teacherId, month), planned.size(), absences,
+                s == null ? null : s.getDirectionApprovedAt(), s == null ? null : s.getReminderSentAt(),
+                inPaidSheet(teacherId, month), planned.size(), absences,
                 collective, hours(countedMinutes), teachingAmount, invigilations.size(), hours(invigilationMinutes),
                 invigilationAmount, false, supervision, member, president, reporter, total, claims(s), sessions,
                 invigilations, supervisions, defenses);
@@ -304,6 +306,21 @@ public class TeacherStatementService {
         s.setTeacherComment(blankToNull(comment));
         s.setStatus(TeacherStatementStatus.TEACHER_APPROVED);
         s.setTeacherApprovedAt(Instant.now());
+        s.setReminderSentAt(null);
+        events.publishEvent(new WorkSubmitted(TenantContext.requireEstablishment(), "TeacherStatement", s.getId()));
+        return statement(teacherId, month);
+    }
+
+    /** The teacher takes back his approval, as long as the direction has not approved the month. */
+    public Statement teacherWithdraw(UUID teacherId, YearMonth month) {
+        TeacherStatement s = open(teacherId, month);
+        if (s.getStatus() == TeacherStatementStatus.APPROVED) {
+            throw new BusinessRuleException("statement.approved", "The direction already approved this month.");
+        }
+        requireStatus(s, TeacherStatementStatus.TEACHER_APPROVED, "statement.notTeacherApproved",
+                "You have not approved this month.");
+        s.setStatus(TeacherStatementStatus.OPEN);
+        s.setTeacherApprovedAt(null);
         events.publishEvent(new WorkSubmitted(TenantContext.requireEstablishment(), "TeacherStatement", s.getId()));
         return statement(teacherId, month);
     }
@@ -324,6 +341,7 @@ public class TeacherStatementService {
         }
         s.setTeacherComment(blankToNull(comment));
         s.setStatus(TeacherStatementStatus.CLAIMED);
+        s.setReminderSentAt(null);
         events.publishEvent(new WorkSubmitted(TenantContext.requireEstablishment(), "TeacherStatement", s.getId()));
         return statement(teacherId, month);
     }
@@ -348,6 +366,29 @@ public class TeacherStatementService {
         return statement(teacherId, month);
     }
 
+    /** Re-notifier l'enseignant: reminds the teacher that his month waits for his approval. */
+    public Statement remind(UUID teacherId, YearMonth month) {
+        TeacherStatement s = open(teacherId, month);
+        requireStatus(s, TeacherStatementStatus.OPEN, "statement.notOpen", "This month is not waiting for the teacher.");
+        if (s.getReminderSentAt() != null) {
+            throw new BusinessRuleException("statement.reminderPending",
+                    "The teacher has not read the last reminder yet.");
+        }
+        s.setReminderSentAt(Instant.now());
+        statements.flush();
+        events.publishEvent(new TeacherStatementChanged(TenantContext.requireEstablishment(), s.getId(), teacherId,
+                s.getYear(), s.getMonth(), "REMINDER"));
+        return statement(teacherId, month);
+    }
+
+    /** The teacher read a notification about his month: the staff may remind him again. */
+    @org.springframework.context.event.EventListener
+    public void on(tn.tekup.unitek.shared.events.NotificationSeen e) {
+        if ("TeacherStatement".equals(e.targetType())) {
+            statements.findById(e.targetId()).ifPresent(s -> s.setReminderSentAt(null));
+        }
+    }
+
     /** Renvoyer à l'enseignant: after fixing a claim, the teacher checks the month again. */
     public Statement reopen(UUID teacherId, YearMonth month) {
         TeacherStatement s = open(teacherId, month);
@@ -362,10 +403,46 @@ public class TeacherStatementService {
     }
 
     /**
-     * Approuver: the month can be paid. Normally after the teacher validated it; {@code withoutTeacher} approves a
-     * month he has not answered (a teacher without an account, for example), but never one with open claims.
+     * Valider pour l'enseignant: the Super Admin validates a month in the teacher's place (a teacher without an
+     * account, for example). Nobody else may.
      */
-    public Statement approve(UUID teacherId, YearMonth month, boolean withoutTeacher) {
+    public Statement teacherApproveFor(UUID teacherId, YearMonth month) {
+        if (!currentUserProvider.require().administrative()) {
+            throw new BusinessRuleException("statement.superAdminOnly",
+                    "Only a Super Admin can validate a month for the teacher.");
+        }
+        TeacherStatement s = open(teacherId, month);
+        requireStatus(s, TeacherStatementStatus.OPEN, "statement.notOpen", "This month is not waiting for the teacher.");
+        s.setStatus(TeacherStatementStatus.TEACHER_APPROVED);
+        s.setTeacherApprovedAt(Instant.now());
+        return statement(teacherId, month);
+    }
+
+    /**
+     * Désapprouver pour l'enseignant: the Super Admin takes back the teacher's approval; the month waits for the
+     * teacher again. Not while the direction approval stands (disapprove that first).
+     */
+    public Statement teacherDisapproveFor(UUID teacherId, YearMonth month) {
+        if (!currentUserProvider.require().administrative()) {
+            throw new BusinessRuleException("statement.superAdminOnly",
+                    "Only a Super Admin can take back the teacher's approval.");
+        }
+        TeacherStatement s = open(teacherId, month);
+        if (s.getStatus() == TeacherStatementStatus.APPROVED) {
+            throw new BusinessRuleException("statement.approved", "Disapprove the month for the direction first.");
+        }
+        requireStatus(s, TeacherStatementStatus.TEACHER_APPROVED, "statement.notTeacherApproved",
+                "The teacher has not approved this month.");
+        s.setStatus(TeacherStatementStatus.OPEN);
+        s.setTeacherApprovedAt(null);
+        return statement(teacherId, month);
+    }
+
+    /**
+     * Approuver (direction): the month can be paid. Always after the teacher validated it (himself, or the Super Admin
+     * for him); never with open claims.
+     */
+    public Statement approve(UUID teacherId, YearMonth month) {
         TeacherStatement s = open(teacherId, month);
         if (s.getStatus() == TeacherStatementStatus.CLAIMED) {
             throw new BusinessRuleException("statement.claimed", "Fix the teacher's claims and send the month back first.");
@@ -373,8 +450,9 @@ public class TeacherStatementService {
         if (s.getStatus() == TeacherStatementStatus.APPROVED) {
             throw new BusinessRuleException("statement.approved", "This month is already approved.");
         }
-        if (s.getStatus() != TeacherStatementStatus.TEACHER_APPROVED && !withoutTeacher) {
-            throw new BusinessRuleException("statement.teacherFirst", "The teacher has not validated this month yet.");
+        if (s.getStatus() != TeacherStatementStatus.TEACHER_APPROVED) {
+            throw new BusinessRuleException("statement.teacherFirst",
+                    "Wait for the teacher to validate this month before approving it.");
         }
         s.setStatus(TeacherStatementStatus.APPROVED);
         s.setDirectionApprovedAt(Instant.now());
@@ -413,8 +491,8 @@ public class TeacherStatementService {
     }
 
     private void changed(TeacherStatement s) {
-        events.publishEvent(new TeacherStatementChanged(TenantContext.requireEstablishment(), s.getTeacherId(),
-                s.getYear(), s.getMonth(), s.getStatus().name()));
+        events.publishEvent(new TeacherStatementChanged(TenantContext.requireEstablishment(), s.getId(),
+                s.getTeacherId(), s.getYear(), s.getMonth(), s.getStatus().name()));
     }
 
     private static void requireStatus(TeacherStatement s, TeacherStatementStatus wanted, String code, String message) {

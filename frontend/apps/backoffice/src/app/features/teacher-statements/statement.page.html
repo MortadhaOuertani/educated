@@ -49,36 +49,102 @@
 
   <div class="statement-toolbar">
     @if (canWrite) {
-      @switch (s.status) {
-        @case ('APPROVED') {
-          <button
-            type="button"
-            class="btn btn-secondary"
-            [disabled]="busy() || s.inPaidSheet"
-            [title]="s.inPaidSheet ? 'Ce mois est dans une fiche du semestre : annulez-la d’abord.' : ''"
-            (click)="disapprove()"
-          >
-            <edu-icon name="undo" /> Désapprouver
-          </button>
+      @if (superAdmin() && s.status !== 'CLAIMED') {
+        <!-- The Super Admin's two approvals: each one toggles. -->
+        <div class="btn-pair" role="group" aria-label="Approbations du mois">
+          @if (s.teacherApprovedAt) {
+            <button
+              type="button"
+              class="btn btn-secondary"
+              [disabled]="busy() || isStatus('APPROVED')"
+              [title]="
+                isStatus('APPROVED') ? 'Désapprouvez la direction d’abord' : 'Retirer l’approbation de l’enseignant'
+              "
+              (click)="unvalidateForTeacher()"
+            >
+              <edu-icon name="undo" /> Désapprouver enseignant
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn btn-secondary"
+              [disabled]="busy() || !isStatus('OPEN')"
+              title="Approuver le mois à la place de l'enseignant"
+              (click)="validateForTeacher()"
+            >
+              <edu-icon name="approve" /> Approuver enseignant
+            </button>
+          }
+          @if (isStatus('APPROVED')) {
+            <button
+              type="button"
+              class="btn"
+              [disabled]="busy() || s.inPaidSheet"
+              [title]="
+                s.inPaidSheet
+                  ? 'Ce mois est dans une fiche du semestre : annulez-la d’abord.'
+                  : 'Retirer l’approbation de la direction'
+              "
+              (click)="disapprove()"
+            >
+              <edu-icon name="undo" /> Désapprouver direction
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn"
+              [disabled]="busy() || !isStatus('TEACHER_APPROVED')"
+              [title]="
+                isStatus('TEACHER_APPROVED') ? 'Approuver le mois (direction)' : 'L’enseignant doit approuver d’abord'
+              "
+              (click)="approve()"
+            >
+              <edu-icon name="approve" /> Approuver direction
+            </button>
+          }
+        </div>
+      } @else {
+        @switch (s.status) {
+          @case ('APPROVED') {
+            <button
+              type="button"
+              class="btn btn-secondary"
+              [disabled]="busy() || s.inPaidSheet"
+              [title]="s.inPaidSheet ? 'Ce mois est dans une fiche du semestre : annulez-la d’abord.' : ''"
+              (click)="disapprove()"
+            >
+              <edu-icon name="undo" /> Désapprouver
+            </button>
+          }
+          @case ('CLAIMED') {}
+          @default {
+            <button type="button" class="btn" [disabled]="busy()" (click)="approve()">
+              <edu-icon name="approve" /> Approuver
+            </button>
+          }
         }
-        @case ('CLAIMED') {
-          <button type="button" class="btn" [disabled]="busy()" (click)="reopen()">
-            <edu-icon name="send" /> Renvoyer à l'enseignant
-          </button>
-        }
-        @case ('TEACHER_APPROVED') {
-          <button type="button" class="btn" [disabled]="busy()" (click)="approve()">
-            <edu-icon name="approve" /> Approuver
-          </button>
-          <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="reopen()">
-            <edu-icon name="send" /> Renvoyer à l'enseignant
-          </button>
-        }
-        @default {
-          <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="approve()">
-            <edu-icon name="approve" /> Approuver sans l'enseignant
-          </button>
-        }
+      }
+      @if (isStatus('OPEN') || isStatus('CLAIMED')) {
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="busy() || (isStatus('OPEN') && !!s.reminderSentAt)"
+          [title]="
+            isStatus('CLAIMED')
+              ? 'Renvoyer le mois corrigé à l’enseignant pour approbation'
+              : s.reminderSentAt
+                ? 'Déjà notifié : possible à nouveau quand l’enseignant aura lu la notification'
+                : 'Rappeler à l’enseignant d’approuver son mois'
+          "
+          (click)="isStatus('CLAIMED') ? reopen() : remind()"
+        >
+          <edu-icon name="send" />
+          @if (isStatus('OPEN') && s.reminderSentAt) {
+            Notifié le {{ s.reminderSentAt | date: 'dd/MM/yyyy' }} · pas encore lu
+          } @else {
+            Re-notifier l'enseignant
+          }
+        </button>
       }
     }
     <button type="button" class="btn btn-secondary" (click)="refresh()"><edu-icon name="refresh" /> Actualiser</button>
@@ -115,7 +181,7 @@
   @if (s.status === 'CLAIMED') {
     <p class="edu-error" role="note">
       {{ s.teacherName }} a signalé {{ s.claims }} ligne{{ s.claims > 1 ? 's' : '' }}. Corrigez la durée ou la donnée en
-      cause (heures à valider en Assiduité…), puis renvoyez le mois à l'enseignant.
+      cause (heures à valider en Assiduité…), puis re-notifiez l'enseignant.
     </p>
   }
 

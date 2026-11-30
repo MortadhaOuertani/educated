@@ -59,9 +59,12 @@ class StagesIntegrationTest extends IntegrationTest {
         boolean approvedHere = !"APPROVED".equals(read(body(mvc.perform(get(statement).with(as("superadmin")))),
                 "$.status"));
         if (approvedHere) {
-            // Only approved months are paid: the direction approves this one without waiting for the teacher.
-            mvc.perform(post(statement + "/approve").with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"withoutTeacher\": true}")).andExpect(status().isOk());
+            // Only approved months are paid: the Super Admin validates it for the teacher, then approves it.
+            if (!"TEACHER_APPROVED".equals(read(body(mvc.perform(get(statement).with(as("superadmin")))),
+                    "$.status"))) {
+                mvc.perform(post(statement + "/teacher-approve").with(as("superadmin"))).andExpect(status().isOk());
+            }
+            mvc.perform(post(statement + "/approve").with(as("superadmin"))).andExpect(status().isOk());
         }
         try {
             String day = LocalDate.now().toString();

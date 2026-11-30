@@ -168,13 +168,25 @@ class EventNotifications {
     void on(TeacherStatementChanged e) {
         String month = java.time.Month.of(e.month()).getDisplayName(java.time.format.TextStyle.FULL,
                 java.util.Locale.FRENCH) + " " + e.year();
-        boolean approved = "APPROVED".equals(e.status());
+        String title;
+        String body;
+        switch (e.status()) {
+            case "APPROVED" -> {
+                title = "État de réalisation approuvé";
+                body = "Votre état de réalisation de " + month + " est approuvé : il sera payé avec le semestre.";
+            }
+            case "REMINDER" -> {
+                title = "État de réalisation à approuver";
+                body = "Votre état de réalisation de " + month + " attend votre approbation : vérifiez-le et approuvez-le.";
+            }
+            default -> {
+                title = "État de réalisation à revoir";
+                body = "Votre état de réalisation de " + month + " a été corrigé : vérifiez-le et approuvez-le.";
+            }
+        }
         TenantContext.runAs(e.establishmentId(), () -> notifyInNewTransaction(PersonType.TEACHER,
-                List.of(e.teacherId()), NotificationType.REQUEST,
-                approved ? "État de réalisation approuvé" : "État de réalisation à revoir",
-                approved ? "Votre état de réalisation de " + month + " est approuvé : il sera payé avec le semestre."
-                        : "Votre état de réalisation de " + month + " a été corrigé : vérifiez-le à nouveau.",
-                "TeacherStatement", null));
+                List.of(e.teacherId()), NotificationType.REQUEST, title, body,
+                "TeacherStatement", e.statementId()));
     }
 
     @TransactionalEventListener

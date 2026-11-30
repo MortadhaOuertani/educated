@@ -1703,8 +1703,12 @@ table.data td.list-empty {
   color: var(--edu-success);
 }
 
-.calendar-button {
-  padding-inline: 8px;
+// The calendar button and the row's own actions, on one line.
+.row-actions-inline {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
 }
 
 // The month picker: one tile per month of the year, the current one framed.
@@ -2116,4 +2120,19 @@ table.data td.list-empty {
 
 .data td.nowrap {
   white-space: nowrap;
+}
+
+// Two halves of one button (the Super Admin's two approvals of a month): same width as one wide button.
+.btn-pair {
+  // Two equal buttons side by side, as wide as the longer label needs, a little apart.
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+
+  .btn {
+    min-width: 0;
+    padding-inline: 10px;
+    font-size: var(--edu-text-sm);
+    white-space: nowrap;
+  }
 }

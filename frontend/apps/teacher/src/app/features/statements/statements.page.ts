@@ -125,6 +125,15 @@ export class StatementsPage {
     this.send(`/teacher/statements/${this.month()}/approve`, { comment: this.comment }, 'Mois validé. Merci.');
   }
 
+  /** Retire son approbation, tant que la direction n'a pas approuvé le mois. */
+  protected withdraw(): void {
+    this.send(
+      `/teacher/statements/${this.month()}/withdraw`,
+      {},
+      'Approbation retirée : vous pouvez vérifier et répondre à nouveau.',
+    );
+  }
+
   /** Envoie les lignes signalées avec leurs commentaires. */
   protected claim(): void {
     this.send(

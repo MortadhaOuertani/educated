@@ -49,6 +49,17 @@ const GENERIC: Record<string, string> = {
   'timetable.notDeletable': 'Seul un brouillon dont aucune séance n’a encore eu lieu peut être supprimé.',
   'diploma.codeTaken': 'Un diplôme porte déjà ce code.',
   'timetable.dates': 'La fin du calendrier doit être après son début.',
+  'statement.teacherFirst': 'Attendez que l’enseignant valide son mois avant de l’approuver.',
+  'statement.claimed': 'L’enseignant a signalé des erreurs : corrigez-les et renvoyez-lui le mois d’abord.',
+  'statement.approved': 'Ce mois est approuvé : désapprouvez-le d’abord.',
+  'statement.notApproved': 'Ce mois n’est pas approuvé.',
+  'statement.inSheet': 'Ce mois est dans une fiche de paiement du semestre : annulez-la d’abord.',
+  'statement.notOpen': 'Ce mois n’attend pas votre réponse.',
+  'statement.claimComment': 'Dites ce qui ne va pas sur chaque ligne signalée.',
+  'statement.minutes': 'La durée doit être entre 0 et 1440 minutes.',
+  'statement.notTeacherApproved': 'Ce mois n’est pas approuvé par l’enseignant.',
+  'statement.reminderPending': 'L’enseignant n’a pas encore lu la dernière notification.',
+  'statement.superAdminOnly': 'Seul le Super Admin peut valider un mois à la place de l’enseignant.',
 };
 
 export function errorMessage(error: unknown): string {

@@ -6,9 +6,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tn.tekup.unitek.shared.events.NotificationSeen;
 import tn.tekup.unitek.administration.api.AccountDirectory;
 import tn.tekup.unitek.communication.domain.Notification;
 import tn.tekup.unitek.communication.domain.NotificationPreference;
@@ -27,13 +29,15 @@ public class NotificationService {
     private final NotificationPreferenceRepository preferences;
     private final AccountDirectory accounts;
     private final LiveUpdates live;
+    private final ApplicationEventPublisher events;
 
     public NotificationService(NotificationRepository notifications, NotificationPreferenceRepository preferences,
-            AccountDirectory accounts, LiveUpdates live) {
+            AccountDirectory accounts, LiveUpdates live, ApplicationEventPublisher events) {
         this.notifications = notifications;
         this.preferences = preferences;
         this.accounts = accounts;
         this.live = live;
+        this.events = events;
     }
 
     /** What the browser receives live for a new notification (same fields as the notifications list). */
@@ -97,13 +101,24 @@ public class NotificationService {
                 .orElseThrow(() -> new NotFoundException("Notification", id));
         if (notification.getReadAt() == null) {
             notification.setReadAt(Instant.now());
+            seen(notification);
         }
         return notification;
     }
 
     public void markAllRead(UUID userId) {
         Instant now = Instant.now();
-        notifications.findAllByRecipientUserIdAndReadAtIsNull(userId).forEach(n -> n.setReadAt(now));
+        notifications.findAllByRecipientUserIdAndReadAtIsNull(userId).forEach(n -> {
+            n.setReadAt(now);
+            seen(n);
+        });
+    }
+
+    /** Tells the other modules that a notification about one of their records was read. */
+    private void seen(Notification n) {
+        if (n.getTargetType() != null && n.getTargetId() != null) {
+            events.publishEvent(new NotificationSeen(n.getTargetType(), n.getTargetId()));
+        }
     }
 
     @Transactional(readOnly = true)

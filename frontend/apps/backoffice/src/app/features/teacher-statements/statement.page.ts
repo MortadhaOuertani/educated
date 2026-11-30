@@ -20,6 +20,7 @@ import {
 } from '@edu/core';
 import { ConfirmService, IconComponent, ModalComponent, RowAction, RowActionsComponent } from '@edu/ui';
 import { Observable } from 'rxjs';
+import { RecordActions } from '../../shared/record-actions.service';
 
 type Part = 'teaching' | 'invigilations' | 'meetings' | 'internships' | 'comments';
 
@@ -49,6 +50,7 @@ export class StatementPage {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   private readonly confirm = inject(ConfirmService);
+  private readonly actions = inject(RecordActions);
 
   protected readonly statuses = STATEMENT_STATUS;
   protected readonly presence = PRESENCE;
@@ -69,6 +71,8 @@ export class StatementPage {
   protected directionComment = '';
 
   protected readonly canWrite = this.session.can('TeacherPayment', 'WRITE');
+  /** Only the Super Admin may approve a month the teacher has not validated. */
+  protected readonly superAdmin = computed(() => !!this.session.me()?.administrative);
   protected readonly monthTitle = computed(() => (this.month() ? monthName(this.month()) : ''));
   protected readonly monthShort = computed(() => {
     const [y, m] = this.month().split('-').map(Number);
@@ -134,21 +138,65 @@ export class StatementPage {
     this.notice.set('État actualisé.');
   }
 
+  /** Whether the month is in this state (outside the template's narrowing by @switch). */
+  protected isStatus(status: string): boolean {
+    return this.statement()?.status === status;
+  }
+
+  /** Approuver (direction): only once the teacher validated the month. */
   protected async approve(): Promise<void> {
     const s = this.statement();
     if (!s) {
       return;
     }
-    const withoutTeacher = s.status === 'OPEN';
+    if (s.status !== 'TEACHER_APPROVED') {
+      this.notice.set(null);
+      this.error.set("Attendez que l'enseignant valide son mois avant de l'approuver.");
+      return;
+    }
     const ok = await this.confirm.ask({
       title: 'Approuver le mois',
-      message: withoutTeacher
-        ? `${s.teacherName} n'a pas encore validé ${this.monthTitle()}. L'approuver quand même ? Il sera payé avec le semestre.`
-        : `Approuver ${this.monthTitle()} de ${s.teacherName} (${s.totalAmount.toFixed(3)} DT) ? Il sera payé avec le semestre.`,
+      message: `Approuver ${this.monthTitle()} de ${s.teacherName} (${s.totalAmount.toFixed(3)} DT) ? Il sera payé avec le semestre.`,
       confirmLabel: 'Approuver',
     });
     if (ok) {
-      this.run(this.api.post<Statement>(this.path() + '/approve', { withoutTeacher }), 'Mois approuvé.');
+      this.run(this.api.post<Statement>(this.path() + '/approve', {}), 'Mois approuvé par la direction.');
+    }
+  }
+
+  /** Valider pour l'enseignant (Super Admin only): the teacher's approval, in his place. */
+  protected async validateForTeacher(): Promise<void> {
+    const s = this.statement();
+    if (!s) {
+      return;
+    }
+    const ok = await this.confirm.ask({
+      title: "Approuver pour l'enseignant",
+      message: `Approuver ${this.monthTitle()} à la place de ${s.teacherName} ? La direction pourra ensuite l'approuver.`,
+      confirmLabel: 'Approuver',
+    });
+    if (ok) {
+      this.run(this.api.post<Statement>(this.path() + '/teacher-approve', {}), "Mois approuvé pour l'enseignant.");
+    }
+  }
+
+  /** Désapprouver enseignant (Super Admin only): the month waits for the teacher again. */
+  protected async unvalidateForTeacher(): Promise<void> {
+    const s = this.statement();
+    if (!s) {
+      return;
+    }
+    const ok = await this.confirm.ask({
+      title: "Désapprouver pour l'enseignant",
+      message: `Retirer l'approbation de ${s.teacherName} pour ${this.monthTitle()} ? Le mois attendra de nouveau l'enseignant.`,
+      confirmLabel: 'Désapprouver',
+      danger: true,
+    });
+    if (ok) {
+      this.run(
+        this.api.post<Statement>(this.path() + '/teacher-disapprove', {}),
+        "Approbation de l'enseignant retirée.",
+      );
     }
   }
 
@@ -164,14 +212,40 @@ export class StatementPage {
     }
   }
 
+  /** Re-notifier l'enseignant: a reminder that his month waits for his approval. */
+  protected remind(): void {
+    const s = this.statement();
+    if (!s || s.reminderSentAt) {
+      return;
+    }
+    this.busy.set(true);
+    this.api.post<Statement>(this.path() + '/remind', {}).subscribe({
+      next: (updated) => {
+        this.busy.set(false);
+        this.show(updated);
+        this.error.set(null);
+        this.notice.set(null);
+        this.actions.say(`Notification envoyée à ${s.teacherName} : il doit approuver ${this.monthTitle()}.`);
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.actions.say(errorMessage(e), true);
+      },
+    });
+  }
+
   protected async reopen(): Promise<void> {
     const ok = await this.confirm.ask({
-      title: "Renvoyer à l'enseignant",
-      message: "L'enseignant devra vérifier et valider le mois à nouveau. Ses réclamations sont considérées traitées.",
-      confirmLabel: 'Renvoyer',
+      title: "Re-notifier l'enseignant",
+      message:
+        "L'enseignant reçoit une notification et doit vérifier le mois à nouveau. Ses réclamations sont considérées traitées.",
+      confirmLabel: 'Re-notifier',
     });
     if (ok) {
-      this.run(this.api.post<Statement>(this.path() + '/reopen', {}), "Mois renvoyé à l'enseignant.");
+      this.run(
+        this.api.post<Statement>(this.path() + '/reopen', {}),
+        "L'enseignant est notifié : il doit vérifier le mois à nouveau.",
+      );
     }
   }
 

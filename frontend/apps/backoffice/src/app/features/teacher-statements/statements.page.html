@@ -1,10 +1,7 @@
 <header class="page-head">
   <div class="page-head-text">
     <h1>États de réalisation</h1>
-    <p>
-      Le travail de chaque enseignant, mois par mois. L'enseignant valide son mois ou signale une erreur, puis la
-      direction l'approuve : seuls les mois approuvés sont payés à la fin du semestre.
-    </p>
+    <p>Approuvez ici les mois de chaque semestre : à la fin du semestre, seuls les mois approuvés sont payés.</p>
   </div>
 </header>
 
@@ -35,7 +32,7 @@
   <div class="kpi" [class.kpi-critical]="claimed() > 0">
     <span class="kpi-label">Réclamations</span>
     <span class="kpi-value">{{ claimed() }}</span>
-    <span class="kpi-hint">à corriger, puis renvoyer</span>
+    <span class="kpi-hint">à corriger, puis re-notifier l'enseignant</span>
   </div>
 </div>
 
@@ -111,16 +108,18 @@
                 <span class="badge {{ statuses[r.status].badge }}">{{ statuses[r.status].label }}</span>
               </td>
               <td class="row-actions-cell">
-                <button
-                  type="button"
-                  class="btn btn-sm btn-secondary calendar-button"
-                  [attr.aria-label]="'Choisir un mois pour ' + r.teacherName"
-                  title="Choisir un mois"
-                  (click)="picking.set(r)"
-                >
-                  <edu-icon name="calendar" />
-                </button>
-                <ng-container *ngTemplateOutlet="actionsTpl; context: { $implicit: r }" />
+                <div class="row-actions-inline">
+                  <button
+                    type="button"
+                    class="icon-btn tone-neutral"
+                    [attr.aria-label]="'Choisir un mois pour ' + r.teacherName"
+                    title="Choisir un mois"
+                    (click)="picking.set(r)"
+                  >
+                    <edu-icon name="calendar" />
+                  </button>
+                  <ng-container *ngTemplateOutlet="actionsTpl; context: { $implicit: r }" />
+                </div>
               </td>
             </tr>
           }

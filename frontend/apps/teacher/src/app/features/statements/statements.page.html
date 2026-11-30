@@ -290,8 +290,18 @@
         </div>
       </div>
     </section>
-  } @else if (s.teacherComment) {
-    <p class="modal-note">Votre commentaire : {{ s.teacherComment }}</p>
+  } @else {
+    @if (s.teacherComment) {
+      <p class="modal-note">Votre commentaire : {{ s.teacherComment }}</p>
+    }
+    @if (s.status === 'TEACHER_APPROVED') {
+      <div class="page-actions">
+        <button type="button" class="btn btn-secondary" [disabled]="sending()" (click)="withdraw()">
+          Désapprouver le mois
+        </button>
+        <span class="kpi-hint">Possible tant que la direction ne l'a pas approuvé.</span>
+      </div>
+    }
   }
 } @else if (!error()) {
   <p class="edu-muted">Chargement…</p>

@@ -51,6 +51,9 @@ public class TeacherStatement extends TenantEntity {
 
     private UUID directionApprovedByUserId;
 
+    /** When a reminder to approve was sent; cleared once the teacher reads it or answers. */
+    private Instant reminderSentAt;
+
     @OneToMany(mappedBy = "statement", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<TeacherStatementItem> items = new ArrayList<>();
 
@@ -139,6 +142,14 @@ public class TeacherStatement extends TenantEntity {
 
     public void setDirectionApprovedByUserId(UUID directionApprovedByUserId) {
         this.directionApprovedByUserId = directionApprovedByUserId;
+    }
+
+    public Instant getReminderSentAt() {
+        return reminderSentAt;
+    }
+
+    public void setReminderSentAt(Instant reminderSentAt) {
+        this.reminderSentAt = reminderSentAt;
     }
 
     public List<TeacherStatementItem> getItems() {

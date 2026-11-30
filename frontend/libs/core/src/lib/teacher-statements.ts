@@ -106,6 +106,8 @@ export interface Statement {
   directionComment: string | null;
   teacherApprovedAt: string | null;
   directionApprovedAt: string | null;
+  /** A reminder to approve sent and not read by the teacher yet: no new reminder until he reads it. */
+  reminderSentAt: string | null;
   inPaidSheet: boolean;
   plannedSessions: number;
   absences: number;

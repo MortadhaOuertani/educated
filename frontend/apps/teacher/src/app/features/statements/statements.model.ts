@@ -27,7 +27,7 @@ export function statusHelp(status: StatementStatus): string {
     case 'CLAIMED':
       return "Votre réclamation est envoyée. L'administration corrige et vous renverra le mois à vérifier.";
     case 'TEACHER_APPROVED':
-      return 'Vous avez validé ce mois. Il attend l’approbation de la direction.';
+      return 'Vous avez approuvé ce mois. Il attend la direction : vous pouvez encore le désapprouver.';
     case 'APPROVED':
       return 'Mois approuvé par la direction : il sera payé avec le semestre.';
   }
