@@ -12,6 +12,7 @@
 @use '@fontsource/figtree/latin-ext-500';
 @use '@fontsource/figtree/latin-ext-600';
 @use '@fontsource/figtree/latin-ext-700';
+@use './statements-admin';
 
 :root {
   --edu-font: 'Figtree', system-ui, sans-serif;

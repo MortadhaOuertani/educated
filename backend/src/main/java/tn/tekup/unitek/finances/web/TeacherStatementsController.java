@@ -2,6 +2,7 @@ package tn.tekup.unitek.finances.web;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.YearMonth;
@@ -21,8 +22,10 @@ import tn.tekup.unitek.finances.domain.StatementItemKind;
 import tn.tekup.unitek.finances.service.TeacherOvertimeService;
 import tn.tekup.unitek.finances.service.TeacherOvertimeService.Overtime;
 import tn.tekup.unitek.finances.service.TeacherStatementService;
+import tn.tekup.unitek.finances.service.TeacherStatementService.BatchResult;
 import tn.tekup.unitek.finances.service.TeacherStatementService.Statement;
 import tn.tekup.unitek.finances.service.TeacherStatementService.StatementSummary;
+import tn.tekup.unitek.finances.service.TeacherStatementService.TeacherMonth;
 import tn.tekup.unitek.shared.web.BusinessRuleException;
 
 /**
@@ -38,6 +41,13 @@ class TeacherStatementsController {
     }
 
     record CorrectionRequest(@NotNull StatementItemKind kind, @NotNull UUID sourceId, Integer minutes) {
+    }
+
+    /** A teacher's month in a batch: "2026-10". */
+    record MonthRef(@NotNull UUID teacherId, @NotNull String month) {
+    }
+
+    record BatchRequest(@NotEmpty @Size(max = 1000) List<@Valid @NotNull MonthRef> months) {
     }
 
     private final TeacherStatementService statements;
@@ -59,6 +69,20 @@ class TeacherStatementsController {
     @PreAuthorize("@perm.can('TeacherPayment', 'READ')")
     List<StatementSummary> history(@PathVariable UUID teacherId) {
         return statements.history(teacherId);
+    }
+
+    /** Approuver several months at once: those the teachers validated; the others are skipped. */
+    @PostMapping("/statements/approve")
+    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    BatchResult approveAll(@Valid @RequestBody BatchRequest r) {
+        return statements.approveAll(months(r));
+    }
+
+    /** Rappeler several teachers at once: the months waiting for them, without an unread reminder. */
+    @PostMapping("/statements/remind")
+    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    BatchResult remindAll(@Valid @RequestBody BatchRequest r) {
+        return statements.remindAll(months(r));
     }
 
     @GetMapping("/statements/{teacherId}/{month}")
@@ -132,6 +156,10 @@ class TeacherStatementsController {
     @PreAuthorize("@perm.can('TeacherPayment', 'READ')")
     Overtime overtime(@PathVariable UUID teacherId) {
         return overtime.of(teacherId);
+    }
+
+    private static List<TeacherMonth> months(BatchRequest r) {
+        return r.months().stream().map(m -> new TeacherMonth(m.teacherId(), parseMonth(m.month()))).toList();
     }
 
     /** "2026-10" as a month. */

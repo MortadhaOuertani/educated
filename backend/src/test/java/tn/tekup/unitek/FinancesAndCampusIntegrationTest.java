@@ -413,4 +413,53 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
         mvc.perform(get("/api/vie-etablissement/infirmary-visits").with(as("student.demo")))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void theStaffRemindsAndApprovesSeveralMonthsAtOnce() throws Exception {
+        String teacherId = read(body(mvc.perform(get("/api/teacher/profile").with(as("teacher.demo")))), "$.id");
+        String later = java.time.YearMonth.now().plusMonths(2).toString();
+        String october = "{\"teacherId\": \"%s\", \"month\": \"2026-10\"}".formatted(teacherId);
+        String batch = "{\"months\": [" + october + ", {\"teacherId\": \"%s\", \"month\": \"%s\"}]}"
+                .formatted(teacherId, later);
+        String mine = "$[?(@.teacherId == '" + teacherId + "')]";
+
+        // Only the staff may act on months in a batch.
+        mvc.perform(post("/api/finances/statements/approve").with(as("teacher.demo"))
+                        .contentType(MediaType.APPLICATION_JSON).content(batch))
+                .andExpect(status().isForbidden());
+
+        // A month waiting for its teacher is reminded once; a month still to come is skipped.
+        mvc.perform(post("/api/finances/statements/remind").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content(batch))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.done").value(1))
+                .andExpect(jsonPath("$.skipped").value(1));
+        mvc.perform(get("/api/finances/statements?month=2026-10").with(as("superadmin")))
+                .andExpect(jsonPath(mine + ".reminderSentAt", not(hasItem(org.hamcrest.Matchers.nullValue()))))
+                .andExpect(jsonPath(mine + ".supervisionAmount").isNotEmpty())
+                .andExpect(jsonPath(mine + ".paidHours").isNotEmpty());
+        mvc.perform(post("/api/finances/statements/remind").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content(batch))
+                .andExpect(jsonPath("$.done").value(0));
+
+        // Only the months the teacher validated are approved.
+        mvc.perform(post("/api/finances/statements/approve").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content(batch))
+                .andExpect(jsonPath("$.done").value(0))
+                .andExpect(jsonPath("$.skipped").value(2));
+        String statement = "/api/finances/statements/" + teacherId + "/2026-10";
+        mvc.perform(post(statement + "/teacher-approve").with(as("superadmin"))).andExpect(status().isOk());
+        mvc.perform(post("/api/finances/statements/approve").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content(batch))
+                .andExpect(jsonPath("$.done").value(1))
+                .andExpect(jsonPath("$.skipped").value(1));
+        mvc.perform(get("/api/finances/statements?month=2026-10").with(as("superadmin")))
+                .andExpect(jsonPath(mine + ".status", hasItem("APPROVED")))
+                .andExpect(jsonPath(mine + ".directionApprovedAt").isNotEmpty());
+
+        // Back to open, so the semester sheet of the other tests holds no approved month.
+        mvc.perform(post(statement + "/disapprove").with(as("superadmin"))).andExpect(status().isOk());
+        mvc.perform(post(statement + "/teacher-disapprove").with(as("superadmin")))
+                .andExpect(jsonPath("$.status").value("OPEN"));
+    }
 }

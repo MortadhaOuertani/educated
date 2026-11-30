@@ -170,6 +170,20 @@ export interface StatementSummary {
   invigilations: number;
   pfeStudents: number;
   juries: number;
+  /** Teaching hours paid (for a permanent teacher, beyond his charge and in the evening) and hours watched. */
+  paidHours: number;
+  invigilationHours: number;
+  /** The internship amount split: PFE students supervised, jury seats (president, member, reporter). */
+  supervisionAmount: number;
+  presidentAmount: number;
+  memberAmount: number;
+  reporterAmount: number;
+  presidents: number;
+  members: number;
+  reporters: number;
+  /** What the teacher wrote when he claimed, and the reminder he has not read yet. */
+  claimComment: string | null;
+  reminderSentAt: string | null;
 }
 
 /**

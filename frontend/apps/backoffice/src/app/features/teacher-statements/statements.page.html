@@ -1,185 +1,538 @@
-<header class="page-head">
-  <div class="page-head-text">
-    <h1>États de réalisation</h1>
-    <p>Approuvez ici les mois de chaque semestre : à la fin du semestre, seuls les mois approuvés sont payés.</p>
-  </div>
-</header>
-
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-
-<div class="period-bar semester-bar">
-  <button type="button" class="btn btn-sm btn-secondary" (click)="stepSemester(-1)" aria-label="Semestre précédent">
-    <edu-icon name="chevron-left" />
-  </button>
-  <strong class="semester-name">{{ semesterName(month()) }}</strong>
-  <button type="button" class="btn btn-sm btn-secondary" (click)="stepSemester(1)" aria-label="Semestre suivant">
-    <edu-icon name="chevron-right" />
-  </button>
-  <div class="semester-months" role="radiogroup" aria-label="Mois du semestre">
-    @for (m of months(); track m) {
+<div class="ax">
+  <header class="ax-head">
+    <div class="ax-head-text">
+      <span class="ax-eyebrow">Honoraires enseignants</span>
+      <h1>États de réalisation</h1>
+      <p>Approuvez le mois de chaque enseignant. Seuls les mois approuvés sont payés.</p>
+    </div>
+    <div class="ax-head-actions">
+      <button type="button" class="ax-btn-line" (click)="exportCsv(sorted())" [disabled]="sorted().length === 0">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.75">
+          <path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path>
+        </svg>
+        Exporter
+      </button>
+      <button type="button" class="ax-btn-line" (click)="remindAll(toRemind())" [disabled]="busy() || toRemind().length === 0">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.75">
+          <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"></path>
+        </svg>
+        {{ remindLabel() }}
+      </button>
       <button
         type="button"
-        class="chip-toggle"
-        role="radio"
-        [attr.aria-checked]="month() === m"
-        [class.on]="month() === m"
-        [class.chip-now]="isCurrent(m)"
-        (click)="choose(m)"
+        class="ax-btn-primary"
+        (click)="confirmAll.set(true)"
+        [disabled]="busy() || toApprove().length === 0"
       >
-        {{ shortMonth(m) }}
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.25">
+          <path [attr.d]="icon.check"></path>
+        </svg>
+        {{ approveLabel() }}
       </button>
-    }
-  </div>
-</div>
-
-<div class="kpi-row">
-  <div class="kpi">
-    <span class="kpi-label">Honoraires de {{ monthName(month()) }}</span>
-    <span class="kpi-value">{{ total() | number: '1.3-3' }} DT</span>
-  </div>
-  <div class="kpi" [class.kpi-risk]="waiting() > 0">
-    <span class="kpi-label">À approuver</span>
-    <span class="kpi-value">{{ waiting() }}</span>
-    <span class="kpi-hint">validés par l'enseignant</span>
-  </div>
-  <div class="kpi" [class.kpi-critical]="claimed() > 0">
-    <span class="kpi-label">Réclamations</span>
-    <span class="kpi-value">{{ claimed() }}</span>
-    <span class="kpi-hint">à corriger, puis re-notifier l'enseignant</span>
-  </div>
-</div>
-
-<section class="list-panel" aria-label="États de réalisation">
-  <edu-record-views
-    name="etats"
-    emptyText="Aucun enseignant actif."
-    emptyIcon="clipboard"
-    [loading]="rows() === null"
-    [rows]="shown()"
-    [card]="card"
-    [views]="['table', 'ladder']"
-  >
-    <edu-filter-bar
-      [fields]="fields"
-      [values]="filters()"
-      (valuesChange)="filters.set($event)"
-      placeholder="Rechercher"
-    >
-      <span class="filter-result">{{ shown().length }} sur {{ rows()?.length ?? 0 }}</span>
-    </edu-filter-bar>
-    <div class="table-scroll" recordTable>
-      <table class="data">
-        <thead>
-          <tr>
-            <th scope="col">Enseignant</th>
-            <th scope="col" class="num">Séances</th>
-            <th scope="col" class="num">Enseignement</th>
-            <th scope="col" class="num">Surveillances</th>
-            <th scope="col" class="num">Stages</th>
-            <th scope="col" class="num">Total</th>
-            <th scope="col" class="center">Validé</th>
-            <th scope="col" class="center">Approuvé</th>
-            <th scope="col">État</th>
-            <th scope="col" class="row-actions-cell">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (r of shown(); track r.teacherId) {
-            <tr>
-              <td class="statement-who">
-                <a [routerLink]="link(r)"
-                  ><strong>{{ r.teacherName }}</strong></a
-                >
-                <span class="cell-sub"
-                  >{{ r.gradeLabel ?? 'Sans grade' }} · {{ r.permanent ? 'Permanent' : 'Vacataire' }}</span
-                >
-              </td>
-              <td class="num">{{ r.plannedSessions }}</td>
-              <td class="num">{{ r.teachingAmount | number: '1.3-3' }}</td>
-              <td class="num">{{ r.invigilationAmount | number: '1.3-3' }}</td>
-              <td class="num">{{ r.internshipAmount | number: '1.3-3' }}</td>
-              <td class="num">
-                <strong>{{ r.totalAmount | number: '1.3-3' }} DT</strong>
-              </td>
-              <td class="center">
-                <span
-                  class="approval"
-                  [class.approval-yes]="!!r.teacherApprovedAt"
-                  [attr.aria-label]="r.teacherApprovedAt ? 'Validé par l’enseignant' : 'Pas encore validé'"
-                  >{{ r.teacherApprovedAt ? '✓' : '✗' }}</span
-                >
-              </td>
-              <td class="center">
-                <span
-                  class="approval"
-                  [class.approval-yes]="!!r.directionApprovedAt"
-                  [attr.aria-label]="r.directionApprovedAt ? 'Approuvé par la direction' : 'Pas encore approuvé'"
-                  >{{ r.directionApprovedAt ? '✓' : '✗' }}</span
-                >
-              </td>
-              <td>
-                <span class="badge {{ statuses[r.status].badge }}">{{ statuses[r.status].label }}</span>
-                @if (r.payment) {
-                  <span class="cell-sub">{{ payment(r).label }}</span>
-                }
-              </td>
-              <td class="row-actions-cell">
-                <div class="row-actions-inline">
-                  <button
-                    type="button"
-                    class="icon-btn tone-neutral"
-                    [attr.aria-label]="'Choisir un mois pour ' + r.teacherName"
-                    title="Choisir un mois"
-                    (click)="pick(r)"
-                  >
-                    <edu-icon name="calendar" />
-                  </button>
-                  <ng-container *ngTemplateOutlet="actionsTpl; context: { $implicit: r }" />
-                </div>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
     </div>
-    <ng-template eduRecordActions let-r #actionsTpl>
-      <edu-row-actions [actions]="rowActions(r)" [of]="r.teacherName" />
-    </ng-template>
-  </edu-record-views>
-</section>
+  </header>
 
-<edu-modal
-  icon="calendar"
-  [title]="'Choisir un mois · ' + (picking()?.teacherName ?? '')"
-  [open]="!!picking()"
-  (openChange)="!$event && picking.set(null)"
->
-  @if (picking(); as r) {
-    <p class="month-grid-head">
-      {{ semesterName(month()) }} : payé à la fin du semestre, pour les mois approuvés. Les semestres passés restent
-      dans la liste avec les flèches.
+  @if (error()) {
+    <p class="ax-banner ax-banner-bad" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="ax-banner ax-banner-ok" role="status">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke-width="3">
+        <path [attr.d]="icon.check"></path>
+      </svg>
+      <span>{{ notice() }}</span>
+      <button type="button" class="ax-banner-close" aria-label="Fermer" (click)="notice.set(null)">
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke-width="2">
+          <path d="M18 6 6 18M6 6l12 12"></path>
+        </svg>
+      </button>
     </p>
-    <div class="month-grid" role="list">
-      @for (m of months(); track m) {
+  }
+
+  <section aria-label="Mois" class="ax-months">
+    <div role="group" aria-label="Semestre" class="ax-sem">
+      <button type="button" class="ax-icon-btn ax-sem-btn" aria-label="Semestre précédent" (click)="stepSemester(-1)">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"></path></svg>
+      </button>
+      <span class="ax-sem-name">
+        <strong>{{ semName() }}</strong>
+        <span>{{ semYear() }}</span>
+      </span>
+      <button
+        type="button"
+        class="ax-icon-btn ax-sem-btn"
+        aria-label="Semestre suivant"
+        (click)="stepSemester(1)"
+        [disabled]="noNewer()"
+      >
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg>
+      </button>
+    </div>
+    <span aria-hidden="true" class="ax-sep"></span>
+    <div role="radiogroup" aria-label="Mois" class="ax-month-grid">
+      @for (m of monthCards(); track m.key) {
         <button
           type="button"
-          role="listitem"
-          class="month-cell"
-          [class.month-cell-current]="isCurrent(m)"
-          (click)="open(r.teacherId, m)"
+          class="ax-month-btn"
+          role="radio"
+          [attr.aria-checked]="m.checked"
+          [class.on]="m.checked"
+          [class.future]="m.future"
+          [disabled]="m.future"
+          (click)="pickCard(m.key)"
         >
-          <span>{{ yearOf(m) }}</span>
-          <strong>{{ shortMonth(m) }}</strong>
-          @if (pickedMonth(m); as pm) {
-            <em class="month-cell-state" [class.month-cell-paid]="pm.payment === 'PAID'">{{ tileState(pm) }}</em>
-          }
+          <span class="ax-month-btn-top">
+            <span class="ax-month-btn-name">{{ m.name }}</span>
+            <span class="tnum ax-month-btn-year">{{ m.year }}</span>
+          </span>
+          <span aria-hidden="true" class="ax-month-btn-bar">
+            <span [style.width.%]="m.pct" [class.done]="m.complete"></span>
+          </span>
+          <span class="tnum ax-month-btn-caption">{{ m.caption }}</span>
         </button>
       }
     </div>
-  }
+  </section>
+
+  <div class="ax-kpis">
+    @for (k of kpis(); track k.id) {
+      <button
+        type="button"
+        class="ax-kpi-btn"
+        [attr.aria-pressed]="etat() === k.id && k.id !== 'all'"
+        [class.on]="etat() === k.id && k.id !== 'all'"
+        (click)="pickEtat(k.id, true)"
+      >
+        <span class="ax-kpi-top">
+          <span aria-hidden="true" class="ax-kpi-icon ax-kpi-{{ k.tone }}">
+            <svg width="16" height="16" viewBox="0 0 24 24"><path [attr.d]="k.icon"></path></svg>
+          </span>
+          <span class="ax-kpi-label">{{ k.label }}</span>
+        </span>
+        <span class="tnum ax-kpi-value">{{ k.value }}</span>
+        <span class="ax-kpi-hint">{{ k.hint }}</span>
+      </button>
+    }
+  </div>
+
+  <section aria-labelledby="table-title" class="ax-table">
+    <div class="ax-table-top">
+      <div class="ax-title-row">
+        <span class="ax-title">
+          <h2 id="table-title">États · {{ periodName() }}</h2>
+          @if (paidNote(); as note) {
+            <span class="ax-paid">
+              <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" stroke-width="3">
+                <path [attr.d]="icon.check"></path></svg
+              >{{ note }}
+            </span>
+          }
+        </span>
+        <span class="ax-note">Montants en dinars (DT). Cliquez un titre de colonne pour trier.</span>
+      </div>
+
+      <div class="ax-filters">
+        <label class="ax-field">
+          <span>Mois</span>
+          <span class="ax-input-icon">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9" class="ax-cal">
+              <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"></path>
+            </svg>
+            <select class="ax-month-select" [value]="pickerValue()" (change)="pickOption($any($event.target).value)">
+              @for (s of pickerSemesters(); track s.first) {
+                <optgroup [label]="s.label">
+                  <option [value]="'all:' + s.first" [selected]="pickerValue() === 'all:' + s.first">
+                    Tout le semestre
+                  </option>
+                  @for (o of s.months; track o.key) {
+                    <option [value]="o.key" [disabled]="o.future" [selected]="pickerValue() === o.key">
+                      {{ o.label }}{{ o.future ? ' · à venir' : '' }}
+                    </option>
+                  }
+                </optgroup>
+              }
+            </select>
+          </span>
+        </label>
+        <label class="ax-field ax-grow">
+          <span>Enseignant ou n°</span>
+          <span class="ax-input-icon">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
+              <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"></path>
+            </svg>
+            <input
+              type="search"
+              placeholder="Ex. Gharbi ou ENS-0001"
+              [value]="q()"
+              (input)="setFilter('q', $any($event.target).value)"
+            />
+          </span>
+        </label>
+        <label class="ax-field">
+          <span>Grade</span>
+          <select class="ax-w190" [value]="grade()" (change)="setFilter('grade', $any($event.target).value)">
+            <option value="all">Tous les grades</option>
+            @for (g of grades(); track g) {
+              <option [value]="g" [selected]="grade() === g">{{ g }}</option>
+            }
+          </select>
+        </label>
+        <label class="ax-field">
+          <span>Statut</span>
+          <select class="ax-w140" [value]="statut()" (change)="setFilter('statut', $any($event.target).value)">
+            <option value="all">Tous</option>
+            <option value="perm">Permanent</option>
+            <option value="vac">Vacataire</option>
+          </select>
+        </label>
+        <label class="ax-field">
+          <span>Contient des honoraires de</span>
+          <select class="ax-w190" [value]="feeFilter()" (change)="setFilter('feeFilter', $any($event.target).value)">
+            <option value="all">Tout type</option>
+            @for (k of feeKeys; track k) {
+              <option [value]="k">{{ feeLabel[k] }}</option>
+            }
+          </select>
+        </label>
+        <label class="ax-field">
+          <span>Approbation direction</span>
+          <select class="ax-w150" [value]="dirFilter()" (change)="setFilter('dirFilter', $any($event.target).value)">
+            <option value="all">Toutes</option>
+            <option value="yes">Approuvés</option>
+            <option value="no">Pas approuvés</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="ax-chips-row">
+        <div role="group" aria-label="État" class="ax-chips">
+          @for (c of chips(); track c.id) {
+            <button
+              type="button"
+              class="ax-chip"
+              [attr.aria-pressed]="etat() === c.id"
+              [class.on]="etat() === c.id"
+              (click)="pickEtat(c.id)"
+            >
+              <span aria-hidden="true" class="ax-chip-dot" [style.background]="c.dot"></span>
+              {{ c.label }}
+              <span class="tnum ax-chip-count">{{ c.count }}</span>
+            </button>
+          }
+        </div>
+        <div class="ax-result">
+          <span class="tnum">{{ filtered().length }} état{{ filtered().length > 1 ? 's' : '' }} sur {{ data().length }}</span>
+          @if (anyFilter()) {
+            <button type="button" class="ax-btn-ghost" (click)="clearFilters()">Effacer les filtres</button>
+          }
+        </div>
+      </div>
+    </div>
+
+    @if (selection().length > 0) {
+      <div role="region" aria-label="Actions groupées" class="ax-bulk">
+        <span class="tnum ax-bulk-text"
+          >{{ selection().length }} état{{ selection().length > 1 ? 's' : '' }} sélectionné{{
+            selection().length > 1 ? 's' : ''
+          }}</span
+        >
+        <button
+          type="button"
+          class="ax-bulk-btn ax-bulk-primary"
+          (click)="approveAll(selApprove())"
+          [disabled]="busy() || selApprove().length === 0"
+        >
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke-width="2.25">
+            <path [attr.d]="icon.check"></path>
+          </svg>
+          Approuver ({{ selApprove().length }})
+        </button>
+        <button
+          type="button"
+          class="ax-bulk-btn"
+          (click)="remindAll(selRemind())"
+          [disabled]="busy() || selRemind().length === 0"
+        >
+          Rappeler ({{ selRemind().length }})
+        </button>
+        <button type="button" class="ax-bulk-btn" (click)="exportCsv(selection())">Exporter</button>
+        <button type="button" class="ax-bulk-btn ax-bulk-close" aria-label="Désélectionner" (click)="selected.set({})">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+        </button>
+      </div>
+    }
+
+    <div class="ax-scroll">
+      <div class="ax-grid-wrap">
+        <div aria-hidden="true" class="ax-grid ax-groups" [style.grid-template-columns]="cols">
+          <span class="span4"></span>
+          <span class="span3 grp grp-blue">Honoraires</span>
+          <span class="span3 grp grp-amber">Soutenances</span>
+          <span></span>
+          <span class="span2 grp grp-green">Approbation</span>
+          <span></span>
+        </div>
+
+        <div class="ax-grid ax-heads" [style.grid-template-columns]="cols">
+          <span class="ax-check-cell">
+            <input
+              type="checkbox"
+              aria-label="Sélectionner la page"
+              [checked]="allChecked()"
+              (change)="toggleAll()"
+            />
+          </span>
+          @for (h of heads; track h.key) {
+            <span class="ax-head-cell align-{{ h.align }}" [class.ax-head-total]="h.key === 'total'">
+              <button
+                type="button"
+                class="ax-sort-btn"
+                [class.on]="sort().key === h.key"
+                [attr.aria-label]="sortAria(h)"
+                [title]="h.full"
+                (click)="sortBy(h.key)"
+              >
+                {{ h.label
+                }}<svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" stroke-width="2.75">
+                  <path [attr.d]="sortIcon(h.key)"></path>
+                </svg>
+              </button>
+            </span>
+          }
+          <span class="ax-head-actions-cell">Actions</span>
+        </div>
+
+        @if (byMonth() === null) {
+          <div class="ax-empty"><span class="ax-empty-hint">Chargement des états…</span></div>
+        } @else if (shown().length === 0) {
+          <div class="ax-empty">
+            <span class="ax-empty-title">{{
+              data().length === 0
+                ? 'Aucun état pour ' + (all() ? 'ce semestre' : periodName().toLowerCase())
+                : 'Aucun état ne correspond'
+            }}</span>
+            <span class="ax-empty-hint">{{
+              data().length === 0
+                ? 'Personne n’a travaillé ce mois-là.'
+                : 'Changez la recherche ou effacez les filtres.'
+            }}</span>
+          </div>
+        }
+
+        @for (r of shown(); track r.key) {
+          <div class="ax-row-wrap">
+            <div class="ax-grid ax-trow" [class.sel]="!!selected()[r.key]" [style.grid-template-columns]="cols">
+              <span class="ax-check-cell">
+                <input
+                  type="checkbox"
+                  [attr.aria-label]="'Sélectionner ' + r.s.teacherName + ', ' + longName(r.month)"
+                  [checked]="!!selected()[r.key]"
+                  (change)="toggle(r)"
+                />
+              </span>
+              <span class="tnum ax-num" [title]="r.s.employeeNumber ?? ''">{{ r.s.employeeNumber ?? '—' }}</span>
+              <span class="ax-who">
+                <span aria-hidden="true" class="ax-avatar {{ avatar(r) }}">{{ initials(r.s.teacherName) }}</span>
+                <span class="ax-who-text">
+                  <a [routerLink]="link(r)" [title]="r.s.teacherName">{{ r.s.teacherName }}</a>
+                  <span [title]="(r.s.gradeLabel ?? 'Sans grade') + ' · ' + (r.s.permanent ? 'Permanent' : 'Vacataire')"
+                    >{{ r.s.gradeLabel ?? 'Sans grade' }} · {{ r.s.permanent ? 'Permanent' : 'Vacataire' }}</span
+                  >
+                </span>
+              </span>
+              <span class="ax-month-cell">
+                <span>{{ monthOnly(r.month) }}</span>
+                <span class="tnum">{{ r.month.slice(0, 4) }}</span>
+              </span>
+              @for (k of feeKeys; track k) {
+                <span class="tnum ax-amount" [class.zero]="r.amounts[k] === 0">{{
+                  r.amounts[k] === 0 ? '—' : amount(r.amounts[k])
+                }}</span>
+              }
+              <span class="tnum ax-total">{{ amount(r.s.totalAmount) }}</span>
+              <span class="ax-approval" [title]="ensTitle(r)">
+                <span aria-hidden="true" class="ax-tick" [class.ok]="r.ensOk && !r.claimed" [class.bad]="r.claimed">
+                  <svg width="11" height="11" viewBox="0 0 24 24" stroke-width="3.25">
+                    <path [attr.d]="r.claimed ? icon.flag : r.ensOk ? icon.check : icon.dash"></path>
+                  </svg>
+                </span>
+                <span
+                  class="tnum ax-tick-text"
+                  [class.ok]="r.ensOk && !r.claimed"
+                  [class.bad]="r.claimed"
+                  >{{ ensText(r) }}</span
+                >
+              </span>
+              <span class="ax-approval" [title]="dirTitle(r)">
+                <span aria-hidden="true" class="ax-tick" [class.ok]="r.dirOk">
+                  <svg width="11" height="11" viewBox="0 0 24 24" stroke-width="3.25">
+                    <path [attr.d]="r.dirOk ? icon.check : icon.dash"></path>
+                  </svg>
+                </span>
+                <span class="tnum ax-tick-text" [class.ok]="r.dirOk" [class.warn]="!r.dirOk && r.ensOk">{{
+                  dirText(r)
+                }}</span>
+              </span>
+              <span class="ax-actions">
+                <button
+                  type="button"
+                  class="ax-icon-btn row-approve"
+                  [attr.aria-label]="'Approuver ' + longName(r.month).toLowerCase() + ' de ' + r.s.teacherName"
+                  title="Approuver (direction)"
+                  (click)="approve(r)"
+                  [disabled]="busy() || r.s.status !== 'TEACHER_APPROVED'"
+                >
+                  <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24">
+                    <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 12l3 3 5-6"></path>
+                  </svg>
+                </button>
+                <a
+                  class="ax-icon-btn"
+                  [routerLink]="link(r)"
+                  [attr.aria-label]="'Modifier l’état de ' + r.s.teacherName + ', ' + longName(r.month)"
+                  title="Modifier l'état"
+                >
+                  <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke-width="1.9">
+                    <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"></path>
+                  </svg>
+                </a>
+                <button
+                  type="button"
+                  class="ax-icon-btn"
+                  [class.open]="expanded() === r.key"
+                  [attr.aria-label]="'Détail de ' + r.s.teacherName + ', ' + longName(r.month)"
+                  [attr.aria-expanded]="expanded() === r.key"
+                  title="Détail"
+                  (click)="toggleDetail(r)"
+                >
+                  <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" class="chevron">
+                    <path d="m6 9 6 6 6-6"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+
+            @if (expanded() === r.key) {
+              <div class="ax-detail">
+                <div class="ax-detail-main">
+                  <span class="ax-detail-title">Détail des honoraires · {{ longName(r.month) }}</span>
+                  <div class="ax-tiles">
+                    @for (t of tiles(r); track t.label) {
+                      <div class="ax-tile" [class.zero]="t.amount === 0">
+                        <span class="ax-tile-label">{{ t.label }}</span>
+                        <span class="tnum ax-tile-amount">{{ amount(t.amount) }} DT</span>
+                        <span class="tnum ax-tile-qty">{{ t.qty }}</span>
+                      </div>
+                    }
+                  </div>
+                </div>
+                <div class="ax-follow">
+                  <span class="ax-detail-title">Suivi du mois</span>
+                  <ol>
+                    @for (s of steps(r); track s.label) {
+                      <li>
+                        <span aria-hidden="true" class="ax-step step-{{ s.look }}"></span>
+                        <span class="ax-step-label">{{ s.label }}</span>
+                        <span class="tnum ax-step-date">{{ s.date }}</span>
+                      </li>
+                    }
+                  </ol>
+                  @if (r.claimed && r.s.claimComment) {
+                    <div class="ax-claim">« {{ r.s.claimComment }} »</div>
+                  }
+                  <div class="ax-follow-actions">
+                    <a class="ax-btn-line ax-btn-sm" [routerLink]="link(r)">{{
+                      r.claimed ? 'Corriger l’état' : 'Ouvrir l’état complet'
+                    }}</a>
+                    @if (canRemind(r)) {
+                      <button type="button" class="ax-btn-line ax-btn-sm" (click)="remind(r)" [disabled]="busy()">
+                        Rappeler l’enseignant
+                      </button>
+                    }
+                    @if (r.s.status === 'TEACHER_APPROVED') {
+                      <button type="button" class="ax-btn-primary ax-btn-sm" (click)="approve(r)" [disabled]="busy()">
+                        Approuver le mois
+                      </button>
+                    }
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        @if (shown().length > 0) {
+          <div class="ax-grid ax-foot" [style.grid-template-columns]="cols">
+            <span class="span4 ax-foot-label">{{ foot().label }}</span>
+            @for (c of foot().cells; track $index) {
+              <span class="tnum ax-foot-cell">{{ c }}</span>
+            }
+            <span class="tnum ax-foot-total">{{ foot().total }}</span>
+            <span class="tnum ax-foot-count">{{ foot().ens }}</span>
+            <span class="tnum ax-foot-count">{{ foot().dir }}</span>
+            <span></span>
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="ax-pager">
+      <span class="tnum">{{ pageText() }}</span>
+      <span class="ax-pager-controls">
+        <label class="ax-page-size"
+          >Lignes par page
+          <select [value]="'' + pageSize()" (change)="setPageSize($any($event.target).value)">
+            <option value="10">10</option>
+            <option value="25">25</option>
+            <option value="50">50</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          class="ax-page-btn ax-page-arrow"
+          aria-label="Page précédente"
+          (click)="page.set(currentPage() - 1)"
+          [disabled]="currentPage() <= 1"
+        >
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"></path></svg>
+        </button>
+        @for (n of pages(); track n) {
+          <button
+            type="button"
+            class="ax-page-btn"
+            [class.on]="n === currentPage()"
+            [attr.aria-current]="n === currentPage() ? 'page' : null"
+            [attr.aria-label]="'Page ' + n"
+            (click)="page.set(n)"
+          >
+            {{ n }}
+          </button>
+        }
+        <button
+          type="button"
+          class="ax-page-btn ax-page-arrow"
+          aria-label="Page suivante"
+          (click)="page.set(currentPage() + 1)"
+          [disabled]="currentPage() >= pageCount()"
+        >
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg>
+        </button>
+      </span>
+    </div>
+  </section>
+</div>
+
+<edu-modal
+  icon="check"
+  [title]="'Approuver ' + toApprove().length + ' état' + (toApprove().length > 1 ? 's' : '')"
+  [open]="confirmAll()"
+  (openChange)="!$event && confirmAll.set(false)"
+>
+  <p class="ax-confirm">{{ confirmText() }}</p>
   <div modalFoot>
-    <button type="button" class="btn btn-secondary" (click)="picking.set(null)">Fermer</button>
+    <button type="button" class="btn btn-secondary" (click)="confirmAll.set(false)">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="approveAll(toApprove())" [disabled]="busy()">
+      Approuver
+    </button>
   </div>
 </edu-modal>

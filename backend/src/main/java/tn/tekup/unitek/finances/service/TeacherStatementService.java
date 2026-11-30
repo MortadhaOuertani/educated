@@ -151,12 +151,29 @@ public class TeacherStatementService {
      * {@code paidAt}), IN_SHEET (in a semester sheet, still to pay) or null (in no sheet yet); {@code paidAmount} is
      * what the paid sheets gave for the month's work. {@code countedHours} are the validated teaching hours; the
      * month's invigilations, PFE students approved and jury seats are counted too.
+     * <p>
+     * For the columns of the back office: {@code paidHours} are the teaching hours paid (for a permanent teacher, those
+     * beyond his charge and the evening ones), {@code invigilationHours} the hours watched; the internship amount is
+     * split into the PFE students supervised and the jury seats (president, member, reporter) with their counts.
+     * {@code claimComment} is what the teacher wrote when he claimed, {@code reminderSentAt} the reminder he has not
+     * read yet.
      */
     public record StatementSummary(UUID teacherId, String teacherName, String employeeNumber, String gradeLabel,
             boolean permanent, int year, int month, String status, BigDecimal teachingAmount,
             BigDecimal invigilationAmount, BigDecimal internshipAmount, BigDecimal totalAmount, int plannedSessions,
             int claims, Instant teacherApprovedAt, Instant directionApprovedAt, String payment, Instant paidAt,
-            BigDecimal paidAmount, BigDecimal countedHours, int invigilations, int pfeStudents, int juries) {
+            BigDecimal paidAmount, BigDecimal countedHours, int invigilations, int pfeStudents, int juries,
+            BigDecimal paidHours, BigDecimal invigilationHours, BigDecimal supervisionAmount,
+            BigDecimal presidentAmount, BigDecimal memberAmount, BigDecimal reporterAmount, int presidents,
+            int members, int reporters, String claimComment, Instant reminderSentAt) {
+    }
+
+    /** A teacher's month, to approve or remind several at once. */
+    public record TeacherMonth(UUID teacherId, YearMonth month) {
+    }
+
+    /** What a batch did: the months handled and those skipped (not in the state the action needs). */
+    public record BatchResult(int done, int skipped) {
     }
 
     /** Where a month's work stands in the semester sheets: PAID on a day, or IN_SHEET (still to pay). */
@@ -226,14 +243,54 @@ public class TeacherStatementService {
                 .count();
         int pfeStudents = (int) internships.pfeSupervisionsOf(t.teacherId()).stream()
                 .filter(p -> !p.approvedOn().isBefore(from) && !p.approvedOn().isAfter(month.atEndOfMonth())).count();
-        int juries = (int) work.juryDuties().stream().filter(d -> t.teacherId().equals(d.teacherId())).count();
+        List<JuryDutyInfo> seats = work.juryDuties().stream().filter(d -> t.teacherId().equals(d.teacherId()))
+                .toList();
+        int juries = seats.size();
+        Map<UUID, String> seatRoles = new HashMap<>();
+        seats.forEach(d -> seatRoles.put(d.defenseId(), d.role()));
+        BigDecimal presidentAmount = fees.stream().filter(f -> f.getKind() == TeacherFeeKind.JURY
+                && "PRESIDENT".equals(seatRoles.get(f.getSourceId()))).map(f -> f.getAmount().amount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal memberAmount = sum(fees, EnumSet.of(TeacherFeeKind.JURY)).subtract(presidentAmount);
+        BigDecimal paidHours = fees.stream().filter(f -> TEACHING.contains(f.getKind()))
+                .map(TeacherPaymentLine::getQuantity).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal invigilationHours = hours(work.invigilations().stream()
+                .filter(i -> t.teacherId().equals(i.teacherId()))
+                .mapToInt(TeacherStatementService::invigilationMinutes).sum());
         return new StatementSummary(t.teacherId(), t.fullName(), t.employeeNumber(), t.gradeLabel(), t.permanent(),
                 month.getYear(), month.getMonthValue(), status(s), teachingAmount, invigilationAmount,
                 internshipAmount, teachingAmount.add(invigilationAmount).add(internshipAmount),
                 schedule.sessionsOfTeacher(t.teacherId(), month.atDay(1), month.atEndOfMonth()).size(), claims(s),
                 s == null ? null : s.getTeacherApprovedAt(), s == null ? null : s.getDirectionApprovedAt(),
                 payment == null ? null : payment.status(), payment == null ? null : payment.paidAt(),
-                payment == null ? BigDecimal.ZERO : payment.paidAmount(), hours, invigilations, pfeStudents, juries);
+                payment == null ? BigDecimal.ZERO : payment.paidAmount(), hours, invigilations, pfeStudents, juries,
+                paidHours, invigilationHours, sum(fees, EnumSet.of(TeacherFeeKind.SUPERVISION)), presidentAmount,
+                memberAmount, sum(fees, EnumSet.of(TeacherFeeKind.REPORTER)),
+                (int) seats.stream().filter(d -> "PRESIDENT".equals(d.role())).count(),
+                (int) seats.stream().filter(d -> !"PRESIDENT".equals(d.role()) && !d.reporter()).count(),
+                (int) seats.stream().filter(JuryDutyInfo::reporter).count(), claimText(s),
+                s == null ? null : s.getReminderSentAt());
+    }
+
+    /** The minutes an invigilation lasts: its duration, else from its start to its end. */
+    private static int invigilationMinutes(InvigilationInfo i) {
+        if (i.durationMinutes() != null) {
+            return i.durationMinutes();
+        }
+        return i.startTime() == null || i.endTime() == null ? 0
+                : (int) java.time.Duration.between(i.startTime(), i.endTime()).toMinutes();
+    }
+
+    /** What the teacher wrote when he claimed: his comment on the month, else the first line he flagged. */
+    private static String claimText(TeacherStatement s) {
+        if (s == null || s.getStatus() != TeacherStatementStatus.CLAIMED) {
+            return null;
+        }
+        if (s.getTeacherComment() != null && !s.getTeacherComment().isBlank()) {
+            return s.getTeacherComment();
+        }
+        return s.getItems().stream().map(TeacherStatementItem::getClaimComment).filter(c -> c != null && !c.isBlank())
+                .findFirst().orElse(null);
     }
 
     /** The payment of each month (or teacher) from the lines of the live sheets. */
@@ -563,6 +620,50 @@ public class TeacherStatementService {
         s.setDirectionApprovedByUserId(currentUserProvider.require().userId());
         changed(s);
         return statement(teacherId, month);
+    }
+
+    /**
+     * Approuver several months at once (a whole month, or the months ticked in the list): those the teacher validated
+     * are approved; the others (open, claimed, already approved) are skipped and counted.
+     */
+    public BatchResult approveAll(List<TeacherMonth> months) {
+        UUID userId = currentUserProvider.require().userId();
+        int done = 0;
+        for (TeacherMonth m : months.stream().distinct().toList()) {
+            Optional<TeacherStatement> stored = statements.findByTeacherIdAndYearAndMonth(m.teacherId(),
+                    m.month().getYear(), m.month().getMonthValue());
+            if (stored.isPresent() && stored.get().getStatus() == TeacherStatementStatus.TEACHER_APPROVED) {
+                TeacherStatement s = stored.get();
+                s.setStatus(TeacherStatementStatus.APPROVED);
+                s.setDirectionApprovedAt(Instant.now());
+                s.setDirectionApprovedByUserId(userId);
+                changed(s);
+                done++;
+            }
+        }
+        return new BatchResult(done, months.size() - done);
+    }
+
+    /**
+     * Rappeler several teachers at once: each month that has started, waits for its teacher and has no unread
+     * reminder gets one; the others are skipped and counted.
+     */
+    public BatchResult remindAll(List<TeacherMonth> months) {
+        int done = 0;
+        for (TeacherMonth m : months.stream().distinct().toList()) {
+            if (!TeacherFeeRules.hasStarted(m.month(), LocalDate.now())) {
+                continue;
+            }
+            TeacherStatement s = open(m.teacherId(), m.month());
+            if (s.getStatus() == TeacherStatementStatus.OPEN && s.getReminderSentAt() == null) {
+                s.setReminderSentAt(Instant.now());
+                statements.flush();
+                events.publishEvent(new TeacherStatementChanged(TenantContext.requireEstablishment(), s.getId(),
+                        m.teacherId(), s.getYear(), s.getMonth(), "REMINDER"));
+                done++;
+            }
+        }
+        return new BatchResult(done, months.size() - done);
     }
 
     /** Désapprouver: the month goes back to validated by the teacher, unless it is already in a semester sheet. */
