@@ -114,7 +114,7 @@
           <span class="hx-kpi-label">Heures comptées</span>
           <span class="hx-kpi-value">{{ s.countedHours | number: '1.0-2' }} <small>h</small></span>
           @if (s.chargeHours) {
-            <span class="hx-kpi-hint">Charge du semestre : {{ minutes(s.chargeDone) }} / {{ s.chargeHours }} h</span>
+            <span class="hx-kpi-hint">Charge du semestre : {{ minutes(s.chargeDone) }} / {{ minutes(s.chargeHours) }}</span>
             <span class="hx-bar" aria-hidden="true"
               ><span [style.width.%]="s.chargeDone >= s.chargeHours ? 100 : (s.chargeDone / s.chargeHours) * 100"></span
             ></span>

@@ -10,6 +10,11 @@ export interface Teacher {
   statutoryHours: number | null;
   maxWeeklyHours: number | null;
   hireDate: string | null;
+  /** The Monday a vacataire's permanent contract started: his work before it is paid as a vacataire's. */
+  permanentSince: string | null;
+  /** The grade he had as a vacataire: his weeks before the contract are priced at it. */
+  visitingGradeCode: string | null;
+  visitingGrade: LocalizedText | null;
   hourlyRate: { amount: number | null; currency: string } | null;
   eveningHourlyRate: number | null;
   supervisionRate: number | null;

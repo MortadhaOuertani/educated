@@ -462,4 +462,72 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
         mvc.perform(post(statement + "/teacher-disapprove").with(as("superadmin")))
                 .andExpect(jsonPath("$.status").value("OPEN"));
     }
+
+    @Test
+    void aVacataireTurnedPermanentIsPaidAsAVacataireUntilHisContractWeek() throws Exception {
+        String teacherId = read(body(mvc.perform(get("/api/teacher/profile").with(as("teacher.demo")))), "$.id");
+        String before = validatedSession(teacherId, "2026-10-12");
+        String after = validatedSession(teacherId, "2026-10-19");
+
+        setEmploymentType(teacherId, "PERMANENT", "VISITING");
+        try {
+            // A vacataire of grade Assistant (40 TND/h) signs as a Maître assistant (45 TND/h).
+            String visiting = body(mvc.perform(get("/api/pedagogie/teachers/" + teacherId).with(as("superadmin"))));
+            mvc.perform(put("/api/pedagogie/teachers/" + teacherId).with(as("superadmin"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(visiting.replace("\"gradeCode\":\"MA\"", "\"gradeCode\":\"AS\"")))
+                    .andExpect(jsonPath("$.gradeCode").value("AS"));
+            String teacher = body(mvc.perform(get("/api/pedagogie/teachers/" + teacherId).with(as("superadmin"))))
+                    .replace("\"employmentType\":\"VISITING\"", "\"employmentType\":\"PERMANENT\"")
+                    .replace("\"gradeCode\":\"AS\"", "\"gradeCode\":\"MA\"");
+            // The contract starts on the first day of a week.
+            mvc.perform(put("/api/pedagogie/teachers/" + teacherId).with(as("superadmin"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(teacher.replace("\"permanentSince\":null", "\"permanentSince\":\"2026-10-21\"")))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("teacher.permanentSinceMonday"));
+            mvc.perform(put("/api/pedagogie/teachers/" + teacherId).with(as("superadmin"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(teacher.replace("\"permanentSince\":null", "\"permanentSince\":\"2026-10-19\"")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.permanentSince").value("2026-10-19"))
+                    .andExpect(jsonPath("$.gradeCode").value("MA"))
+                    .andExpect(jsonPath("$.visitingGradeCode").value("AS"));
+
+            // The week before his contract he taught as a vacataire, and is paid as one; from the contract's
+            // Monday his day hours fill his charge.
+            String october = body(mvc.perform(get("/api/teacher/statements/2026-10").with(as("teacher.demo")))
+                    .andExpect(jsonPath("$.permanentSince").value("2026-10-19"))
+                    // Weeks taught as a vacataire are not owed: his charge is less than his grade's 192 h.
+                    .andExpect(jsonPath("$.chargeHours").value(org.hamcrest.Matchers.lessThan(192.0))));
+            List<String> beforeNote = read(october, "$.sessions[?(@.sessionId == '" + before + "')].payNote");
+            List<Double> beforeAmount = read(october, "$.sessions[?(@.sessionId == '" + before + "')].amount");
+            List<String> afterNote = read(october, "$.sessions[?(@.sessionId == '" + after + "')].payNote");
+            List<Object> afterAmount = read(october, "$.sessions[?(@.sessionId == '" + after + "')].amount");
+            assertThat(beforeNote.getFirst()).startsWith("Payé comme vacataire");
+            assertThat(beforeAmount.getFirst()).isPositive();
+            // His weeks as a vacataire are priced at the grade he had then.
+            List<Double> beforeRate = read(october, "$.sessions[?(@.sessionId == '" + before + "')].rate");
+            assertThat(beforeRate.getFirst()).isEqualTo(40.0);
+            assertThat(afterNote.getFirst()).startsWith("Inclus dans votre charge (");
+            assertThat(afterAmount.getFirst()).isNull();
+        } finally {
+            setEmploymentType(teacherId, "PERMANENT", "VISITING");
+            setEmploymentType(teacherId, "VISITING", "PERMANENT");
+        }
+    }
+
+    /** The demo teacher's first session of a day, with its attendance call confirmed and its hours validated. */
+    private String validatedSession(String teacherId, String day) throws Exception {
+        String sessionId = read(body(mvc.perform(get("/api/teacher/sessions?from=" + day + "&to=" + day)
+                .with(as("teacher.demo")))), "$[0].id");
+        mvc.perform(get("/api/teacher/sessions/" + sessionId + "/attendance").with(as("teacher.demo")));
+        mvc.perform(post("/api/teacher/sessions/" + sessionId + "/attendance/confirm").with(as("teacher.demo")))
+                .andExpect(status().isOk());
+        String hoursId = read(body(mvc.perform(get("/api/assiduite/teacher-hours?teacherId=" + teacherId
+                + "&from=" + day + "&to=" + day).with(as("superadmin")))), "$[0].id");
+        mvc.perform(post("/api/assiduite/teacher-hours/" + hoursId + "/validate").with(as("superadmin")))
+                .andExpect(status().isOk());
+        return sessionId;
+    }
 }

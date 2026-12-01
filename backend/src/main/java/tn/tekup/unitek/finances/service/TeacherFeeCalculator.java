@@ -30,6 +30,8 @@ import tn.tekup.unitek.finances.domain.TeacherStatement;
 import tn.tekup.unitek.finances.domain.TeacherStatementItem;
 import tn.tekup.unitek.finances.domain.TeacherStatementRepository;
 import tn.tekup.unitek.finances.domain.TeacherStatementStatus;
+import tn.tekup.unitek.parametrage.api.AcademicPeriodInfo;
+import tn.tekup.unitek.parametrage.api.ParametrageDirectory;
 import tn.tekup.unitek.pedagogie.api.TeacherPayTerms;
 import tn.tekup.unitek.shared.domain.Money;
 import tn.tekup.unitek.stages.api.InternshipDirectory;
@@ -49,14 +51,46 @@ public class TeacherFeeCalculator {
     private final ExamDirectory exams;
     private final InternshipDirectory internships;
     private final TeacherStatementRepository statements;
+    private final ParametrageDirectory parametrage;
 
     TeacherFeeCalculator(AttendanceDirectory attendance, ScheduleDirectory schedule, ExamDirectory exams,
-            InternshipDirectory internships, TeacherStatementRepository statements) {
+            InternshipDirectory internships, TeacherStatementRepository statements, ParametrageDirectory parametrage) {
         this.attendance = attendance;
         this.schedule = schedule;
         this.exams = exams;
         this.internships = internships;
         this.statements = statements;
+        this.parametrage = parametrage;
+    }
+
+    /**
+     * The PFE students a permanent teacher supervises without extra pay in an academic year: his grade's number,
+     * prorated by the weeks left in the year when he became permanent during it.
+     */
+    public int includedStudents(TeacherPayTerms t, UUID academicYearId) {
+        var year = academicYearId == null || t.permanentSince() == null ? null
+                : parametrage.findAcademicYear(academicYearId).orElse(null);
+        return TeacherFeeRules.includedStudents(t.studentsToSupervise(), t.permanentSince(),
+                year == null ? null : year.startDate(), year == null ? null : year.endDate());
+    }
+
+    /**
+     * A permanent teacher's charge for the pay semester holding a day: his grade's hours, prorated by the weeks left
+     * in the semester's teaching weeks when he became permanent during it (a vacataire before). Null without a number.
+     */
+    public BigDecimal chargeOf(TeacherPayTerms t, LocalDate day) {
+        if (t.semesterHours() == null) {
+            return null;
+        }
+        if (t.permanentSince() == null) {
+            return BigDecimal.valueOf(t.semesterHours());
+        }
+        LocalDate payStart = TeacherFeeRules.semesterStart(day);
+        AcademicPeriodInfo taught = parametrage.allPeriods().stream()
+                .filter(p -> TeacherPaymentService.paidFrom(p).equals(payStart)).findFirst().orElse(null);
+        LocalDate start = taught == null ? payStart : taught.startDate();
+        LocalDate end = taught == null ? TeacherFeeRules.semesterEnd(day) : taught.endDate();
+        return TeacherFeeRules.charge(t.semesterHours(), t.permanentSince(), start, end);
     }
 
     /** The work of all teachers in a period that is not read per teacher: invigilations and jury seats. */
@@ -84,13 +118,14 @@ public class TeacherFeeCalculator {
 
     /**
      * Hours taught and validated, from the start of the pay semester: their hours (corrected or recorded), whether
-     * they are evening work, and the day hours taught in the semester before them.
+     * they are evening work, and the day hours taught in the semester before them that count towards a permanent
+     * teacher's charge (those from {@code chargeFrom}, the start of his contract, when he was a vacataire before).
      */
     private record Taught(TeacherHoursInfo hours, BigDecimal taught, boolean evening, BigDecimal dayHoursBefore) {
     }
 
     private List<Taught> taught(UUID teacherId, LocalDate from, LocalDate to, LocalTime eveningStart,
-            Map<UUID, Integer> correctedSessions) {
+            Map<UUID, Integer> correctedSessions, LocalDate chargeFrom) {
         List<TeacherHoursInfo> hours = new ArrayList<>(
                 attendance.validatedTeacherHours(teacherId, TeacherFeeRules.semesterStart(from), to));
         hours.sort(Comparator.comparing(TeacherHoursInfo::date));
@@ -103,7 +138,7 @@ public class TeacherFeeCalculator {
             boolean evening = session != null && TeacherFeeRules.isEvening(session.startTime(), eveningStart);
             BigDecimal taught = hoursOf(correctedSessions, h.sessionId(), h.hours());
             result.add(new Taught(h, taught, evening, dayHoursDone));
-            if (!evening) {
+            if (!evening && (chargeFrom == null || !h.date().isBefore(chargeFrom))) {
                 dayHoursDone = dayHoursDone.add(taught);
             }
         }
@@ -112,43 +147,49 @@ public class TeacherFeeCalculator {
 
     /**
      * A permanent teacher's day hours counted towards his grade's hours per semester (his charge), by session: the
-     * total taught in the pay semester once that session is done. Up to {@code to}.
+     * total taught in the pay semester once that session is done. Up to {@code to}. Sessions from before his
+     * permanent contract (taught as a vacataire) are not counted.
      */
-    public Map<UUID, BigDecimal> dayCharge(UUID teacherId, LocalDate from, LocalDate to, LocalTime eveningStart) {
+    public Map<UUID, BigDecimal> dayCharge(TeacherPayTerms t, LocalDate from, LocalDate to, LocalTime eveningStart) {
         Map<UUID, BigDecimal> charge = new HashMap<>();
-        for (Taught x : taught(teacherId, from, TeacherFeeRules.doneBy(to, LocalDate.now()), eveningStart,
-                correctedMinutes(teacherId).get(StatementItemKind.TEACHING))) {
-            if (!x.evening() && x.hours().sessionId() != null) {
+        for (Taught x : taught(t.teacherId(), from, TeacherFeeRules.doneBy(to, LocalDate.now()), eveningStart,
+                correctedMinutes(t.teacherId()).get(StatementItemKind.TEACHING), t.permanentSince())) {
+            if (!x.evening() && x.hours().sessionId() != null && t.permanentOn(x.hours().date())) {
                 charge.put(x.hours().sessionId(), x.dayHoursBefore().add(x.taught()));
             }
         }
         return charge;
     }
 
-    /** All the teacher's paid work in the period, as fee lines (not saved). */
+    /**
+     * All the teacher's paid work in the period, as fee lines (not saved). A vacataire who became permanent is paid
+     * as a vacataire for the work done before the Monday his contract started, as a permanent teacher from it.
+     */
     public List<TeacherPaymentLine> feeLines(TeacherPayTerms t, LocalDate from, LocalDate end, PeriodWork work) {
         LocalDate to = TeacherFeeRules.doneBy(end, LocalDate.now());
         List<TeacherPaymentLine> result = new ArrayList<>();
-        boolean permanent = t.permanent();
         Map<StatementItemKind, Map<UUID, Integer>> corrected = correctedMinutes(t.teacherId());
+        BigDecimal charge = chargeOf(t, from);
 
         // Hours taught: read from the start of the semester, so a permanent teacher's day hours count towards his
         // grade's hours per semester before any extra day hour is paid.
-        for (Taught x : taught(t.teacherId(), from, to, work.eveningStart(), corrected.get(StatementItemKind.TEACHING))) {
+        for (Taught x : taught(t.teacherId(), from, to, work.eveningStart(), corrected.get(StatementItemKind.TEACHING),
+                t.permanentSince())) {
             TeacherHoursInfo h = x.hours();
+            boolean permanent = t.permanentOn(h.date());
             boolean evening = x.evening();
             boolean inPeriod = !h.date().isBefore(from);
             BigDecimal taught = x.taught();
             TeacherPaymentLine line = null;
             if (evening || !permanent) {
                 line = line(evening ? TeacherFeeKind.TEACHING_EVENING : TeacherFeeKind.TEACHING_DAY, h.id(), h.date(),
-                        taught, evening ? t.eveningRate() : t.dayRate(),
+                        taught, evening ? t.on(h.date()).eveningRate() : t.on(h.date()).dayRate(),
                         evening ? "Enseignement du soir" : "Enseignement du jour");
             } else {
-                BigDecimal extra = TeacherFeeRules.extraDayHours(x.dayHoursBefore(), taught, t.semesterHours());
+                BigDecimal extra = TeacherFeeRules.extraDayHours(x.dayHoursBefore(), taught, charge);
                 if (extra.signum() > 0) {
                     line = line(TeacherFeeKind.TEACHING_DAY_EXTRA, h.id(), h.date(), extra, t.dayRate(),
-                            "Heure supplémentaire du jour (au-delà de " + t.semesterHours() + " h)");
+                            "Heure supplémentaire du jour (au-delà de " + TeacherFeeRules.hoursText(charge) + ")");
                 }
             }
             if (line != null && inPeriod && line.getQuantity().signum() > 0) {
@@ -159,34 +200,41 @@ public class TeacherFeeCalculator {
 
         for (InvigilationInfo i : work.invigilations()) {
             boolean evening = TeacherFeeRules.isEvening(i.startTime(), work.eveningStart());
-            if (t.teacherId().equals(i.teacherId()) && TeacherFeeRules.paysWork(permanent, evening)) {
+            if (t.teacherId().equals(i.teacherId()) && TeacherFeeRules.paysWork(t.permanentOn(i.date()), evening)) {
                 BigDecimal watched = hoursOf(corrected.get(StatementItemKind.INVIGILATION), i.id(),
                         TeacherFeeRules.examHours(i.durationMinutes(), i.startTime(), i.endTime()));
                 if (watched.signum() > 0) {
                     result.add(line(evening ? TeacherFeeKind.INVIGILATION_EVENING : TeacherFeeKind.INVIGILATION_DAY,
-                            i.id(), i.date(), watched, evening ? t.eveningInvigilationRate() : t.invigilationRate(),
+                            i.id(), i.date(), watched,
+                            evening ? t.on(i.date()).eveningInvigilationRate() : t.on(i.date()).invigilationRate(),
                             evening ? "Surveillance du soir" : "Surveillance du jour"));
                 }
             }
         }
 
-        // PFE students: ranked in the order their internships were approved, within each academic year.
+        // PFE students: ranked in the order their internships were approved, within each academic year. Only those
+        // approved while he is permanent count towards the students his grade includes.
         Map<UUID, Integer> rankInYear = new HashMap<>();
+        Map<UUID, Integer> includedRank = new HashMap<>();
         for (var s : internships.pfeSupervisionsOf(t.teacherId())) {
-            int rank = rankInYear.merge(s.academicYearId() == null ? t.teacherId() : s.academicYearId(), 1,
-                    Integer::sum);
+            UUID year = s.academicYearId() == null ? t.teacherId() : s.academicYearId();
+            int rank = rankInYear.merge(year, 1, Integer::sum);
+            boolean permanent = t.permanentOn(s.approvedOn());
+            int ranked = permanent ? includedRank.merge(year, 1, Integer::sum) : rank;
             boolean inPeriod = !s.approvedOn().isBefore(from) && !s.approvedOn().isAfter(to);
-            if (inPeriod && TeacherFeeRules.paysSupervision(permanent, rank, t.studentsToSupervise())) {
+            if (inPeriod && TeacherFeeRules.paysSupervision(permanent, ranked,
+                    includedStudents(t, s.academicYearId()))) {
                 result.add(line(TeacherFeeKind.SUPERVISION, s.internshipId(), s.approvedOn(), BigDecimal.ONE,
-                        t.supervisionRate(), "Encadrement PFE (étudiant n° " + rank + ") : " + s.title()));
+                        t.on(s.approvedOn()).supervisionRate(),
+                        "Encadrement PFE (étudiant n° " + rank + ") : " + s.title()));
             }
         }
 
         for (var d : work.juryDuties()) {
             boolean evening = TeacherFeeRules.isEvening(d.startTime(), work.eveningStart());
-            if (t.teacherId().equals(d.teacherId()) && TeacherFeeRules.paysWork(permanent, evening)) {
+            if (t.teacherId().equals(d.teacherId()) && TeacherFeeRules.paysWork(t.permanentOn(d.date()), evening)) {
                 result.add(line(d.reporter() ? TeacherFeeKind.REPORTER : TeacherFeeKind.JURY, d.defenseId(), d.date(),
-                        BigDecimal.ONE, d.reporter() ? t.reporterRate() : t.juryRate(),
+                        BigDecimal.ONE, d.reporter() ? t.on(d.date()).reporterRate() : t.on(d.date()).juryRate(),
                         (d.reporter() ? "Rapporteur PFE : " : "Jury PFE : ") + d.title()));
             }
         }

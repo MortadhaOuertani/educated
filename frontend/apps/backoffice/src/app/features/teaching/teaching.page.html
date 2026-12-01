@@ -114,7 +114,7 @@
               </td>
               <td>{{ t.employeeNumber ?? '—' }}</td>
               <td>{{ t.grade.fr }}</td>
-              <td>{{ employment[t.employmentType] ?? t.employmentType }}</td>
+              <td>{{ statusOf(t) }}</td>
               <td class="num">{{ t.statutoryHours }}</td>
               @if (canSeeWorkload) {
                 <td>
@@ -193,11 +193,31 @@
     </div>
     <div class="field">
       <label for="t-type">Contrat</label>
-      <select id="t-type" name="type" [(ngModel)]="newTeacher.employmentType">
+      <select id="t-type" name="type" [ngModel]="newTeacher.employmentType" (ngModelChange)="chooseEmployment($event)">
         <option value="PERMANENT">Permanent</option>
         <option value="VISITING">Vacataire</option>
       </select>
     </div>
+    @if (turnsPermanent()) {
+      <div class="field">
+        <label for="t-since">Permanent depuis le (lundi du contrat)</label>
+        <input
+          id="t-since"
+          name="t-since"
+          type="date"
+          [(ngModel)]="newTeacher.permanentSince"
+          [attr.aria-invalid]="!contractOnMonday()"
+          aria-describedby="t-since-help"
+        />
+        <small id="t-since-help" [class.edu-error]="!contractOnMonday()">{{
+          contractOnMonday()
+            ? 'Payé comme vacataire' +
+              (visitingGradeLabel() ? ' (grade ' + visitingGradeLabel() + ')' : '') +
+              ' avant cette semaine, comme permanent à partir d’elle. Sa charge et ses étudiants PFE sont réduits aux semaines restantes.'
+            : 'Le contrat commence un lundi, le premier jour d’une semaine.'
+        }}</small>
+      </div>
+    }
     <div class="field">
       <label for="t-rate">Tarif horaire jour (TND)</label
       ><input
@@ -273,7 +293,7 @@
       type="submit"
       class="btn"
       form="teacher-form"
-      [disabled]="!newTeacher.lastName || !newTeacher.firstName || !newTeacher.gradeCode"
+      [disabled]="!newTeacher.lastName || !newTeacher.firstName || !newTeacher.gradeCode || !contractOnMonday()"
     >
       {{ editId ? 'Enregistrer' : "Ajouter l'enseignant" }}
     </button>

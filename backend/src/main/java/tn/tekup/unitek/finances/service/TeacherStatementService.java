@@ -135,7 +135,8 @@ public class TeacherStatementService {
      * end of the month: his day sessions are included in his salary until the charge is reached.
      */
     public record Statement(UUID id, Long recordNumber, UUID teacherId, String teacherName, String employeeNumber,
-            String gradeLabel, boolean permanent, Integer chargeHours, BigDecimal chargeDone, int year, int month,
+            String gradeLabel, boolean permanent, LocalDate permanentSince, BigDecimal chargeHours, BigDecimal chargeDone,
+            int year, int month,
             String status, String teacherComment,
             String directionComment, Instant teacherApprovedAt, Instant directionApprovedAt, Instant reminderSentAt,
             boolean inPaidSheet,
@@ -332,8 +333,9 @@ public class TeacherStatementService {
                 : f.getSourceId(), f));
         LocalTime eveningStart = work.eveningStart();
         // A permanent teacher's day hours counted towards his charge, session by session.
-        Map<UUID, BigDecimal> charge = t.permanent() ? calculator.dayCharge(teacherId, from, to, eveningStart)
-                : Map.of();
+        Map<UUID, BigDecimal> charge = t.permanent() ? calculator.dayCharge(t, from, to, eveningStart) : Map.of();
+        // His charge for the semester: less when he became permanent during it.
+        BigDecimal chargeHours = t.permanent() ? calculator.chargeOf(t, from) : null;
 
         // Sessions: every session planned for him this month, with its presence and attendance call.
         List<SessionInfo> planned = schedule.sessionsOfTeacher(teacherId, from, to);
@@ -366,7 +368,8 @@ public class TeacherStatementService {
                     time(fact == null ? null : fact.callConfirmedAt()), presence(fact, absent),
                     absenceType(absent, cancelled, everyoneAbsent), recorded, counted, corrected != null, validated,
                     fee == null ? null : fee.getRate(), s.date().isAfter(LocalDate.now()) ? "À venir"
-                            : sessionNote(fee, t, evening, absent || cancelled, validated || corrected != null,
+                            : sessionNote(fee, t, chargeHours, s.date(), evening, absent || cancelled,
+                                    validated || corrected != null,
                                     counted, charge.get(s.id())),
                     fee == null ? null : fee.getAmount().amount(), item == null ? null : item.getClaimComment(),
                     evening));
@@ -390,7 +393,8 @@ public class TeacherStatementService {
                     i.studyPlanSubjectId() == null ? null : teaching.findStudyPlanSubject(i.studyPlanSubjectId())
                             .map(StudyPlanSubjectInfo::subjectName).orElse(null),
                     recorded, counted, corrected != null, fee == null ? null : fee.getRate(),
-                    payNote(fee, t.permanent(), TeacherFeeRules.isEvening(i.startTime(), eveningStart), false, true),
+                    payNote(fee, t.permanentOn(i.date()), TeacherFeeRules.isEvening(i.startTime(), eveningStart), false,
+                            true),
                     fee == null ? null : fee.getAmount().amount(), item == null ? null : item.getClaimComment()));
         }
 
@@ -401,9 +405,10 @@ public class TeacherStatementService {
                     TeacherPaymentLine fee = feeBySource.get(s.internshipId());
                     return new SupervisionLine(s.internshipId(), s.title(),
                             students.findStudent(s.studentId()).map(StudentInfo::fullName).orElse(null),
-                            s.startDate(), s.endDate(), s.approvedOn(), t.supervisionRate(),
+                            s.startDate(), s.endDate(), s.approvedOn(), t.on(s.approvedOn()).supervisionRate(),
                             fee == null ? BigDecimal.ZERO : fee.getAmount().amount(),
-                            fee == null ? "Compris dans les étudiants du grade" : null);
+                            fee == null ? "Compris dans les étudiants du grade"
+                                    : t.permanent() && !t.permanentOn(s.approvedOn()) ? "Payé comme vacataire" : null);
                 })
                 .toList();
         List<DefenseLine> defenses = new ArrayList<>();
@@ -411,9 +416,10 @@ public class TeacherStatementService {
             if (teacherId.equals(d.teacherId())) {
                 TeacherPaymentLine fee = feeBySource.get(d.defenseId());
                 defenses.add(new DefenseLine(d.defenseId(), d.title(), d.date(), d.startTime(), d.role(),
-                        d.reporter() ? t.reporterRate() : t.juryRate(),
+                        d.reporter() ? t.on(d.date()).reporterRate() : t.on(d.date()).juryRate(),
                         fee == null ? BigDecimal.ZERO : fee.getAmount().amount(),
-                        fee == null ? "Jury de jour, compris dans le salaire" : null));
+                        fee == null ? "Jury de jour, compris dans le salaire"
+                                : t.permanent() && !t.permanentOn(d.date()) ? "Payé comme vacataire" : null));
             }
         }
 
@@ -428,8 +434,8 @@ public class TeacherStatementService {
         TeacherStatement s = stored.orElse(null);
         BigDecimal chargeDone = charge.values().stream().max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
         return new Statement(s == null ? null : s.getId(), s == null ? null : s.getRecordNumber(), teacherId,
-                t.fullName(), t.employeeNumber(), t.gradeLabel(), t.permanent(),
-                t.permanent() ? t.semesterHours() : null, chargeDone, month.getYear(), month.getMonthValue(), status(s), s == null ? null : s.getTeacherComment(),
+                t.fullName(), t.employeeNumber(), t.gradeLabel(), t.permanent(), t.permanentSince(),
+                chargeHours, chargeDone, month.getYear(), month.getMonthValue(), status(s), s == null ? null : s.getTeacherComment(),
                 s == null ? null : s.getDirectionComment(), s == null ? null : s.getTeacherApprovedAt(),
                 s == null ? null : s.getDirectionApprovedAt(), s == null ? null : s.getReminderSentAt(),
                 inPaidSheet(teacherId, month), planned.size(), absences,
@@ -774,21 +780,26 @@ public class TeacherStatementService {
     /**
      * What a session's price column says when it shows no amount, or what an amount is for. A permanent teacher's day
      * session is included in his charge (his grade's hours per semester, in his salary) until the charge is reached;
-     * the hours beyond it are paid as heures supplémentaires.
+     * the hours beyond it are paid as heures supplémentaires. A session before his permanent contract started was
+     * taught as a vacataire, and paid as one.
      */
-    private static String sessionNote(TeacherPaymentLine fee, TeacherPayTerms t, boolean evening, boolean absent,
-            boolean counted, Integer countedMinutes, BigDecimal chargeAfter) {
+    private static String sessionNote(TeacherPaymentLine fee, TeacherPayTerms t, BigDecimal charge, LocalDate day,
+            boolean evening, boolean absent, boolean counted, Integer countedMinutes, BigDecimal chargeAfter) {
+        boolean permanent = t.permanentOn(day);
+        if (t.permanent() && !permanent && fee != null && fee.getKind() == TeacherFeeKind.TEACHING_DAY) {
+            return "Payé comme vacataire (avant le contrat du " + t.permanentSince()
+                    .format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.FRENCH)) + ")";
+        }
         if (fee != null && fee.getKind() == TeacherFeeKind.TEACHING_DAY_EXTRA) {
             boolean whole = countedMinutes != null && fee.getQuantity().compareTo(hours(countedMinutes)) >= 0;
-            return whole ? "Heure supplémentaire : au-delà de votre charge de " + t.semesterHours() + " h"
-                    : hoursText(fee.getQuantity()) + " au-delà de votre charge de " + t.semesterHours()
-                            + " h, le reste inclus";
+            return whole ? "Heure supplémentaire : au-delà de votre charge de " + hoursText(charge)
+                    : hoursText(fee.getQuantity()) + " au-delà de votre charge de " + hoursText(charge)
+                            + ", le reste inclus";
         }
-        if (fee == null && !absent && counted && t.permanent() && !evening && t.semesterHours() != null
-                && chargeAfter != null) {
-            return "Inclus dans votre charge (" + hoursText(chargeAfter) + " / " + t.semesterHours() + " h)";
+        if (fee == null && !absent && counted && permanent && !evening && charge != null && chargeAfter != null) {
+            return "Inclus dans votre charge (" + hoursText(chargeAfter) + " / " + hoursText(charge) + ")";
         }
-        return payNote(fee, t.permanent(), evening, absent, counted);
+        return payNote(fee, permanent, evening, absent, counted);
     }
 
     /** "121 h" or "1 h 30". */

@@ -26,7 +26,7 @@ export function payRule(permanent: boolean, chargeHours: number | null = null): 
   return permanent
     ? [
         chargeHours
-          ? `Heures de jour : incluses dans votre salaire jusqu’à votre charge de ${chargeHours} h par semestre, payées au-delà`
+          ? `Heures de jour : incluses dans votre salaire jusqu’à votre charge de ${minutesText(Math.round(chargeHours * 60))} par semestre, payées au-delà`
           : 'Heures de jour : incluses dans votre salaire jusqu’à la charge de votre grade, payées au-delà',
         'Chaque heure enseignée le soir',
         'Surveillances et jurys du soir',
@@ -80,6 +80,25 @@ export interface PayLine {
   quantity: string;
   amount: number;
   note: string | null;
+  /**
+   * Only for a vacataire who became permanent: how the line was paid, as a vacataire (before his contract's Monday,
+   * paid apart) or as a permanent teacher.
+   */
+  contract?: 'Vacataire' | 'Permanent';
+}
+
+/**
+ * For a vacataire who became permanent: "Vacataire" for work before his contract's Monday, "Permanent" from it.
+ * Nothing for any other teacher.
+ */
+export function contractOf(
+  s: Pick<Statement, 'permanent' | 'permanentSince'>,
+  date: string,
+): 'Vacataire' | 'Permanent' | undefined {
+  if (!s.permanent || !s.permanentSince) {
+    return undefined;
+  }
+  return date < s.permanentSince ? 'Vacataire' : 'Permanent';
 }
 
 /** The month's work of one kind, with its total; {@code empty} says what is missing when it has no line. */
@@ -133,7 +152,7 @@ export function groupsOf(s: Statement): PayGroup[] {
   const extra = day.filter((l) => (l.amount ?? 0) > 0);
   const evening = done.filter((l) => l.evening);
   const watched = s.invigilations.filter((l) => l.date <= today);
-  return [
+  const groups: PayGroup[] = [
     {
       id: 'day',
       label: 'Enseignement du jour',
@@ -142,8 +161,8 @@ export function groupsOf(s: Statement): PayGroup[] {
       rate:
         s.permanent && s.chargeHours
           ? extra.length > 0
-            ? `Charge de ${s.chargeHours} h atteinte : heures au-delà payées ${rateOf(extra, 'h')}`
-            : `Inclus dans votre charge (${minutesText(Math.round(s.chargeDone * 60))} / ${s.chargeHours} h)`
+            ? `Charge de ${minutesText(Math.round(s.chargeHours * 60))} atteinte : heures au-delà payées ${rateOf(extra, 'h')}`
+            : `Inclus dans votre charge (${minutesText(Math.round(s.chargeDone * 60))} / ${minutesText(Math.round(s.chargeHours * 60))})`
           : s.permanent
             ? 'Compris dans le salaire'
             : rateOf(day, 'h'),
@@ -215,4 +234,13 @@ export function groupsOf(s: Statement): PayGroup[] {
       empty: 'Aucun jury de soutenance ce mois-ci.',
     },
   ];
+  // Each line says how it was paid; the label says what "Payé comme vacataire" said.
+  return groups.map((g) => ({
+    ...g,
+    lines: g.lines.map((l) => ({
+      ...l,
+      contract: contractOf(s, l.date),
+      note: l.note?.startsWith('Payé comme vacataire') ? null : l.note,
+    })),
+  }));
 }

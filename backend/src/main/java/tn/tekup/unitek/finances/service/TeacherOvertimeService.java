@@ -96,6 +96,7 @@ public class TeacherOvertimeService {
             Map<UUID, SessionInfo> sessions = schedule.findSessions(hours.stream().map(TeacherHoursInfo::sessionId)
                     .filter(Objects::nonNull).toList()).stream().collect(Collectors.toMap(SessionInfo::id, Function.identity()));
             BigDecimal day = BigDecimal.ZERO;
+            BigDecimal dayAsVisiting = BigDecimal.ZERO;
             BigDecimal evening = BigDecimal.ZERO;
             for (TeacherHoursInfo h : hours) {
                 SessionInfo s = sessions.get(h.sessionId());
@@ -104,15 +105,20 @@ public class TeacherOvertimeService {
                         : BigDecimal.valueOf(minutes).divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
                 if (s != null && TeacherFeeRules.isEvening(s.startTime(), eveningStart)) {
                     evening = evening.add(taught);
+                } else if (t.permanent() && !t.permanentOn(h.date())) {
+                    // Taught as a vacataire, before his permanent contract: all paid, none of it in his charge.
+                    dayAsVisiting = dayAsVisiting.add(taught);
                 } else {
                     day = day.add(taught);
                 }
             }
-            // Hours are due from the start of a semester: one not started yet owes none.
+            // Hours are due from the start of a semester: one not started yet owes none, nor one he finished as a
+            // vacataire.
             boolean started = !from.isAfter(LocalDate.now());
-            BigDecimal dayDue = started && t.permanent() && t.semesterHours() != null
-                    ? BigDecimal.valueOf(t.semesterHours()) : BigDecimal.ZERO;
-            Balance dayBalance = balance(day, dayDue, t.dayRate());
+            BigDecimal charge = calculator.chargeOf(t, from);
+            BigDecimal dayDue = started && t.permanentOn(to) && charge != null ? charge : BigDecimal.ZERO;
+            Balance dayBalance = withVisiting(balance(day, dayDue, t.dayRate()), dayAsVisiting,
+                    t.asVisiting().dayRate());
             Balance eveningBalance = balance(evening, BigDecimal.ZERO, t.eveningRate());
             dayAmount = dayAmount.add(dayBalance.amount());
             eveningAmount = eveningAmount.add(eveningBalance.amount());
@@ -120,16 +126,33 @@ public class TeacherOvertimeService {
         }
 
         // PFE students of the year (approved internships of a nature with a defense).
-        long students = year == null ? 0 : internships.pfeSupervisionsOf(t.teacherId()).stream()
-                .filter(s -> year.id().equals(s.academicYearId())).count();
-        int studentsDue = t.permanent()
-                ? t.studentsToSupervise() == null ? TeacherFeeRules.DEFAULT_STUDENTS_TO_SUPERVISE : t.studentsToSupervise()
-                : 0;
-        Balance supervision = balance(BigDecimal.valueOf(students), BigDecimal.valueOf(studentsDue),
-                t.supervisionRate());
+        var ofYear = year == null ? List.<tn.tekup.unitek.stages.api.SupervisionInfo>of()
+                : internships.pfeSupervisionsOf(t.teacherId()).stream()
+                        .filter(s -> year.id().equals(s.academicYearId())).toList();
+        // Students approved while he was a vacataire are all paid, and not in his grade's number.
+        long studentsAsVisiting = ofYear.stream().filter(s -> t.permanent() && !t.permanentOn(s.approvedOn())).count();
+        long students = ofYear.size() - studentsAsVisiting;
+        // His grade's number, for the weeks left in the year when he became permanent during it.
+        int studentsDue = t.permanent() ? calculator.includedStudents(t, year == null ? null : year.id()) : 0;
+        Balance supervision = withVisiting(balance(BigDecimal.valueOf(students), BigDecimal.valueOf(studentsDue),
+                t.supervisionRate()), BigDecimal.valueOf(studentsAsVisiting),
+                t.asVisiting().supervisionRate());
         return new Overtime(t.teacherId(), t.fullName(), t.employeeNumber(), t.gradeLabel(), t.permanent(),
                 year == null ? null : year.code(), semesters, supervision, dayAmount, eveningAmount,
                 supervision.amount(), dayAmount.add(eveningAmount).add(supervision.amount()));
+    }
+
+    /**
+     * Work done as a vacataire, before the permanent contract: added to what was done and all of it paid, without
+     * filling the charge (a shortfall stays one).
+     */
+    private static Balance withVisiting(Balance b, BigDecimal visiting, BigDecimal visitingRate) {
+        if (visiting.signum() == 0) {
+            return b;
+        }
+        BigDecimal extra = b.extra().signum() >= 0 ? b.extra().add(visiting) : b.extra();
+        return new Balance(b.done().add(visiting), b.due(), extra, b.rate(),
+                b.amount().add(TeacherFeeRules.amount(visiting, visitingRate)));
     }
 
     private static Balance balance(BigDecimal done, BigDecimal due, BigDecimal rate) {

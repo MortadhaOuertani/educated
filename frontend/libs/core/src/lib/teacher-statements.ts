@@ -105,7 +105,10 @@ export interface Statement {
   employeeNumber: string | null;
   gradeLabel: string | null;
   permanent: boolean;
+  /** The Monday a vacataire's permanent contract started: his work before it is paid as a vacataire's. */
+  permanentSince: string | null;
   /** A permanent teacher's day hours per semester (his charge, in his salary), and those taught by the month's end. */
+  /** Less than the grade's hours when he became permanent during the semester (prorated by the weeks left). */
   chargeHours: number | null;
   chargeDone: number;
   year: number;

@@ -85,7 +85,19 @@ public class TeachingDirectory {
                 t.getEmploymentType() == tn.tekup.unitek.pedagogie.domain.EmploymentType.PERMANENT, g.getLabel().fr(),
                 g.getHourlyRate(), g.getEveningHourlyRate(), g.getInvigilationRate(), g.getEveningInvigilationRate(),
                 g.getSupervisionRate(), g.getStudentsToSupervise(), g.getJuryRate(), g.getReporterRate(),
-                g.getSemesterHours());
+                g.getSemesterHours(), t.getEmploymentType() == tn.tekup.unitek.pedagogie.domain.EmploymentType.PERMANENT
+                        ? t.getPermanentSince() : null, visitingRates(t));
+    }
+
+    /** The prices of the grade a vacataire turned permanent had before his contract. */
+    private static TeacherPayTerms.Rates visitingRates(Teacher t) {
+        var v = t.getVisitingGrade();
+        if (v == null || t.getPermanentSince() == null) {
+            return null;
+        }
+        return new TeacherPayTerms.Rates(v.getLabel().fr(), v.getHourlyRate(), v.getEveningHourlyRate(),
+                v.getInvigilationRate(), v.getEveningInvigilationRate(), v.getSupervisionRate(), v.getJuryRate(),
+                v.getReporterRate());
     }
 
     private static TeacherInfo toInfo(Teacher t) {

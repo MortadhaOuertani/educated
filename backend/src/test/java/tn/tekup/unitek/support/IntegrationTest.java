@@ -61,7 +61,9 @@ public abstract class IntegrationTest {
         String teacher = body(mvc.perform(get("/api/pedagogie/teachers/" + teacherId).with(as("superadmin"))));
         mvc.perform(put("/api/pedagogie/teachers/" + teacherId).with(as("superadmin"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(teacher.replace("\"employmentType\":\"" + from + "\"", "\"employmentType\":\"" + to + "\"")))
+                        .content(teacher.replace("\"employmentType\":\"" + from + "\"", "\"employmentType\":\"" + to + "\"")
+                                // Back to permanent as from the start: a contract older than any work.
+                                .replace("\"permanentSince\":null", "\"permanentSince\":\"2015-09-07\"")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.employmentType").value(to));
     }

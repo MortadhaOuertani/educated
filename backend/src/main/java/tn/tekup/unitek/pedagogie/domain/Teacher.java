@@ -42,6 +42,12 @@ public class Teacher extends TenantEntity implements Activable {
 
     private LocalDate hireDate;
 
+    /**
+     * The Monday his permanent contract starts, when he was a vacataire before: his work before it is paid as a
+     * vacataire's. Null for a permanent teacher from the start (or a vacataire).
+     */
+    private LocalDate permanentSince;
+
     @Embedded
     private Money hourlyRate;
 
@@ -106,6 +112,11 @@ public class Teacher extends TenantEntity implements Activable {
     @JoinColumn(name = "grade_id", nullable = false)
     private TeacherGrade grade;
 
+    /** The grade he had as a vacataire, before his permanent contract ({@link #permanentSince}). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "visiting_grade_id")
+    private TeacherGrade visitingGrade;
+
     @OneToMany(mappedBy = "teacher", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<TeacherDomain> domains = new ArrayList<>();
 
@@ -142,6 +153,14 @@ public class Teacher extends TenantEntity implements Activable {
 
     public void setEmploymentType(EmploymentType employmentType) {
         this.employmentType = employmentType;
+    }
+
+    public LocalDate getPermanentSince() {
+        return permanentSince;
+    }
+
+    public void setPermanentSince(LocalDate permanentSince) {
+        this.permanentSince = permanentSince;
     }
 
     public LocalDate getHireDate() {
@@ -206,6 +225,14 @@ public class Teacher extends TenantEntity implements Activable {
 
     public void setGrade(TeacherGrade grade) {
         this.grade = grade;
+    }
+
+    public TeacherGrade getVisitingGrade() {
+        return visitingGrade;
+    }
+
+    public void setVisitingGrade(TeacherGrade visitingGrade) {
+        this.visitingGrade = visitingGrade;
     }
 
     public List<TeacherDomain> getDomains() {

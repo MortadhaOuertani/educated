@@ -305,6 +305,13 @@ Endpoints: `/api/stages/*`; student side: `/api/student/internships`; teacher si
   réalisation"): he validates the month or flags wrong lines with a comment. The staff correct a duration, send the
   month back, and the direction approves it (or approves without the teacher, never with open claims). A month in a
   sheet cannot be disapproved. Meetings (réunions) are shown but not recorded yet.
+  A vacataire who becomes permanent gets `permanentSince`, the Monday his contract starts (the teacher form asks for
+  it; this week's Monday by default). His work before that Monday (sessions, invigilations, juries, PFE students) is
+  paid as a vacataire's, at the prices of the grade he had then (kept as `visitingGrade`); from it he is a permanent
+  teacher, and only his day hours from that week fill his charge. His charge is his grade's hours for the teaching
+  weeks left in the semester (192 h × 14 / 15 for one week as a vacataire), and the PFE students his grade includes
+  are prorated the same way over the academic year. In "Mes honoraires", each line of such a teacher says
+  "Vacataire" or "Permanent" under its price.
   The back-office list opens on this month (or a whole semester), with each teacher's fees by kind (teaching,
   invigilations, PFE students, jury member, president, reporter), both approvals, filters, sorting, a CSV export and a
   detail per row. The direction approves several months at once (`POST /api/finances/statements/approve`: the ticked

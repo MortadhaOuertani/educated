@@ -1349,6 +1349,19 @@
   }
 }
 
+/* A vacataire turned permanent: how a line was paid, under its price ("Vacataire" before his contract). */
+.hx .hx-price small.hx-contract {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--hx-faint);
+
+  &.vacation {
+    color: var(--hx-orange-text);
+  }
+}
+
 .hx .hx-pricenote.included {
   padding: 2px 8px;
   border-radius: 6px;

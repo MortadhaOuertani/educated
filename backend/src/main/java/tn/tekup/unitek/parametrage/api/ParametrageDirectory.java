@@ -74,6 +74,11 @@ public class ParametrageDirectory {
         return periods.findById(id).map(ParametrageDirectory::toInfo);
     }
 
+    /** Every semester of every academic year (to find the one holding a day). */
+    public List<AcademicPeriodInfo> allPeriods() {
+        return periods.findAll().stream().map(ParametrageDirectory::toInfo).toList();
+    }
+
     public List<AcademicPeriodInfo> periodsOf(UUID academicYearId) {
         return periods.findAllByAcademicYear_IdOrderByOrderIndex(academicYearId).stream()
                 .map(ParametrageDirectory::toInfo)

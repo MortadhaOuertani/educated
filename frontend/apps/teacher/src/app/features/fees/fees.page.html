@@ -305,6 +305,11 @@
                             } @else {
                               <strong>0,000</strong>
                             }
+                            @if (l.contract) {
+                              <small class="hx-contract" [class.vacation]="l.contract === 'Vacataire'">{{
+                                l.contract
+                              }}</small>
+                            }
                           </span>
                         </div>
                       }

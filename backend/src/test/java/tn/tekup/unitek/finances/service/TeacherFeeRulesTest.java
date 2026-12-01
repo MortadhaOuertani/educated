@@ -72,9 +72,9 @@ class TeacherFeeRulesTest {
     void aPermanentTeacherIsPaidForTheDayHoursBeyondHisGradesHours() {
         BigDecimal session = new BigDecimal("1.5");
         // 294 h per semester: at 292 h done, half an hour of this session is still due, one hour is extra.
-        assertThat(TeacherFeeRules.extraDayHours(new BigDecimal("290"), session, 294)).isEqualByComparingTo("0");
-        assertThat(TeacherFeeRules.extraDayHours(new BigDecimal("293.5"), session, 294)).isEqualByComparingTo("1");
-        assertThat(TeacherFeeRules.extraDayHours(new BigDecimal("300"), session, 294)).isEqualByComparingTo("1.5");
+        assertThat(TeacherFeeRules.extraDayHours(new BigDecimal("290"), session, new BigDecimal("294"))).isEqualByComparingTo("0");
+        assertThat(TeacherFeeRules.extraDayHours(new BigDecimal("293.5"), session, new BigDecimal("294"))).isEqualByComparingTo("1");
+        assertThat(TeacherFeeRules.extraDayHours(new BigDecimal("300"), session, new BigDecimal("294"))).isEqualByComparingTo("1.5");
         // Without hours on the grade, no day hour is paid.
         assertThat(TeacherFeeRules.extraDayHours(new BigDecimal("500"), session, null)).isEqualByComparingTo("0");
     }
@@ -94,5 +94,61 @@ class TeacherFeeRulesTest {
     void theAmountIsQuantityTimesPriceAndZeroWithoutAPrice() {
         assertThat(TeacherFeeRules.amount(new BigDecimal("1.5"), new BigDecimal("45"))).isEqualByComparingTo("67.5");
         assertThat(TeacherFeeRules.amount(BigDecimal.ONE, null)).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void aVacataireTurnedPermanentIsPermanentFromHisContractMonday() {
+        var monday = java.time.LocalDate.of(2026, 10, 19);
+        var turned = new tn.tekup.unitek.pedagogie.api.TeacherPayTerms(java.util.UUID.randomUUID(), "A", null, true,
+                "MA", null, null, null, null, null, null, null, null, 192, monday);
+        assertThat(turned.permanentOn(monday.minusDays(1))).isFalse();
+        assertThat(turned.permanentOn(monday)).isTrue();
+        assertThat(turned.permanentOn(monday.plusWeeks(3))).isTrue();
+        var fromStart = new tn.tekup.unitek.pedagogie.api.TeacherPayTerms(java.util.UUID.randomUUID(), "B", null, true,
+                "MA", null, null, null, null, null, null, null, null, 192, null);
+        assertThat(fromStart.permanentOn(monday.minusYears(5))).isTrue();
+        var visiting = new tn.tekup.unitek.pedagogie.api.TeacherPayTerms(java.util.UUID.randomUUID(), "C", null, false,
+                "AS", null, null, null, null, null, null, null, null, null, null);
+        assertThat(visiting.permanentOn(monday)).isFalse();
+    }
+
+    @Test
+    void aContractSignedDuringTheSemesterOwesTheGradesHoursForTheWeeksLeft() {
+        var start = java.time.LocalDate.of(2026, 9, 14);
+        var end = start.plusWeeks(15).minusDays(1);
+        // One week taught as a vacataire, fourteen left of fifteen: 192 x 14 / 15.
+        assertThat(TeacherFeeRules.charge(192, start.plusWeeks(1), start, end)).isEqualByComparingTo("179.20");
+        assertThat(TeacherFeeRules.hoursText(new BigDecimal("179.20"))).isEqualTo("179 h 12");
+        // Permanent from the start, or before the semester: the whole charge.
+        assertThat(TeacherFeeRules.charge(192, null, start, end)).isEqualByComparingTo("192");
+        assertThat(TeacherFeeRules.charge(192, start.minusWeeks(3), start, end)).isEqualByComparingTo("192");
+        // A contract after the semester's teaching: nothing owed in it.
+        assertThat(TeacherFeeRules.charge(192, end.plusDays(3), start, end)).isEqualByComparingTo("0");
+        assertThat(TeacherFeeRules.charge(null, start.plusWeeks(1), start, end)).isNull();
+    }
+
+    @Test
+    void aContractSignedDuringTheYearIncludesTheGradesStudentsForTheWeeksLeft() {
+        var start = java.time.LocalDate.of(2026, 9, 14);
+        var end = start.plusWeeks(40).minusDays(1);
+        // Ten weeks as a vacataire, thirty left of forty: 12 x 30 / 40 = 9.
+        assertThat(TeacherFeeRules.includedStudents(12, start.plusWeeks(10), start, end)).isEqualTo(9);
+        assertThat(TeacherFeeRules.includedStudents(null, null, start, end)).isEqualTo(12);
+        assertThat(TeacherFeeRules.includedStudents(12, start.minusDays(7), start, end)).isEqualTo(12);
+        assertThat(TeacherFeeRules.includedStudents(12, end.plusDays(1), start, end)).isZero();
+    }
+
+    @Test
+    void theWeeksAsAVacataireArePricedAtTheGradeHeHadThen() {
+        var monday = java.time.LocalDate.of(2026, 10, 19);
+        var assistant = new tn.tekup.unitek.pedagogie.api.TeacherPayTerms.Rates("Assistant", new BigDecimal("40"),
+                new BigDecimal("50"), null, null, null, null, null);
+        var terms = new tn.tekup.unitek.pedagogie.api.TeacherPayTerms(java.util.UUID.randomUUID(), "A", null, true,
+                "Maître assistant", new BigDecimal("45"), new BigDecimal("55"), null, null, null, 12, null, null, 192,
+                monday, assistant);
+        assertThat(terms.on(monday.minusDays(3)).dayRate()).isEqualByComparingTo("40");
+        assertThat(terms.on(monday.minusDays(3)).gradeLabel()).isEqualTo("Assistant");
+        assertThat(terms.on(monday).dayRate()).isEqualByComparingTo("45");
+        assertThat(terms.asVisiting().eveningRate()).isEqualByComparingTo("50");
     }
 }

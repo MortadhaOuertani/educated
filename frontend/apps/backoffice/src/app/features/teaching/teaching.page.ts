@@ -107,7 +107,7 @@ export class TeachingPage {
     facts: [
       ['E-mail', t.person.email],
       ['Matricule', t.employeeNumber],
-      ['Statut', this.employment[t.employmentType] ?? t.employmentType],
+      ['Statut', this.statusOf(t)],
       ['Heures statutaires', t.statutoryHours],
       ['Charge', this.workloads()[t.id] ? workloadText(this.workloads()[t.id]) : null],
     ],
@@ -147,7 +147,53 @@ export class TeachingPage {
     semesterHours: null as number | null,
     statutoryHours: 192 as number | null,
     maxWeeklyHours: 18 as number | null,
+    permanentSince: null as string | null,
   };
+
+  /** A vacataire turned permanent: his contract starts on a Monday, his work before it stays paid as a vacataire's. */
+  protected turnsPermanent(): boolean {
+    return (
+      this.newTeacher.employmentType === 'PERMANENT' &&
+      (this.edited?.employmentType === 'VISITING' || !!this.edited?.permanentSince)
+    );
+  }
+
+  /** "Permanent depuis le 19/10/2026" for a vacataire turned permanent. */
+  protected statusOf(t: Teacher): string {
+    const label = this.employment[t.employmentType] ?? t.employmentType;
+    return t.employmentType === 'PERMANENT' && t.permanentSince
+      ? `${label} depuis le ${new Date(`${t.permanentSince}T12:00:00`).toLocaleDateString('fr-FR')}`
+      : label;
+  }
+
+  /** The grade his vacataire weeks are priced at: the one kept at the switch, else his grade before it. */
+  protected visitingGradeLabel(): string | null {
+    const t = this.edited;
+    if (!t) {
+      return null;
+    }
+    return t.visitingGrade?.fr ?? (t.employmentType === 'VISITING' ? t.grade.fr : null);
+  }
+
+  /** Whether the contract date is a Monday (none given: this week's Monday is taken). */
+  protected contractOnMonday(): boolean {
+    const d = this.newTeacher.permanentSince;
+    return !d || new Date(`${d}T12:00:00`).getDay() === 1;
+  }
+
+  /** This week's Monday, the default start of a contract signed now. */
+  protected thisMonday(): string {
+    const d = new Date();
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  protected chooseEmployment(type: string): void {
+    this.newTeacher.employmentType = type;
+    if (this.turnsPermanent() && !this.newTeacher.permanentSince) {
+      this.newTeacher.permanentSince = this.thisMonday();
+    }
+  }
 
   constructor() {
     // A new MakeUpRequest sent while the page is open appears without reloading.
@@ -203,6 +249,7 @@ export class TeachingPage {
       semesterHours: t?.semesterHours ?? null,
       statutoryHours: t ? t.statutoryHours : 192,
       maxWeeklyHours: t ? t.maxWeeklyHours : 18,
+      permanentSince: t?.permanentSince ?? null,
     };
     this.creating.set(true);
   }
@@ -229,6 +276,7 @@ export class TeachingPage {
       semesterHours: t.semesterHours,
       statutoryHours: t.statutoryHours,
       maxWeeklyHours: t.maxWeeklyHours,
+      permanentSince: t.employmentType === 'PERMANENT' ? t.permanentSince : null,
     };
     const path = '/pedagogie/teachers';
     const request = this.editId ? this.api.put(`${path}/${this.editId}`, body) : this.api.post(path, body);

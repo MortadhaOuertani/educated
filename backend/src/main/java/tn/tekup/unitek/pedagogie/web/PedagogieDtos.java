@@ -166,12 +166,15 @@ final class PedagogieDtos {
     record TeacherDto(UUID id, Long recordNumber, String employeeNumber, PersonInfo person, String gradeCode, LocalizedText grade,
             EmploymentType employmentType, LocalDate hireDate, Money hourlyRate, Integer statutoryHours,
             Integer maxWeeklyHours, boolean active, BigDecimal eveningHourlyRate, BigDecimal supervisionRate,
-            Integer studentsToSupervise, Integer semesterHours) {
+            Integer studentsToSupervise, Integer semesterHours, LocalDate permanentSince, String visitingGradeCode,
+            LocalizedText visitingGrade) {
         static TeacherDto from(Teacher t) {
             return new TeacherDto(t.getId(), t.getRecordNumber(), t.getEmployeeNumber(), t.getPerson(), t.getGrade().getCode(),
                     t.getGrade().getLabel(), t.getEmploymentType(), t.getHireDate(), t.getHourlyRate(),
                     t.getStatutoryHours(), t.getMaxWeeklyHours(), t.isActive(), t.getEveningHourlyRate(),
-                    t.getSupervisionRate(), t.getStudentsToSupervise(), t.getSemesterHours());
+                    t.getSupervisionRate(), t.getStudentsToSupervise(), t.getSemesterHours(), t.getPermanentSince(),
+                    t.getVisitingGrade() == null ? null : t.getVisitingGrade().getCode(),
+                    t.getVisitingGrade() == null ? null : t.getVisitingGrade().getLabel());
         }
     }
 
@@ -179,7 +182,7 @@ final class PedagogieDtos {
             @NotBlank String gradeCode, @NotNull EmploymentType employmentType, LocalDate hireDate, Money hourlyRate,
             Integer statutoryHours, Integer maxWeeklyHours, @PositiveOrZero BigDecimal eveningHourlyRate,
             @PositiveOrZero BigDecimal supervisionRate, @PositiveOrZero Integer studentsToSupervise,
-            @PositiveOrZero Integer semesterHours) {
+            @PositiveOrZero Integer semesterHours, LocalDate permanentSince) {
     }
 
     /** {@code classCode} is filled where the class is looked up (teacher portal, back-office list). */

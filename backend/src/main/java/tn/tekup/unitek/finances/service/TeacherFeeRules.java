@@ -79,15 +79,66 @@ final class TeacherFeeRules {
     }
 
     /**
-     * The part of a permanent teacher's day session paid as extra hours: what goes beyond his grade's hours per
-     * semester (294 h for an engineer), counting the day hours already taught this semester. None without a number.
+     * The part of a permanent teacher's day session paid as extra hours: what goes beyond his charge for the semester
+     * (his grade's hours, 294 h for an engineer, or less when he became permanent during it), counting the day hours
+     * already taught in it. None without a charge.
      */
-    static BigDecimal extraDayHours(BigDecimal doneBefore, BigDecimal hours, Integer semesterHours) {
-        if (semesterHours == null) {
+    static BigDecimal extraDayHours(BigDecimal doneBefore, BigDecimal hours, BigDecimal charge) {
+        if (charge == null) {
             return BigDecimal.ZERO;
         }
-        BigDecimal stillDue = BigDecimal.valueOf(semesterHours).subtract(doneBefore).max(BigDecimal.ZERO);
+        BigDecimal stillDue = charge.subtract(doneBefore).max(BigDecimal.ZERO);
         return hours.subtract(stillDue).max(BigDecimal.ZERO);
+    }
+
+    /**
+     * A permanent teacher's charge for a semester taught from {@code start} to {@code end}: his grade's hours, or, when
+     * his contract started during it (on {@code since}, a Monday), his grade's hours for the weeks left only. A
+     * contract signed one week into a 15-week semester owes 192 x 14 / 15 = 179 h 12. None without a number of hours;
+     * none for a semester he finished as a vacataire.
+     */
+    static BigDecimal charge(Integer semesterHours, LocalDate since, LocalDate start, LocalDate end) {
+        if (semesterHours == null) {
+            return null;
+        }
+        BigDecimal full = BigDecimal.valueOf(semesterHours);
+        if (since == null || !since.isAfter(start)) {
+            return full;
+        }
+        if (since.isAfter(end)) {
+            return BigDecimal.ZERO;
+        }
+        long weeks = weeks(start, end);
+        long left = weeks(since, end);
+        return full.multiply(BigDecimal.valueOf(left)).divide(BigDecimal.valueOf(weeks), 2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * The PFE students a permanent teacher supervises without extra pay in an academic year: his grade's number (12
+     * by default), or, when his contract started during the year (on {@code since}), his grade's number for the weeks
+     * left, rounded to the nearest student: 12 x 30 / 40 weeks = 9. None for a year he finished as a vacataire.
+     */
+    static int includedStudents(Integer studentsToSupervise, LocalDate since, LocalDate start, LocalDate end) {
+        int full = studentsToSupervise == null ? DEFAULT_STUDENTS_TO_SUPERVISE : studentsToSupervise;
+        if (since == null || start == null || end == null || !since.isAfter(start)) {
+            return full;
+        }
+        if (since.isAfter(end)) {
+            return 0;
+        }
+        return BigDecimal.valueOf((long) full * weeks(since, end))
+                .divide(BigDecimal.valueOf(weeks(start, end)), 0, RoundingMode.HALF_UP).intValue();
+    }
+
+    /** The weeks from one day to another, both included, a started week counting as one. */
+    private static long weeks(LocalDate from, LocalDate to) {
+        return (java.time.temporal.ChronoUnit.DAYS.between(from, to) + 7) / 7;
+    }
+
+    /** "179 h 12" or "192 h". */
+    static String hoursText(BigDecimal hours) {
+        int minutes = hours.multiply(BigDecimal.valueOf(60)).setScale(0, RoundingMode.HALF_UP).intValue();
+        return minutes % 60 == 0 ? minutes / 60 + " h" : minutes / 60 + " h " + String.format("%02d", minutes % 60);
     }
 
     /** Hours of an exam: its duration if set, else from its start to its end. */

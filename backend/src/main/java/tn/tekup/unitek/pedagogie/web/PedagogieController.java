@@ -313,7 +313,8 @@ class PedagogieController {
     @Transactional
     TeacherDto createTeacher(@Valid @RequestBody TeacherRequest r) {
         return TeacherDto.from(teaching.createTeacher(new TeacherData(r.person(), r.employeeNumber(), r.gradeCode(),
-                r.employmentType(), r.hireDate(), r.hourlyRate(), r.statutoryHours(), r.maxWeeklyHours()),
+                r.employmentType(), r.hireDate(), r.hourlyRate(), r.statutoryHours(), r.maxWeeklyHours(),
+                r.permanentSince()),
                 new TeachingService.TeacherTerms(r.eveningHourlyRate(), r.supervisionRate(), r.studentsToSupervise(),
                         r.semesterHours())));
     }
@@ -323,7 +324,8 @@ class PedagogieController {
     @Transactional
     TeacherDto updateTeacher(@PathVariable UUID id, @Valid @RequestBody TeacherRequest r) {
         return TeacherDto.from(teaching.updateTeacher(id, new TeacherData(r.person(), r.employeeNumber(), r.gradeCode(),
-                r.employmentType(), r.hireDate(), r.hourlyRate(), r.statutoryHours(), r.maxWeeklyHours()),
+                r.employmentType(), r.hireDate(), r.hourlyRate(), r.statutoryHours(), r.maxWeeklyHours(),
+                r.permanentSince()),
                 new TeachingService.TeacherTerms(r.eveningHourlyRate(), r.supervisionRate(), r.studentsToSupervise(),
                         r.semesterHours())));
     }

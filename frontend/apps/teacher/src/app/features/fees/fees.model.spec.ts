@@ -1,5 +1,5 @@
 import { FeeSheet, Statement, StatementSummary } from '@edu/core';
-import { groupsOf, monthState, payRule, sheetToCheck } from './fees.model';
+import { contractOf, groupsOf, monthState, payRule, sheetToCheck } from './fees.model';
 
 function sheet(id: string, academicPeriodId: string, status: FeeSheet['status']): FeeSheet {
   return {
@@ -85,5 +85,15 @@ describe('my fees', () => {
     expect(groups[0].rate).toContain('Inclus dans votre charge');
     expect(groups[0].lines[0].note).toContain('Inclus');
     expect(groups[1]).toMatchObject({ amount: 52.5, rate: '45,000 TND / h' });
+    // Permanent from the start: no label.
+    expect(groups[0].lines[0].contract).toBeUndefined();
+  });
+
+  it('labels only a vacataire turned permanent: vacataire before his contract Monday, permanent from it', () => {
+    const turned = { permanent: true, permanentSince: '2026-10-19' };
+    expect(contractOf(turned, '2026-10-16')).toBe('Vacataire');
+    expect(contractOf(turned, '2026-10-19')).toBe('Permanent');
+    expect(contractOf({ permanent: true, permanentSince: null }, '2020-01-01')).toBeUndefined();
+    expect(contractOf({ permanent: false, permanentSince: null }, '2026-10-19')).toBeUndefined();
   });
 });

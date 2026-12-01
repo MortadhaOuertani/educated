@@ -30,9 +30,19 @@ import tn.tekup.unitek.shared.web.NotFoundException;
 @Transactional
 public class TeachingService {
 
+    /**
+     * A teacher's details. {@code permanentSince} is the Monday a vacataire's permanent contract starts: when he turns
+     * permanent without it, his contract starts this week.
+     */
     public record TeacherData(PersonInfo person, String employeeNumber, String gradeCode,
             EmploymentType employmentType, LocalDate hireDate, Money hourlyRate, Integer statutoryHours,
-            Integer maxWeeklyHours) {
+            Integer maxWeeklyHours, LocalDate permanentSince) {
+
+        public TeacherData(PersonInfo person, String employeeNumber, String gradeCode, EmploymentType employmentType,
+                LocalDate hireDate, Money hourlyRate, Integer statutoryHours, Integer maxWeeklyHours) {
+            this(person, employeeNumber, gradeCode, employmentType, hireDate, hourlyRate, statutoryHours,
+                    maxWeeklyHours, null);
+        }
     }
 
     /** A teacher's evening rate, supervision pay, students to supervise and hours per semester (null = the grade's). */
@@ -90,6 +100,34 @@ public class TeachingService {
         return apply(teacher(id), data, terms);
     }
 
+    /**
+     * A vacataire becoming permanent: his contract starts on a Monday (given, or this week's), and his work before it
+     * stays paid as a vacataire's, at the prices of the grade he had then (kept, as his grade may change with the
+     * contract). Back to vacataire, or permanent from the start: no date.
+     */
+    private static void contract(Teacher teacher, TeacherData data) {
+        if (data.employmentType() != EmploymentType.PERMANENT) {
+            teacher.setPermanentSince(null);
+            teacher.setVisitingGrade(null);
+            return;
+        }
+        LocalDate since = data.permanentSince();
+        if (since != null && since.getDayOfWeek() != java.time.DayOfWeek.MONDAY) {
+            throw new BusinessRuleException("teacher.permanentSinceMonday",
+                    "A permanent contract starts on a Monday, the first day of a week.");
+        }
+        boolean wasVisiting = teacher.getEmploymentType() == EmploymentType.VISITING;
+        if (wasVisiting) {
+            teacher.setVisitingGrade(teacher.getGrade());
+        }
+        if (since != null) {
+            teacher.setPermanentSince(since);
+        } else if (wasVisiting) {
+            teacher.setPermanentSince(LocalDate.now().with(
+                    java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)));
+        }
+    }
+
     private Teacher apply(Teacher teacher, TeacherData data, TeacherTerms terms) {
         if (data.employeeNumber() != null && teachers.findByEmployeeNumber(data.employeeNumber())
                 .filter(other -> !other.getId().equals(teacher.getId())).isPresent()) {
@@ -100,6 +138,7 @@ public class TeachingService {
         teacher.setEmployeeNumber(data.employeeNumber());
         var grade = grades.findByCode(data.gradeCode())
                 .orElseThrow(() -> new NotFoundException("TeacherGrade", data.gradeCode()));
+        contract(teacher, data);
         teacher.setGrade(grade);
         teacher.setEmploymentType(data.employmentType());
         teacher.setHireDate(data.hireDate());
