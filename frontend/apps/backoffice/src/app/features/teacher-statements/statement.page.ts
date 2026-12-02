@@ -22,6 +22,7 @@ import {
 import { ConfirmService, IconComponent, ModalComponent, RowAction, RowActionsComponent } from '@edu/ui';
 import { Observable } from 'rxjs';
 import { RecordActions } from '../../shared/record-actions.service';
+import { CurrentYearService } from '../../core/current-year.service';
 
 type Part = 'teaching' | 'invigilations' | 'meetings' | 'internships' | 'comments';
 
@@ -61,6 +62,10 @@ export class StatementPage {
 
   protected readonly teacherId = signal('');
   protected readonly month = signal('');
+  /** The months the arrows go through: those of the years ticked in the top bar, up to this month. */
+  private readonly yearService = inject(CurrentYearService);
+  protected readonly noPrevMonth = computed(() => !this.monthBeside(-1));
+  protected readonly noNextMonth = computed(() => !this.monthBeside(1));
   protected readonly statement = signal<Statement | null>(null);
   /** The teachers of the month, in the list's order, for the arrows. */
   private readonly teachers = signal<StatementSummary[]>([]);
@@ -102,6 +107,7 @@ export class StatementPage {
   protected readonly locked = computed(() => this.statement()?.status === 'APPROVED');
 
   constructor() {
+    this.yearService.load();
     inject(ActivatedRoute)
       .paramMap.pipe(takeUntilDestroyed())
       .subscribe((params) => {
@@ -130,9 +136,28 @@ export class StatementPage {
     return `/finances/statements/${this.teacherId()}/${this.month()}`;
   }
 
-  /** Previous or next month of the same teacher. */
+  /** Previous or next month of the same teacher, in the ticked years (the years not ticked are skipped). */
   protected stepMonth(by: number): void {
-    void this.router.navigate(['/honoraires/etats', this.teacherId(), shiftMonth(this.month(), by)]);
+    const target = this.monthBeside(by);
+    if (target) {
+      void this.router.navigate(['/honoraires/etats', this.teacherId(), target]);
+    }
+  }
+
+  /** The month before or after the one shown among the ticked years' months; without them, the next calendar month. */
+  private monthBeside(by: number): string | null {
+    const months = this.yearService.months();
+    const month = this.month();
+    if (!months.length) {
+      return month ? shiftMonth(month, by) : null;
+    }
+    const index = months.indexOf(month);
+    if (index >= 0) {
+      return months[index + by] ?? null;
+    }
+    // A month outside the ticked years: the nearest one on that side.
+    const side = by < 0 ? months.filter((m) => m < month).pop() : months.find((m) => m > month);
+    return side ?? null;
   }
 
   /** Previous or next teacher, same month. */

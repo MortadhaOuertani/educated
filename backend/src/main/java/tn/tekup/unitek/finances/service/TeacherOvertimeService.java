@@ -68,16 +68,28 @@ public class TeacherOvertimeService {
     }
 
     public List<Overtime> all() {
+        return all(null);
+    }
+
+    /** Every active teacher's overtime in an academic year (the current one when none is given). */
+    public List<Overtime> all(UUID academicYearId) {
+        AcademicYearInfo year = yearOf(academicYearId);
         return teaching.payTermsOfActiveTeachers().stream().sorted(Comparator.comparing(TeacherPayTerms::fullName))
-                .map(this::of).toList();
+                .map(t -> of(t, year)).toList();
     }
 
     public Overtime of(UUID teacherId) {
-        return of(teaching.payTermsOf(teacherId).orElseThrow(() -> new NotFoundException("Teacher", teacherId)));
+        return of(teaching.payTermsOf(teacherId).orElseThrow(() -> new NotFoundException("Teacher", teacherId)),
+                yearOf(null));
     }
 
-    private Overtime of(TeacherPayTerms t) {
-        AcademicYearInfo year = parametrage.currentAcademicYear().orElse(null);
+    private AcademicYearInfo yearOf(UUID academicYearId) {
+        return academicYearId == null ? parametrage.currentAcademicYear().orElse(null)
+                : parametrage.findAcademicYear(academicYearId)
+                        .orElseThrow(() -> new NotFoundException("AcademicYear", academicYearId));
+    }
+
+    private Overtime of(TeacherPayTerms t, AcademicYearInfo year) {
         List<AcademicPeriodInfo> periods = year == null ? List.of()
                 : parametrage.periodsOf(year.id()).stream().sorted(Comparator.comparing(AcademicPeriodInfo::orderIndex))
                         .toList();

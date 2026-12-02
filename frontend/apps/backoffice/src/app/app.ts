@@ -15,6 +15,13 @@ export class App {
   private readonly session = inject(SessionService);
 
   protected readonly year = inject(CurrentYearService);
+  /** "2026-2027, 2024-2025": the ticked years, for the top-bar chip's label. */
+  protected readonly yearCodes = computed(() =>
+    this.year
+      .selected()
+      .map((y) => y.code)
+      .join(', '),
+  );
   protected readonly message = inject(RecordActions).message;
   protected readonly navGroups = computed(() =>
     buildNavGroups(

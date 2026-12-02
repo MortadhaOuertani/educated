@@ -51,6 +51,9 @@ export interface FeeSheet {
   claimedAt: string | null;
   paidAt: string | null;
   lines: FeeLine[];
+  /** The teacher's matricule, and when the sheet was made and sent to him. */
+  employeeNumber?: string | null;
+  createdAt?: string | null;
 }
 
 export const FEE_KIND: Record<FeeKind, { label: string; unit: 'h' | 'étudiant' | 'soutenance' }> = {

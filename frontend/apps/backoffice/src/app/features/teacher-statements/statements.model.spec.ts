@@ -67,6 +67,11 @@ describe('statements list', () => {
     );
     expect(row.key).toBe('t1|2026-11');
     expect(row.amounts).toEqual({ teach: 300, surv: 0, stage: 150, jm: 0, jp: 50, jr: 30 });
+    expect(row.has.teach).toBe(true);
+    expect(row.has.surv).toBe(false);
+    // Work included in the salary still counts as work of that kind.
+    expect(rowOf(summary({ plannedSessions: 4 })).has.teach).toBe(true);
+    expect(rowOf(summary({ members: 1 })).has.jm).toBe(true);
     expect(row.ensOk).toBe(true);
     expect(row.dirOk).toBe(false);
     expect(sortValue(row, 'jp')).toBe(50);

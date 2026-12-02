@@ -6,11 +6,14 @@
         class="edu-year-chip"
         popovertarget="edu-year-menu"
         aria-haspopup="true"
-        attr.aria-label="Année de travail : {{ chosen.code }}. Changer d'année"
-        title="Changer l'année de travail"
+        attr.aria-label="Années de travail : {{ yearCodes() }}. Changer"
+        title="Changer les années de travail"
       >
-        <span class="edu-year-label">Année</span>
+        <span class="edu-year-label">{{ year.selected().length > 1 ? 'Années' : 'Année' }}</span>
         <strong>{{ chosen.code }}</strong>
+        @if (year.selected().length > 1) {
+          <span class="edu-year-more">+{{ year.selected().length - 1 }}</span>
+        }
         <edu-icon name="chevron-down" />
       </button>
       <div
@@ -30,11 +33,12 @@
               <button
                 type="button"
                 class="edu-pop-item"
-                [attr.aria-current]="y.id === chosen.id ? 'true' : null"
-                (click)="year.choose(y.id); yearMenu.hidePopover()"
+                role="menuitemcheckbox"
+                [attr.aria-checked]="year.isSelected(y.id)"
+                (click)="year.toggle(y.id)"
               >
                 <span class="edu-year-check">
-                  @if (y.id === chosen.id) {
+                  @if (year.isSelected(y.id)) {
                     <edu-icon name="check" />
                   }
                 </span>
@@ -46,7 +50,10 @@
             </li>
           }
         </ul>
-        <p class="edu-pop-section">Ne change que votre vue&nbsp;; l'année en cours de l'établissement reste la même.</p>
+        <p class="edu-pop-section">
+          Cochez une ou plusieurs années : les semestres des états de réalisation passent de l'une à l'autre. Ne
+          change que votre vue&nbsp;; l'année en cours de l'établissement reste la même.
+        </p>
       </div>
     </span>
   }

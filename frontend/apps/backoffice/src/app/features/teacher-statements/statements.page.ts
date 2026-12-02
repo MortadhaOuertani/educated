@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
@@ -14,6 +14,7 @@ import {
   shiftMonth,
 } from '@edu/core';
 import { ModalComponent } from '@edu/ui';
+import { CurrentYearService } from '../../core/current-year.service';
 import {
   FEE_KEYS,
   FEE_LABEL,
@@ -120,11 +121,35 @@ export class StatementsPage {
     return this.semester()[0].endsWith('-09') ? `${first}–${first + 1}` : `${first - 1}–${first}`;
   });
   private readonly currentSemester = semesterMonths(this.thisMonth)[0];
-  protected readonly noNewer = computed(() => this.semester()[0] >= this.currentSemester);
+  private readonly years = inject(CurrentYearService);
 
-  /** The semesters of the month picker: this one and the three before, newest first. */
+  /**
+   * The semesters the arrows go through, oldest first: those of the years ticked in the top bar (2026-2027 and
+   * 2024-2025 skip 2025-2026), up to the one running today. Empty while the years load.
+   */
+  protected readonly allowed = computed(() =>
+    [
+      ...new Set(
+        this.years.selected().flatMap((y) => {
+          const start = Number(y.startDate.slice(0, 4));
+          return [`${start}-09`, `${start + 1}-03`];
+        }),
+      ),
+    ]
+      .filter((first) => first <= this.currentSemester)
+      .sort(),
+  );
+  private readonly place = computed(() => this.allowed().indexOf(this.semester()[0]));
+  protected readonly noNewer = computed(() =>
+    this.allowed().length ? this.place() === this.allowed().length - 1 : this.semester()[0] >= this.currentSemester,
+  );
+  protected readonly noOlder = computed(() => this.allowed().length > 0 && this.place() <= 0);
+
+  /** The semesters of the month picker: those of the ticked years, newest first. */
   protected readonly pickerSemesters = computed(() => {
-    const firsts = [0, 1, 2, 3].map((i) => shiftMonth(this.currentSemester, -6 * i));
+    const firsts = this.allowed().length
+      ? [...this.allowed()].reverse()
+      : [0, 1, 2, 3].map((i) => shiftMonth(this.currentSemester, -6 * i));
     if (!firsts.includes(this.semester()[0])) {
       firsts.push(this.semester()[0]);
     }
@@ -134,13 +159,30 @@ export class StatementsPage {
       const s1 = first.endsWith('-09');
       return {
         first,
-        label: `${s1 ? 'Semestre 1' : 'Semestre 2'} · ${s1 ? `${year}–${year + 1}` : `${year - 1}–${year}`}${
-          first === this.currentSemester ? ' (en cours)' : ''
-        }`,
-        months: months.map((m) => ({ key: m, label: this.longName(m), future: !monthStarted(m, this.today) })),
+        name: s1 ? 'Semestre 1' : 'Semestre 2',
+        years: s1 ? `${year}–${year + 1}` : `${year - 1}–${year}`,
+        current: first === this.currentSemester,
+        months: months.map((m) => ({
+          key: m,
+          short: this.shortName(m),
+          year: m.slice(0, 4),
+          future: !monthStarted(m, this.today),
+        })),
       };
     });
   });
+
+  /** The month picker's popover: open or not, and the semester it browses (an index in {@link pickerSemesters}). */
+  protected readonly pickerOpen = signal(false);
+  protected readonly pickerSem = signal(0);
+  protected readonly pickerShown = computed(() => {
+    const list = this.pickerSemesters();
+    return list[Math.min(this.pickerSem(), list.length - 1)];
+  });
+  /** What the picker's button reads: "Décembre 2026", or "Semestre 1 · tous les mois". */
+  protected readonly pickerLabel = computed(() =>
+    this.all() ? `${this.semName()} ${this.semYear()} · tous les mois` : this.longName(this.month()),
+  );
 
   /** Every row of a started month, idle teachers left out. */
   private rowsOf(month: string): StatementRow[] {
@@ -192,7 +234,8 @@ export class StatementsPage {
       if (this.statut() !== 'all' && r.s.permanent !== (this.statut() === 'perm')) {
         return false;
       }
-      if (this.feeFilter() !== 'all' && r.amounts[this.feeFilter() as FeeKey] === 0) {
+      // The month holds work of that kind, paid or included in the salary.
+      if (this.feeFilter() !== 'all' && !r.has[this.feeFilter() as FeeKey]) {
         return false;
       }
       if (this.dirFilter() !== 'all' && r.dirOk !== (this.dirFilter() === 'yes')) {
@@ -376,7 +419,16 @@ export class StatementsPage {
   private reloadTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    this.years.load();
     this.load();
+    // Years ticked in the top bar without the semester shown: the newest of theirs opens (this month if it is in it).
+    effect(() => {
+      const allowed = this.allowed();
+      const shown = this.semester()[0];
+      if (allowed.length && !allowed.includes(shown)) {
+        untracked(() => this.openSemester(allowed[allowed.length - 1]));
+      }
+    });
     // A teacher validating, withdrawing or claiming his month shows at once.
     const destroy = inject(DestroyRef);
     inject(LiveService)
@@ -409,9 +461,23 @@ export class StatementsPage {
     return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
   }
 
-  /** The previous or next semester: this month when it is the current one, else all its months. */
+  /**
+   * The previous or next semester of the ticked years (skipping the years not ticked): this month when it is the
+   * current one, else all its months.
+   */
   protected stepSemester(by: number): void {
-    const first = shiftMonth(this.semester()[0], 6 * by);
+    const allowed = this.allowed();
+    if (allowed.length) {
+      const target = allowed[this.place() + by];
+      if (target) {
+        this.openSemester(target);
+      }
+      return;
+    }
+    this.openSemester(shiftMonth(this.semester()[0], 6 * by));
+  }
+
+  private openSemester(first: string): void {
     if (semesterMonths(first).includes(this.thisMonth)) {
       this.show(this.thisMonth, false);
     } else {
@@ -436,8 +502,28 @@ export class StatementsPage {
     }
   }
 
-  protected pickerValue(): string {
-    return this.all() ? `all:${this.semester()[0]}` : this.month();
+  /** Opens the picker on the semester shown. */
+  protected togglePicker(): void {
+    if (this.pickerOpen()) {
+      this.pickerOpen.set(false);
+      return;
+    }
+    const at = this.pickerSemesters().findIndex((s) => s.first === this.semester()[0]);
+    this.pickerSem.set(Math.max(0, at));
+    this.pickerOpen.set(true);
+  }
+
+  /** Browses the picker's semesters: +1 is older (the list is newest first). */
+  protected browseSemester(by: number): void {
+    const next = this.pickerSem() + by;
+    if (next >= 0 && next < this.pickerSemesters().length) {
+      this.pickerSem.set(next);
+    }
+  }
+
+  protected pickFromPicker(value: string): void {
+    this.pickerOpen.set(false);
+    this.pickOption(value);
   }
 
   private show(month: string, all: boolean): void {

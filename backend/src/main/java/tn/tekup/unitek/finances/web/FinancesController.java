@@ -207,6 +207,14 @@ class FinancesController {
         return views.teacherPayment(teacherPayments.pay(id));
     }
 
+    /** Rappeler l'enseignant: his sheet still waits for him to check it. */
+    @PostMapping("/teacher-payments/{id}/remind")
+    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    @Transactional
+    TeacherPaymentDto remind(@PathVariable UUID id) {
+        return views.teacherPayment(teacherPayments.remind(id));
+    }
+
     @PostMapping("/teacher-payments/{id}/cancel")
     @PreAuthorize("@perm.can('TeacherPayment', 'WRITE') and @perm.canRunAction('Annuler paiements')")
     @Transactional

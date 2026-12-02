@@ -296,6 +296,18 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
             assertThat(states).containsExactly("CONFIRMED");
             List<String> ids = read(sheets, mine + ".id");
             String sheetId = ids.getFirst();
+            // The list shows his matricule and when the sheet was sent; a confirmed sheet needs no reminder.
+            List<String> numbers = read(sheets, mine + ".employeeNumber");
+            assertThat(numbers.getFirst()).isNotBlank();
+            List<String> sent = read(sheets, mine + ".createdAt");
+            assertThat(sent.getFirst()).isNotBlank();
+            mvc.perform(post("/api/finances/teacher-payments/" + sheetId + "/remind").with(as("superadmin")))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("teacherPayment.notPending"));
+            // Heures supplémentaires of a chosen year.
+            mvc.perform(get("/api/finances/overtime?academicYearId=" + currentYearId()).with(as("superadmin")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].semesters").isArray());
             String november = "$[?(@.year == 2026 && @.month == 11)]";
             mvc.perform(get("/api/teacher/statements").with(as("teacher.demo")))
                     .andExpect(status().isOk())

@@ -73,7 +73,7 @@ class FinanceViews {
     record TeacherPaymentDto(UUID id, Long recordNumber, UUID teacherId, String teacherName, String gradeLabel,
             Boolean permanent, UUID academicPeriodId, LocalDate periodFrom, LocalDate periodTo, BigDecimal totalHours,
             BigDecimal totalAmount, String status, Instant confirmedAt, Instant claimedAt, Instant paidAt,
-            List<TeacherPaymentLineDto> lines) {
+            List<TeacherPaymentLineDto> lines, String employeeNumber, Instant createdAt) {
     }
 
     private final StudentDirectory students;
@@ -111,6 +111,7 @@ class FinanceViews {
                 p.getPeriodTo(), p.getTotalHours(), p.getTotalAmount().amount(), p.getStatus().name(),
                 p.getConfirmedAt(), p.getClaimedAt(), p.getPaidAt(),
                 p.getLines().stream().sorted(java.util.Comparator.comparing(TeacherPaymentLine::getWorkDate))
-                        .map(TeacherPaymentLineDto::from).toList());
+                        .map(TeacherPaymentLineDto::from).toList(),
+                terms.map(TeacherPayTerms::employeeNumber).orElse(null), p.getCreatedAt());
     }
 }

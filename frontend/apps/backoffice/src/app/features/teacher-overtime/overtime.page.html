@@ -1,99 +1,386 @@
-<header class="page-head">
-  <div class="page-head-text">
-    <h1>Heures supplémentaires</h1>
-    <p>
-      Les heures faites par chaque enseignant cette année, face aux heures dues. Un permanent doit la charge de son
-      grade par semestre ; un vacataire ne doit rien, toutes ses heures sont donc supplémentaires. Un manque d'heures
-      est affiché mais pas déduit.
-    </p>
-  </div>
-</header>
+<div class="ax">
+  <nav aria-label="Honoraires enseignants" class="ax-subtabs">
+    <a routerLink="/honoraires/etats">États de réalisation</a>
+    <a routerLink="/honoraires/heures-sup" aria-current="page" class="on">Heures supplémentaires</a>
+    <a routerLink="/paiement-enseignants">Paiements du semestre</a>
+  </nav>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
+  <header class="ax-head">
+    <div class="ax-head-text">
+      <h1>Heures supplémentaires</h1>
+      <p>Les heures faites par chaque enseignant, face aux heures dues.</p>
+    </div>
+    <div class="ax-head-actions ax-center">
+      @if (years().length > 0) {
+        <div role="radiogroup" aria-label="Année universitaire" class="ax-yearseg">
+          @for (y of years(); track y.id) {
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="year()?.id === y.id"
+              [class.on]="year()?.id === y.id"
+              (click)="pickYear(y.id)"
+            >
+              {{ yearLabel(y) }}
+              <span class="ax-yeartag" [class.done]="!y.current">{{ y.current ? 'en cours' : 'terminée' }}</span>
+            </button>
+          }
+        </div>
+      }
+      <button type="button" class="ax-btn-line" (click)="exportCsv()" [disabled]="sorted().length === 0">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.75">
+          <path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path>
+        </svg>
+        Exporter
+      </button>
+    </div>
+  </header>
 
-<div class="kpi-row">
-  <div class="kpi">
-    <span class="kpi-label">Montant des heures sup. de l'année</span>
-    <span class="kpi-value">{{ total() | number: '1.3-3' }} DT</span>
+  @if (error()) {
+    <p class="ax-banner ax-banner-bad" role="alert">{{ error() }}</p>
+  }
+
+  <section aria-label="Règles de calcul" class="ax-rules">
+    <div class="ax-rule">
+      <span aria-hidden="true" class="ax-rule-icon blue">
+        <svg width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9">
+          <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"></path>
+        </svg>
+      </span>
+      <span class="ax-rule-text">
+        <strong>Permanent</strong>
+        <span>Doit la charge de son grade par semestre. Payé au-delà.</span>
+      </span>
+    </div>
+    <div class="ax-rule">
+      <span aria-hidden="true" class="ax-rule-icon orange">
+        <svg width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9">
+          <path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"></path>
+        </svg>
+      </span>
+      <span class="ax-rule-text">
+        <strong>Vacataire</strong>
+        <span>Ne doit rien : toutes ses heures sont supplémentaires.</span>
+      </span>
+    </div>
+    <div class="ax-rule">
+      <span aria-hidden="true" class="ax-rule-icon red">
+        <svg width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9">
+          <path d="M12 8v5M12 16.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"></path>
+        </svg>
+      </span>
+      <span class="ax-rule-text">
+        <strong>Heures manquantes</strong>
+        <span>Affichées en rouge, jamais déduites du montant.</span>
+      </span>
+    </div>
+  </section>
+
+  <div class="ax-kpis">
+    @for (k of kpis(); track k.label) {
+      <button
+        type="button"
+        class="ax-kpi-btn"
+        [attr.aria-pressed]="!!k.id && situation() === k.id"
+        [class.on]="!!k.id && situation() === k.id"
+        (click)="pickKpi(k.id)"
+      >
+        <span class="ax-kpi-top">
+          <span aria-hidden="true" class="ax-kpi-icon ax-kpi-{{ k.tone }}">
+            <svg width="16" height="16" viewBox="0 0 24 24"><path [attr.d]="k.icon"></path></svg>
+          </span>
+          <span class="ax-kpi-label">{{ k.label }}</span>
+        </span>
+        <span class="tnum ax-kpi-value">{{ k.value }}</span>
+        <span class="ax-kpi-hint">{{ k.hint }}</span>
+      </button>
+    }
   </div>
-  <div class="kpi">
-    <span class="kpi-label">Enseignants</span>
-    <span class="kpi-value">{{ rows()?.length ?? 0 }}</span>
-  </div>
+
+  <section aria-labelledby="ot-title" class="ax-table">
+    <div class="ax-table-top">
+      <div class="ax-title-row">
+        <span class="ax-title">
+          <h2 id="ot-title">Enseignants · année {{ yearLabel(year()) }}</h2>
+        </span>
+        <span class="ax-note">Heures réalisées / dues. Cliquez une ligne pour le détail.</span>
+      </div>
+      <div class="ax-filters">
+        <label class="ax-field ax-grow">
+          <span>Enseignant ou matricule</span>
+          <span class="ax-input-icon">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
+              <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"></path>
+            </svg>
+            <input
+              type="search"
+              placeholder="Ex. Trabelsi ou DEMO-T-003"
+              [value]="q()"
+              (input)="q.set($any($event.target).value)"
+            />
+          </span>
+        </label>
+        <label class="ax-field">
+          <span>Grade</span>
+          <select class="ax-w190" [value]="grade()" (change)="grade.set($any($event.target).value)">
+            <option value="all">Tous les grades</option>
+            @for (g of grades(); track g) {
+              <option [value]="g" [selected]="grade() === g">{{ g }}</option>
+            }
+          </select>
+        </label>
+        <label class="ax-field">
+          <span>Statut</span>
+          <select class="ax-w140" [value]="statut()" (change)="statut.set($any($event.target).value)">
+            <option value="all">Tous</option>
+            <option value="perm">Permanent</option>
+            <option value="vac">Vacataire</option>
+          </select>
+        </label>
+      </div>
+      <div class="ax-chips-row">
+        <div role="group" aria-label="Situation" class="ax-chips">
+          @for (c of chips(); track c.id) {
+            <button
+              type="button"
+              class="ax-chip"
+              [attr.aria-pressed]="situation() === c.id"
+              [class.on]="situation() === c.id"
+              (click)="situation.set(c.id)"
+            >
+              <span aria-hidden="true" class="ax-chip-dot" [style.background]="c.dot"></span>
+              {{ c.label }}
+              <span class="tnum ax-chip-count">{{ c.count }}</span>
+            </button>
+          }
+        </div>
+        <div class="ax-result">
+          <span class="tnum">{{ filtered().length }} sur {{ rows().length }} enseignants</span>
+          @if (anyFilter()) {
+            <button type="button" class="ax-btn-ghost" (click)="clearFilters()">Effacer les filtres</button>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="ax-scroll">
+      <div class="ax-grid-wrap ax-w1200">
+        <div aria-hidden="true" class="ax-grid ax-groups" [style.grid-template-columns]="cols()">
+          <span class="span2"></span>
+          @for (s of semesters(); track s.periodId; let i = $index) {
+            <span class="span2 grp" [class.grp-blue]="i === 0" [class.grp-grey]="i > 0">{{ semLabel(s) }}</span>
+          }
+          <span class="span4"></span>
+        </div>
+        <div class="ax-grid ax-heads" [style.grid-template-columns]="cols()">
+          @for (h of heads(); track h.key) {
+            <span
+              class="ax-head-cell ax-pad8 align-{{ h.align }}"
+              [class.ax-first]="h.key === 'name'"
+              [class.ax-head-total]="h.key === 'amount'"
+            >
+              <button
+                type="button"
+                class="ax-sort-btn"
+                [class.on]="sort().key === h.key"
+                [attr.aria-label]="'Trier par ' + h.label.toLowerCase()"
+                (click)="sortBy(h.key)"
+              >
+                {{ h.label
+                }}<svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" stroke-width="2.75">
+                  <path [attr.d]="sortIcon(h.key)"></path>
+                </svg>
+              </button>
+            </span>
+          }
+          <span class="ax-head-actions-cell"><span class="ax-sr">Détail</span></span>
+        </div>
+
+        @if (data() === null) {
+          <div class="ax-empty"><span class="ax-empty-hint">Chargement des heures…</span></div>
+        } @else if (sorted().length === 0) {
+          <div class="ax-empty">
+            <span class="ax-empty-title">Aucun enseignant ne correspond</span>
+            <span class="ax-empty-hint">Changez la recherche ou effacez les filtres.</span>
+          </div>
+        }
+
+        @for (r of sorted(); track r.o.teacherId) {
+          <div
+            class="ax-grid ax-trow ax-trow-64"
+            [class.sel]="openId() === r.o.teacherId"
+            [style.grid-template-columns]="cols()"
+          >
+            <span class="ax-who ax-who-first">
+              <span aria-hidden="true" class="ax-avatar ax-avatar-32 {{ avatar(r) }}">{{
+                initialsOf(r.o.teacherName)
+              }}</span>
+              <span class="ax-who-text">
+                <button type="button" class="ax-name-btn" (click)="open(r)">{{ r.o.teacherName }}</button>
+                <span class="tnum">{{ r.o.employeeNumber ?? '—' }} · {{ r.o.permanent ? 'Permanent' : 'Vacataire' }}</span>
+              </span>
+            </span>
+            <span class="ax-cell-text">{{ r.o.gradeLabel ?? 'Sans grade' }}</span>
+            @for (s of r.o.semesters; track s.periodId) {
+              @let c = semCell(s, r.o.permanent);
+              <span class="ax-sem-cell">
+                <span class="tnum ax-sem-top">
+                  <span
+                    ><span class="ax-sem-done" [class.future]="c.future" [class.over]="c.strong === 'over'" [class.short]="c.strong === 'short'"
+                      >{{ c.done }}</span
+                    ><span class="ax-sem-due">{{ c.due }}</span></span
+                  >
+                  <span class="ax-sem-delta {{ c.tone }}">{{ c.delta }}</span>
+                </span>
+                <span aria-hidden="true" class="ax-sem-track" [class.future]="c.future">
+                  <span class="{{ c.bar }}" [style.width.%]="c.pct"></span>
+                </span>
+              </span>
+              <span class="tnum ax-amount" [class.zero]="c.eve === '—'">{{ c.eve }}</span>
+            }
+            <span class="tnum ax-amount"
+              ><span
+                class="ax-strong"
+                [class.over]="r.o.supervision.extra > 0"
+                [class.short]="r.o.supervision.extra < 0"
+                >{{ r.o.supervision.done }}</span
+              ><span class="ax-sem-due">{{ r.o.permanent ? ' / ' + r.o.supervision.due : '' }}</span></span
+            >
+            <span class="ax-end">
+              <span class="tnum ax-pill" [class.over]="r.extra > 0" [class.short]="r.extra < 0">{{ signed(r.extra) }}</span>
+            </span>
+            <span class="tnum ax-total">{{ money(r.o.totalAmount) }}</span>
+            <span class="ax-end ax-pad-14">
+              <button
+                type="button"
+                class="ax-icon-btn ax-icon-32"
+                [attr.aria-label]="'Voir le détail de ' + r.o.teacherName"
+                title="Détail"
+                (click)="open(r)"
+              >
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg>
+              </button>
+            </span>
+          </div>
+        }
+
+        @if (sorted().length > 0) {
+          <div class="ax-grid ax-foot" [style.grid-template-columns]="cols()">
+            <span class="span2 ax-foot-label ax-foot-first">{{ foot().label }}</span>
+            @for (f of foot().sems; track $index) {
+              <span class="tnum ax-foot-cell" [class.left]="!f.right" [class.zero]="f.future">{{ f.text }}</span>
+            }
+            <span class="tnum ax-foot-cell">{{ foot().sup }}</span>
+            <span class="tnum ax-foot-cell ax-foot-green">{{ foot().extra }}</span>
+            <span class="tnum ax-foot-total">{{ foot().amount }}</span>
+            <span></span>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
 </div>
 
-<section class="list-panel" aria-label="Heures supplémentaires">
-  <edu-record-views
-    name="heures-sup"
-    emptyText="Aucun enseignant actif."
-    emptyIcon="clock"
-    [loading]="rows() === null"
-    [rows]="shown()"
-    [card]="card"
-    [views]="['table', 'ladder']"
-  >
-    <edu-filter-bar
-      [fields]="fields"
-      [values]="filters()"
-      (valuesChange)="filters.set($event)"
-      placeholder="Rechercher"
+@if (opened(); as r) {
+  <div class="ax ax-drawer-back" (click)="openId.set(null)" (keydown.escape)="openId.set(null)" tabindex="-1">
+    <div
+      class="ax-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ot-drawer-title"
+      (click)="$event.stopPropagation()"
+      (keydown)="$event.stopPropagation(); $event.key === 'Escape' && openId.set(null)"
+      tabindex="-1"
     >
-      <span class="filter-result">{{ shown().length }} sur {{ rows()?.length ?? 0 }}</span>
-    </edu-filter-bar>
-    <div class="table-scroll" recordTable>
-      <table class="data">
-        <thead>
-          <tr>
-            <th scope="col">Enseignant</th>
-            <th scope="col">Grade</th>
-            @for (name of semesters(); track name) {
-              <th scope="col" class="num">{{ name }} · jour</th>
-              <th scope="col" class="num">{{ name }} · soir</th>
-            }
-            <th scope="col" class="num">Encadrements</th>
-            <th scope="col" class="num">Heures sup.</th>
-            <th scope="col" class="num">Montant</th>
-            <th scope="col" class="row-actions-cell">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (r of shown(); track r.teacherId) {
-            <tr>
-              <td class="statement-who">
-                <a [routerLink]="['/honoraires/heures-sup', r.teacherId]"
-                  ><strong>{{ r.teacherName }}</strong></a
-                >
-                <span class="cell-sub">{{ r.employeeNumber }} · {{ r.permanent ? 'Permanent' : 'Vacataire' }}</span>
-              </td>
-              <td>{{ r.gradeLabel ?? '—' }}</td>
-              @for (s of r.semesters; track s.periodId) {
-                <td class="num">
-                  <span class="hours-done" [class.hours-short]="s.day.extra < 0" [class.hours-over]="s.day.extra > 0">{{
-                    s.day.done | number: '1.2-2'
-                  }}</span>
-                  / {{ s.day.due | number: '1.2-2' }}
-                </td>
-                <td class="num">{{ s.evening.done | number: '1.2-2' }}</td>
+      <div class="ax-drawer-bar">
+        <span class="ax-drawer-nav">
+          <button
+            type="button"
+            class="ax-icon-btn ax-nav-btn"
+            aria-label="Enseignant précédent"
+            (click)="step(-1)"
+            [disabled]="openIndex() <= 0"
+          >
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"></path></svg>
+          </button>
+          <span class="tnum ax-drawer-pos">{{ openIndex() + 1 }} / {{ sorted().length }}</span>
+          <button
+            type="button"
+            class="ax-icon-btn ax-nav-btn"
+            aria-label="Enseignant suivant"
+            (click)="step(1)"
+            [disabled]="openIndex() >= sorted().length - 1"
+          >
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg>
+          </button>
+        </span>
+        <button type="button" class="ax-icon-btn ax-close-btn" aria-label="Fermer" (click)="openId.set(null)">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+        </button>
+      </div>
+      <div class="ax-drawer-body">
+        <div class="ax-drawer-card">
+          <span aria-hidden="true" class="ax-avatar ax-avatar-48 {{ avatar(r) }}">{{ initialsOf(r.o.teacherName) }}</span>
+          <span class="ax-drawer-who">
+            <h2 id="ot-drawer-title">{{ r.o.teacherName }}</h2>
+            <span class="tnum"
+              >{{ r.o.employeeNumber ?? '—' }} · {{ r.o.gradeLabel ?? 'Sans grade' }} ·
+              {{ r.o.permanent ? 'Permanent' : 'Vacataire' }}</span
+            >
+          </span>
+          <span class="ax-drawer-sum">
+            <span>Heures sup. {{ yearLabel(year()) }}</span>
+            <strong class="tnum">{{ money(r.o.totalAmount) }} DT</strong>
+          </span>
+        </div>
+        <div class="ax-drawer-totals">
+          <div>
+            <span>Enseignement jour</span><strong class="tnum">{{ money(r.o.dayAmount) }} DT</strong>
+          </div>
+          <div>
+            <span>Enseignement soir</span><strong class="tnum">{{ money(r.o.eveningAmount) }} DT</strong>
+          </div>
+          <div>
+            <span>Stages</span><strong class="tnum">{{ money(r.o.supervisionAmount) }} DT</strong>
+          </div>
+        </div>
+        @for (b of blocks(r); track b.title) {
+          <section class="ax-block">
+            <div class="ax-block-head">
+              <h3>{{ b.title }}</h3>
+              <span class="ax-tag ax-tag-{{ b.tagTone }}">{{ b.tag }}</span>
+            </div>
+            <div class="ax-block-bar">
+              <span class="tnum ax-block-bar-top"
+                ><span class="ax-muted">{{ b.barLabel }}</span
+                ><span
+                  ><span class="ax-strong" [class.over]="b.doneTone === 'over'" [class.short]="b.doneTone === 'short'">{{
+                    b.done
+                  }}</span
+                  ><span class="ax-sem-due">{{ b.due }}</span></span
+                ></span
+              >
+              <span aria-hidden="true" class="ax-sem-track ax-track-6">
+                <span class="{{ b.bar }}" [style.width.%]="b.pct"></span>
+              </span>
+            </div>
+            <dl class="ax-figs">
+              @for (f of b.figs; track f.label) {
+                <div>
+                  <dt>{{ f.label }}</dt>
+                  <dd class="tnum" [class.over]="f.tone === 'over'" [class.short]="f.tone === 'short'">{{ f.value }}</dd>
+                </div>
               }
-              <td class="num">
-                {{ r.supervision.done | number: '1.0-0' }} / {{ r.supervision.due | number: '1.0-0' }}
-              </td>
-              <td class="num" [class.hours-short]="extra(r) < 0">{{ extra(r) | number: '1.2-2' }}</td>
-              <td class="num">
-                <strong>{{ r.totalAmount | number: '1.3-3' }} DT</strong>
-              </td>
-              <td class="row-actions-cell">
-                <ng-container *ngTemplateOutlet="actionsTpl; context: { $implicit: r }" />
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+            </dl>
+            @if (b.note) {
+              <p class="ax-block-note">{{ b.note }}</p>
+            }
+          </section>
+        }
+        <a class="ax-btn-line ax-btn-sm ax-self-start" [routerLink]="['/honoraires/heures-sup', r.o.teacherId]"
+          >Ouvrir la page de l’enseignant</a
+        >
+      </div>
     </div>
-    <ng-template eduRecordActions let-r #actionsTpl>
-      <edu-row-actions [actions]="actions(r)" [of]="r.teacherName" />
-    </ng-template>
-  </edu-record-views>
-</section>
+  </div>
+}

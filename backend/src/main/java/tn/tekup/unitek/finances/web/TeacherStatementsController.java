@@ -148,8 +148,8 @@ class TeacherStatementsController {
 
     @GetMapping("/overtime")
     @PreAuthorize("@perm.can('TeacherPayment', 'READ')")
-    List<Overtime> overtime() {
-        return overtime.all();
+    List<Overtime> overtimeOfYear(@RequestParam(required = false) UUID academicYearId) {
+        return overtime.all(academicYearId);
     }
 
     @GetMapping("/overtime/{teacherId}")

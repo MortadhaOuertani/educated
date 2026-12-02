@@ -21,6 +21,8 @@ export interface StatementRow {
   month: string;
   s: StatementSummary;
   amounts: Record<FeeKey, number>;
+  /** Whether the month holds work of each kind, paid or included in the salary. */
+  has: Record<FeeKey, boolean>;
   ensOk: boolean;
   dirOk: boolean;
   claimed: boolean;
@@ -39,6 +41,14 @@ export function rowOf(s: StatementSummary): StatementRow {
       jm: s.memberAmount,
       jp: s.presidentAmount,
       jr: s.reporterAmount,
+    },
+    has: {
+      teach: s.plannedSessions > 0 || s.countedHours > 0 || s.teachingAmount > 0,
+      surv: s.invigilations > 0 || s.invigilationAmount > 0,
+      stage: s.pfeStudents > 0 || s.supervisionAmount > 0,
+      jm: s.members > 0 || s.memberAmount > 0,
+      jp: s.presidents > 0 || s.presidentAmount > 0,
+      jr: s.reporters > 0 || s.reporterAmount > 0,
     },
     ensOk: s.status === 'TEACHER_APPROVED' || s.status === 'APPROVED',
     dirOk: s.status === 'APPROVED',

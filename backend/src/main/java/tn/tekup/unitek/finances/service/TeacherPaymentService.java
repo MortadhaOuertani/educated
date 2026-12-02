@@ -179,6 +179,22 @@ public class TeacherPaymentService {
         return payment;
     }
 
+    /**
+     * Rappeler l'enseignant: a sheet still waiting for him is notified again ("Honoraires calculés"), so he checks and
+     * confirms it.
+     */
+    public TeacherPayment remind(UUID id) {
+        TeacherPayment payment = payment(id);
+        if (payment.getStatus() != TeacherPaymentStatus.PENDING) {
+            throw new BusinessRuleException("teacherPayment.notPending", "This sheet is not waiting for the teacher.");
+        }
+        AcademicPeriodInfo period = payment.getAcademicPeriodId() == null ? null
+                : parametrage.findAcademicPeriod(payment.getAcademicPeriodId()).orElse(null);
+        events.publishEvent(new TeacherFeesReady(TenantContext.requireEstablishment(), payment.getId(),
+                payment.getTeacherId(), period == null ? null : period.name(), payment.getTotalAmount().amount()));
+        return payment;
+    }
+
     /** Annuler: the work becomes payable again. */
     public TeacherPayment cancel(UUID id) {
         TeacherPayment payment = payment(id);

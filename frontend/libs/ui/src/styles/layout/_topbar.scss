@@ -422,6 +422,16 @@ button.edu-year-chip:hover {
   color: var(--edu-muted);
 }
 
+// "+1" beside the newest ticked year when several are ticked.
+.edu-year-more {
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+  font-size: var(--edu-text-xs, 0.75rem);
+  font-weight: 600;
+}
+
 @media (max-width: 1100px) {
   .edu-year-label {
     display: none;

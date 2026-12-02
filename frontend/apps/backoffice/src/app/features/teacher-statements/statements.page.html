@@ -51,7 +51,13 @@
 
   <section aria-label="Mois" class="ax-months">
     <div role="group" aria-label="Semestre" class="ax-sem">
-      <button type="button" class="ax-icon-btn ax-sem-btn" aria-label="Semestre précédent" (click)="stepSemester(-1)">
+      <button
+        type="button"
+        class="ax-icon-btn ax-sem-btn"
+        aria-label="Semestre précédent"
+        (click)="stepSemester(-1)"
+        [disabled]="noOlder()"
+      >
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"></path></svg>
       </button>
       <span class="ax-sem-name">
@@ -132,28 +138,99 @@
       </div>
 
       <div class="ax-filters">
-        <label class="ax-field">
-          <span>Mois</span>
-          <span class="ax-input-icon">
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9" class="ax-cal">
-              <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"></path>
-            </svg>
-            <select class="ax-month-select" [value]="pickerValue()" (change)="pickOption($any($event.target).value)">
-              @for (s of pickerSemesters(); track s.first) {
-                <optgroup [label]="s.label">
-                  <option [value]="'all:' + s.first" [selected]="pickerValue() === 'all:' + s.first">
-                    Tout le semestre
-                  </option>
-                  @for (o of s.months; track o.key) {
-                    <option [value]="o.key" [disabled]="o.future" [selected]="pickerValue() === o.key">
-                      {{ o.label }}{{ o.future ? ' · à venir' : '' }}
-                    </option>
-                  }
-                </optgroup>
+        <div class="ax-field">
+          <span id="mp-label">Mois</span>
+          <div class="ax-mp" tabindex="-1" (keydown.escape)="pickerOpen.set(false)">
+            <button
+              type="button"
+              class="ax-mp-trigger"
+              aria-haspopup="dialog"
+              aria-labelledby="mp-label mp-value"
+              [attr.aria-expanded]="pickerOpen()"
+              [class.open]="pickerOpen()"
+              (click)="togglePicker()"
+            >
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9" class="ax-cal">
+                <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"></path>
+              </svg>
+              <span id="mp-value">{{ pickerLabel() }}</span>
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke-width="2" class="ax-mp-chev">
+                <path d="m6 9 6 6 6-6"></path>
+              </svg>
+            </button>
+            @if (pickerOpen()) {
+              <div class="ax-mp-backdrop" aria-hidden="true" (click)="pickerOpen.set(false)"></div>
+              @if (pickerShown(); as s) {
+                <div class="ax-mp-pop" role="dialog" aria-label="Choisir un mois">
+                  <div class="ax-mp-head">
+                    <button
+                      type="button"
+                      class="ax-mp-nav"
+                      aria-label="Semestre précédent"
+                      [disabled]="pickerSem() >= pickerSemesters().length - 1"
+                      (click)="browseSemester(1)"
+                    >
+                      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke-width="2">
+                        <path d="m15 18-6-6 6-6"></path>
+                      </svg>
+                    </button>
+                    <div class="ax-mp-title" aria-live="polite">
+                      <strong>{{ s.name }}</strong>
+                      <span class="tnum"
+                        >{{ s.years }}
+                        @if (s.current) {
+                          <em>en cours</em>
+                        }
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      class="ax-mp-nav"
+                      aria-label="Semestre suivant"
+                      [disabled]="pickerSem() <= 0"
+                      (click)="browseSemester(-1)"
+                    >
+                      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke-width="2">
+                        <path d="m9 18 6-6-6-6"></path>
+                      </svg>
+                    </button>
+                  </div>
+                  <div class="ax-mp-grid">
+                    @for (m of s.months; track m.key) {
+                      <button
+                        type="button"
+                        class="ax-mp-month"
+                        [class.on]="!all() && month() === m.key"
+                        [class.now]="m.key === thisMonth"
+                        [attr.aria-pressed]="!all() && month() === m.key"
+                        [attr.aria-label]="longName(m.key) + (m.future ? ', à venir' : '')"
+                        [disabled]="m.future"
+                        (click)="pickFromPicker(m.key)"
+                      >
+                        <span class="ax-mp-m">{{ m.short }}</span>
+                        <span class="ax-mp-y tnum">{{ m.future ? 'à venir' : m.year }}</span>
+                      </button>
+                    }
+                  </div>
+                  <div class="ax-mp-foot">
+                    <button
+                      type="button"
+                      class="ax-mp-all"
+                      [class.on]="all() && semester()[0] === s.first"
+                      [attr.aria-pressed]="all() && semester()[0] === s.first"
+                      (click)="pickFromPicker('all:' + s.first)"
+                    >
+                      Tout le semestre
+                    </button>
+                    @if (all() || month() !== thisMonth) {
+                      <button type="button" class="ax-mp-today" (click)="pickFromPicker(thisMonth)">Ce mois-ci</button>
+                    }
+                  </div>
+                </div>
               }
-            </select>
-          </span>
-        </label>
+            }
+          </div>
+        </div>
         <label class="ax-field ax-grow">
           <span>Enseignant ou n°</span>
           <span class="ax-input-icon">
@@ -190,7 +267,7 @@
           <select class="ax-w190" [value]="feeFilter()" (change)="setFilter('feeFilter', $any($event.target).value)">
             <option value="all">Tout type</option>
             @for (k of feeKeys; track k) {
-              <option [value]="k">{{ feeLabel[k] }}</option>
+              <option [value]="k" [selected]="feeFilter() === k">{{ feeLabel[k] }}</option>
             }
           </select>
         </label>
