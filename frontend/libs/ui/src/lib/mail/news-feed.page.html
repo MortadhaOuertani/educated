@@ -1,0 +1,99 @@
+<div class="mx">
+  <header class="mx-head">
+    <div class="mx-head-text">
+      <h1>Actualités</h1>
+      <p>Les informations de l’administration et des enseignants, pendant leur période d’affichage.</p>
+    </div>
+    @if (canWrite) {
+      <a class="mx-btn-primary" routerLink="/actualites/nouvelle"><edu-icon name="plus" />Nouvelle actualité</a>
+    }
+  </header>
+  @if (error()) {
+    <p class="mx-error" role="alert"><edu-icon name="alert" />{{ error() }}</p>
+  }
+
+  @if (open(); as d) {
+    <article class="mx-card mx-news-read">
+      <div class="mx-news-back">
+        <button type="button" class="mx-btn-ghost mx-link" (click)="open.set(null)"><edu-icon name="chevron-left" />Toutes les actualités</button>
+      </div>
+      @if (d.coverUrl) {
+        <img class="mx-news-cover" [src]="d.coverUrl" alt="" />
+      } @else {
+        <div class="mx-news-cover mx-cover-blank" [class]="'mx-news-cover mx-cover-blank mx-role-' + d.authorRole" aria-hidden="true"><edu-icon name="megaphone" /></div>
+      }
+      <div class="mx-news-body">
+        <span class="mx-news-by">
+          <span [class]="'mx-role-tag mx-role-' + d.authorRole">{{ roleLabel[d.authorRole] }}</span>{{ d.authorName }} · {{ published(d) }}
+        </span>
+        <h2>{{ d.title }}</h2>
+        <span class="mx-muted mx-inline"><edu-icon name="clock" />{{ until(d) }}</span>
+        <p class="mx-body">{{ d.body }}</p>
+        @if (video(); as src) {
+          <div class="mx-yt">
+            <iframe
+              [src]="src"
+              title="Vidéo de l’actualité"
+              allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+            ></iframe>
+          </div>
+          <a class="mx-muted mx-inline" [href]="d.videoUrl" target="_blank" rel="noopener"><edu-icon name="video" />Ouvrir sur YouTube</a>
+        }
+        @if (d.attachment; as f) {
+          <div class="mx-file">
+            <span [class]="'mx-ft ' + tone(f)" aria-hidden="true">{{ tag(f) }}</span>
+            <span class="mx-file-text"><strong>{{ f.name }}</strong><span>{{ fileMeta(f) }}</span></span>
+            <button type="button" class="mx-btn-soft" (click)="download(f)"><edu-icon name="download" />Télécharger</button>
+          </div>
+        }
+      </div>
+    </article>
+  } @else {
+    <div class="mx-pills" role="group" aria-label="Filtrer par auteur">
+      @for (c of chips(); track c.id) {
+        <button type="button" class="mx-pill" [class.on]="filter() === c.id" [attr.aria-pressed]="filter() === c.id" (click)="filter.set(c.id)">
+          {{ c.label }}
+        </button>
+      }
+    </div>
+    @if (items() === null) {
+      <p class="mx-muted">Chargement…</p>
+    } @else {
+      <ul class="mx-news-grid">
+        @for (n of shown(); track n.id) {
+          <li>
+            <button type="button" class="mx-news-card" (click)="read(n)">
+              <span class="mx-news-img" aria-hidden="true">
+                @if (n.coverUrl) {
+                  <img [src]="n.coverUrl" alt="" />
+                } @else {
+                  <span [class]="'mx-cover-blank mx-role-' + n.authorRole"><edu-icon name="megaphone" /></span>
+                }
+                @if (isNew(n)) {
+                  <span class="mx-new">Nouveau</span>
+                }
+              </span>
+              <span class="mx-news-text">
+                <span class="mx-news-by"><span [class]="'mx-role-tag mx-role-' + n.authorRole">{{ roleLabel[n.authorRole] }}</span>{{ n.authorName }}</span>
+                <strong>{{ n.title }}</strong>
+                <span class="mx-news-snippet">{{ snippet(n) }}</span>
+                <span class="mx-news-foot">
+                  <span class="mx-inline"><edu-icon name="clock" />{{ until(n) }}</span>
+                  @if (n.videoUrl) {
+                    <span class="mx-inline mx-red"><edu-icon name="video" />Vidéo</span>
+                  }
+                  @if (n.attachment) {
+                    <span class="mx-inline"><edu-icon name="paperclip" />Pièce jointe</span>
+                  }
+                </span>
+              </span>
+            </button>
+          </li>
+        } @empty {
+          <li class="mx-empty">Aucune actualité pour l’instant.</li>
+        }
+      </ul>
+    }
+  }
+</div>

@@ -1,0 +1,85 @@
+<div class="mx">
+  <edu-comm-tabs />
+  <header class="mx-head">
+    <div class="mx-head-text">
+      <a class="mx-back" routerLink="/messages"><edu-icon name="chevron-left" />Messagerie</a>
+      <h1>Nouveau message</h1>
+      <p>Choisissez un ou plusieurs groupes : chaque personne ne reçoit le message qu’une fois.</p>
+    </div>
+  </header>
+
+  <div class="mx-narrow">
+    @if (sentTo()) {
+      <section class="mx-card mx-done" aria-live="polite">
+        <span class="mx-done-icon" aria-hidden="true"><edu-icon name="tick" /></span>
+        <h2>Message envoyé</h2>
+        <p>« {{ sentSubject() }} » a été envoyé à <strong>{{ sentTo() }}</strong>.</p>
+        <div class="mx-actions mx-center">
+          <button type="button" class="mx-btn-primary" (click)="reset()"><edu-icon name="edit" />Écrire un nouveau message</button>
+          <a class="mx-btn-line" routerLink="/messages" [queryParams]="{ box: 'sent' }"><edu-icon name="send" />Voir mes messages envoyés</a>
+        </div>
+      </section>
+    } @else {
+      <form class="mx-card mx-form" (submit)="send($event)" novalidate>
+        <edu-recipient-picker [picker]="picker()" [(selected)]="targets" [error]="targetError()" labelId="to-label-msg" />
+
+        <div class="mx-field">
+          <label for="mx-subject">Objet</label>
+          <input
+            id="mx-subject"
+            type="text"
+            maxlength="255"
+            [class.mx-invalid]="!!subjectError()"
+            [value]="subject()"
+            (input)="subject.set($any($event.target).value)"
+            placeholder="De quoi parle votre message ?"
+          />
+          @if (subjectError()) {
+            <span class="mx-error" role="alert">{{ subjectError() }}</span>
+          }
+        </div>
+
+        <div class="mx-field">
+          <label for="mx-body">Message</label>
+          <textarea
+            id="mx-body"
+            rows="8"
+            [class.mx-invalid]="!!bodyError()"
+            [value]="body()"
+            (input)="body.set($any($event.target).value)"
+            placeholder="Écrivez votre message…"
+          ></textarea>
+          @if (bodyError()) {
+            <span class="mx-error" role="alert">{{ bodyError() }}</span>
+          }
+        </div>
+
+        <div class="mx-field">
+          <div class="mx-label-row">
+            <span class="mx-label">Pièces jointes <span class="mx-muted">{{ files().length || '' }}</span></span>
+            <span class="mx-hint">Images, vidéos, PDF, Word, Excel, PowerPoint · 50 Mo par fichier</span>
+          </div>
+          <edu-attachments [(files)]="files" />
+        </div>
+
+        @if (error()) {
+          <p class="mx-error" role="alert"><edu-icon name="alert" />{{ error() }}</p>
+        }
+
+        <div class="mx-form-foot">
+          <span class="mx-muted" role="status">
+            @if (savedAt()) {
+              <edu-icon name="tick" />Brouillon enregistré à {{ savedAt() }}
+            }
+          </span>
+          <div class="mx-actions">
+            <button type="button" class="mx-btn-line" [disabled]="busy()" (click)="saveDraft()">
+              <edu-icon name="file" />Enregistrer le brouillon
+            </button>
+            <button type="submit" class="mx-btn-primary" [disabled]="busy()"><edu-icon name="send" />Envoyer</button>
+          </div>
+        </div>
+      </form>
+    }
+  </div>
+</div>

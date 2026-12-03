@@ -9,6 +9,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -42,6 +43,28 @@ public class News extends TenantEntity {
     private Instant publishedAt;
 
     private Instant notifiedAt;
+
+    /** Who sees it: "staff:all", "ens:lvl:{levelId}", "etu:cls:{classId}", "etu:{studentId}"… */
+    @Column(columnDefinition = "text")
+    private String targets;
+
+    /** Shown in the apps from this day to the end date, both included. */
+    private LocalDate startDate;
+
+    private LocalDate endDate;
+
+    @Column(length = 500)
+    private String videoUrl;
+
+    /** The short text of the phone notification; empty means the start of the description. */
+    @Column(length = 140)
+    private String notificationText;
+
+    /** Notify the recipients when it goes online. */
+    private boolean notify;
+
+    /** The new actualité made when this expired one was republished. */
+    private UUID republishedAsId;
 
     @OneToMany(mappedBy = "news", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<NewsAttachment> attachments = new ArrayList<>();
@@ -115,6 +138,76 @@ public class News extends TenantEntity {
 
     public List<NewsAttachment> getAttachments() {
         return attachments;
+    }
+
+    public List<String> getTargets() {
+        return Targets.split(targets);
+    }
+
+    public void setTargets(List<String> targets) {
+        this.targets = Targets.join(targets);
+    }
+
+    public LocalDate getStartDate() {
+        return startDate;
+    }
+
+    public void setStartDate(LocalDate startDate) {
+        this.startDate = startDate;
+    }
+
+    public LocalDate getEndDate() {
+        return endDate;
+    }
+
+    public void setEndDate(LocalDate endDate) {
+        this.endDate = endDate;
+    }
+
+    public String getVideoUrl() {
+        return videoUrl;
+    }
+
+    public void setVideoUrl(String videoUrl) {
+        this.videoUrl = videoUrl;
+    }
+
+    public String getNotificationText() {
+        return notificationText;
+    }
+
+    public void setNotificationText(String notificationText) {
+        this.notificationText = notificationText;
+    }
+
+    public boolean isNotify() {
+        return notify;
+    }
+
+    public void setNotify(boolean notify) {
+        this.notify = notify;
+    }
+
+    public UUID getRepublishedAsId() {
+        return republishedAsId;
+    }
+
+    public void setRepublishedAsId(UUID republishedAsId) {
+        this.republishedAsId = republishedAsId;
+    }
+
+    /** Where it stands on that day: draft, scheduled, online or expired. */
+    public NewsState stateOn(LocalDate day) {
+        if (status != NewsStatus.PUBLISHED) {
+            return NewsState.DRAFT;
+        }
+        if (startDate != null && day.isBefore(startDate)) {
+            return NewsState.SCHEDULED;
+        }
+        if (endDate != null && day.isAfter(endDate)) {
+            return NewsState.EXPIRED;
+        }
+        return NewsState.LIVE;
     }
 
 }

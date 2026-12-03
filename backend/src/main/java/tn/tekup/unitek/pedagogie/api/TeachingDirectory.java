@@ -40,6 +40,12 @@ public class TeachingDirectory {
         this.makeUps = makeUps;
     }
 
+    /** The teachers still working, by name. */
+    public List<TeacherInfo> activeTeachers() {
+        return teachers.findAllByOrderByPersonLastNameAscPersonFirstNameAsc().stream().map(TeachingDirectory::toInfo)
+                .filter(TeacherInfo::active).toList();
+    }
+
     public Optional<TeacherInfo> findTeacher(UUID id) {
         return teachers.findById(id).map(TeachingDirectory::toInfo);
     }

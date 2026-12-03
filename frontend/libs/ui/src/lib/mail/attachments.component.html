@@ -1,0 +1,32 @@
+@if (!single() || !files().length) {
+  <div class="mx-att-buttons">
+    @for (k of kinds(); track k) {
+      <label class="mx-btn-dashed" [class.mx-grow]="!single()">
+        <edu-icon [name]="icons[k]" />{{ single() ? 'Joindre un fichier' : labels[k] }}
+        <input class="mx-sr" type="file" [accept]="accept[k]" [multiple]="!single()" (change)="pick($event)" />
+      </label>
+    }
+  </div>
+}
+@if (uploading()) {
+  <span class="mx-muted" role="status">Envoi de {{ uploading() }} fichier{{ uploading() > 1 ? 's' : '' }}…</span>
+}
+@if (error()) {
+  <span class="mx-error" role="alert"><edu-icon name="alert" />{{ error() }}</span>
+}
+@if (files().length) {
+  <ul class="mx-files">
+    @for (f of files(); track f.id) {
+      <li class="mx-file">
+        <span class="mx-ft" [class]="'mx-ft ' + tone(f)" aria-hidden="true">{{ tag(f) }}</span>
+        <span class="mx-file-text">
+          <strong>{{ f.name }}</strong>
+          <span>{{ meta(f) }}</span>
+        </span>
+        <button type="button" class="mx-icon-btn" [attr.aria-label]="'Retirer ' + f.name" (click)="remove(f)">
+          <edu-icon name="close" />
+        </button>
+      </li>
+    }
+  </ul>
+}

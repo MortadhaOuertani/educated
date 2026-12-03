@@ -1,7 +1,6 @@
 package tn.tekup.unitek.communication.service;
 
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -15,9 +14,6 @@ import tn.tekup.unitek.communication.domain.MessageCategory;
 import tn.tekup.unitek.communication.domain.MessageRecipient;
 import tn.tekup.unitek.communication.domain.MessageRecipientRepository;
 import tn.tekup.unitek.communication.domain.MessageRepository;
-import tn.tekup.unitek.communication.domain.News;
-import tn.tekup.unitek.communication.domain.NewsRepository;
-import tn.tekup.unitek.communication.domain.NewsStatus;
 import tn.tekup.unitek.communication.domain.NotificationType;
 import tn.tekup.unitek.parametrage.api.ParametrageDirectory;
 import tn.tekup.unitek.scolarite.api.StudentDirectory;
@@ -28,7 +24,7 @@ import tn.tekup.unitek.shared.security.CurrentUserProvider;
 import tn.tekup.unitek.shared.web.BusinessRuleException;
 import tn.tekup.unitek.shared.web.NotFoundException;
 
-/** Messages to learners, teachers or staff (optionally one class), and the news published in the apps. */
+/** Messages to learners, teachers or staff (optionally one class), sent from the back-office. */
 @Service
 @Transactional
 public class MessageService {
@@ -39,19 +35,17 @@ public class MessageService {
 
     private final MessageRepository messages;
     private final MessageRecipientRepository recipients;
-    private final NewsRepository news;
     private final NotificationService notifications;
     private final AccountDirectory accounts;
     private final StudentDirectory students;
     private final ParametrageDirectory parametrage;
     private final CurrentUserProvider currentUserProvider;
 
-    public MessageService(MessageRepository messages, MessageRecipientRepository recipients, NewsRepository news,
+    public MessageService(MessageRepository messages, MessageRecipientRepository recipients,
             NotificationService notifications, AccountDirectory accounts, StudentDirectory students,
             ParametrageDirectory parametrage, CurrentUserProvider currentUserProvider) {
         this.messages = messages;
         this.recipients = recipients;
-        this.news = news;
         this.notifications = notifications;
         this.accounts = accounts;
         this.students = students;
@@ -125,62 +119,6 @@ public class MessageService {
             recipient.setReadAt(Instant.now());
         }
         return recipient;
-    }
-
-    @Transactional(readOnly = true)
-    public List<News> allNews() {
-        return news.findAllByOrderByCreatedAtDesc();
-    }
-
-    public News createNews(String title, String body, Audience audience) {
-        News item = new News();
-        item.setTitle(title);
-        item.setBody(body);
-        item.setAudience(audience);
-        item.setStatus(NewsStatus.DRAFT);
-        return news.save(item);
-    }
-
-    /** Changes the news; a published one keeps its date and is not sent again. */
-    public News updateNews(UUID id, String title, String body, Audience audience) {
-        News item = news.findById(id).orElseThrow(() -> new NotFoundException("News", id));
-        item.setTitle(title);
-        item.setBody(body);
-        item.setAudience(audience);
-        return item;
-    }
-
-    /** Publishing notifies the audience once. */
-    public News publishNews(UUID id) {
-        News item = news.findById(id).orElseThrow(() -> new NotFoundException("News", id));
-        if (item.getStatus() == NewsStatus.PUBLISHED) {
-            throw new BusinessRuleException("news.published", "This news item is already published.");
-        }
-        Instant now = Instant.now();
-        item.setStatus(NewsStatus.PUBLISHED);
-        item.setPublishedAt(now);
-        item.setPublishedByUserId(currentUserProvider.require().userId());
-        item.setNotifiedAt(now);
-        notifications.notifyUsers(audienceUsers(item.getAudience(), null), NotificationType.NEWS, item.getTitle(),
-                "Nouvelle actualité", "News", item.getId());
-        return item;
-    }
-
-    /** Published news whose audience includes the user. */
-    @Transactional(readOnly = true)
-    public List<News> newsFor(CurrentUser user) {
-        List<Audience> audiences = new ArrayList<>(List.of(Audience.ALL));
-        if (user.personType() == null || user.personType() == PersonType.STAFF) {
-            audiences.add(Audience.STAFF);
-        } else {
-            audiences.add(switch (user.personType()) {
-                case STUDENT -> Audience.STUDENTS;
-                case TEACHER -> Audience.TEACHERS;
-                case GUARDIAN -> Audience.GUARDIANS;
-                case STAFF -> Audience.STAFF;
-            });
-        }
-        return news.findAllByStatusAndAudienceInOrderByPublishedAtDesc(NewsStatus.PUBLISHED, audiences);
     }
 
     private Set<UUID> audienceUsers(Audience audience, UUID schoolClassId) {

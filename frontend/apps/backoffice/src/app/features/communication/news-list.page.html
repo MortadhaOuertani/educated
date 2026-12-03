@@ -1,0 +1,134 @@
+<div class="mx">
+  <edu-comm-tabs />
+  <header class="mx-head">
+    <div class="mx-head-text">
+      <h1>Actualités</h1>
+      <p>Ce qui s’affiche dans les applications du personnel, des enseignants et des étudiants.</p>
+    </div>
+    <div class="mx-actions">
+      <a class="mx-btn-line" routerLink="/communication/historique"><edu-icon name="clock" />Historique</a>
+      <a class="mx-btn-primary" routerLink="/communication/nouvelle"><edu-icon name="plus" />Nouvelle actualité</a>
+    </div>
+  </header>
+  @if (error()) {
+    <p class="mx-error" role="alert"><edu-icon name="alert" />{{ error() }}</p>
+  }
+
+  <div class="mx-kpis">
+    @for (k of kpis(); track k.id) {
+      <button type="button" class="mx-kpi" [class.on]="stateF() === k.id" [attr.aria-pressed]="stateF() === k.id" (click)="pickKpi(k.id)">
+        <span class="mx-kpi-label"><span [class]="'mx-dot-' + k.id" aria-hidden="true"></span>{{ k.label }}</span>
+        <span class="mx-kpi-n">{{ k.n }}</span>
+        <span class="mx-muted">{{ k.hint }}</span>
+      </button>
+    }
+  </div>
+
+  <section class="mx-card mx-table-card" aria-labelledby="mx-list-title">
+    <div class="mx-table-tools">
+      <h2 id="mx-list-title">{{ listTitle() }} <span class="mx-muted">· {{ rows().length }}</span></h2>
+      <label class="mx-search">
+        <span class="mx-sr">Rechercher une actualité</span>
+        <edu-icon name="search" />
+        <input type="search" [value]="q()" (input)="q.set($any($event.target).value)" placeholder="Sujet, auteur, classe…" />
+      </label>
+      <label class="mx-select">
+        Statut
+        <select [value]="stateF()" (change)="stateF.set($any($event.target).value)">
+          <option value="all" [selected]="stateF() === 'all'">Tous les statuts</option>
+          <option value="LIVE" [selected]="stateF() === 'LIVE'">En ligne</option>
+          <option value="SCHEDULED" [selected]="stateF() === 'SCHEDULED'">Programmée</option>
+          <option value="EXPIRED" [selected]="stateF() === 'EXPIRED'">Expirée</option>
+          <option value="DRAFT" [selected]="stateF() === 'DRAFT'">Brouillon</option>
+        </select>
+      </label>
+      <label class="mx-select">
+        Notification
+        <select [value]="notifF()" (change)="notifF.set($any($event.target).value)">
+          <option value="all" [selected]="notifF() === 'all'">Toutes</option>
+          <option value="yes" [selected]="notifF() === 'yes'">Notifiée</option>
+          <option value="no" [selected]="notifF() === 'no'">Pas encore notifiée</option>
+        </select>
+      </label>
+      @if (anyFilter()) {
+        <button type="button" class="mx-btn-ghost mx-link" (click)="clear()">Effacer les filtres</button>
+      }
+    </div>
+    <div class="mx-table-scroll">
+      <div class="mx-table" role="table" aria-label="Actualités">
+        <div class="mx-tr mx-th" role="row">
+          <span role="columnheader">Actualité</span>
+          <span role="columnheader">Destinataires</span>
+          <span role="columnheader">Période d’affichage</span>
+          <span role="columnheader">Statut</span>
+          <span role="columnheader">Notification</span>
+          <span role="columnheader" class="mx-right">Actions</span>
+        </div>
+        @for (r of rows(); track r.id) {
+          @let p = progress(r);
+          <div class="mx-tr" role="row">
+            <span role="cell" class="mx-cell-title">
+              @if (r.coverUrl) {
+                <img class="mx-thumb" [src]="r.coverUrl" alt="" />
+              } @else {
+                <span [class]="'mx-thumb mx-cover-blank mx-role-' + r.authorRole" aria-hidden="true"><edu-icon name="megaphone" /></span>
+              }
+              <span class="mx-cell-text">
+                <strong>{{ r.title }}</strong>
+                <span class="mx-muted mx-inline">
+                  {{ r.authorName }}
+                  @if (r.videoUrl) {
+                    <span class="mx-red mx-inline" title="Vidéo YouTube"><edu-icon name="video" /></span>
+                  }
+                  @if (r.attachment) {
+                    <span class="mx-inline" title="Pièce jointe"><edu-icon name="paperclip" /></span>
+                  }
+                </span>
+              </span>
+            </span>
+            <span role="cell" class="mx-cell-stack">
+              <span class="mx-aud">
+                @for (t of r.targets.slice(0, 2); track t.key) {
+                  <span [class]="'mx-aud-chip mx-role-' + t.role">{{ t.label }}</span>
+                }
+                @if (r.targets.length > 2) {
+                  <span class="mx-aud-chip mx-aud-more" [title]="r.targets.slice(2).map(t => t.label).join(', ')">+{{ r.targets.length - 2 }}</span>
+                }
+              </span>
+              <span class="mx-muted mx-small">{{ reach(r) }}</span>
+            </span>
+            <span role="cell" class="mx-cell-stack">
+              <span class="mx-period-dates">{{ period(r) }}</span>
+              <span class="mx-bar" aria-hidden="true"><span [class]="'mx-bar-fill mx-bar-' + r.state" [style.width.%]="p.pct"></span></span>
+              <span class="mx-muted mx-small">{{ p.text }}</span>
+            </span>
+            <span role="cell"><span [class]="'mx-state mx-state-' + r.state">{{ stateLabel[r.state] }}</span></span>
+            <span role="cell" class="mx-cell-stack">
+              <span class="mx-notif" [class.on]="!!r.notifiedAt"><edu-icon [name]="r.notifiedAt ? 'tick' : 'bell'" />{{ notifLabel(r) }}</span>
+              <span class="mx-muted mx-small">{{ notifHint(r) }}</span>
+            </span>
+            <span role="cell" class="mx-cell-actions">
+              @if (canNotify(r)) {
+                <button type="button" class="mx-btn-soft mx-btn-sm" (click)="notify(r)"><edu-icon name="bell" />Notifier</button>
+              }
+              @if (r.state === 'EXPIRED') {
+                <a class="mx-btn-soft mx-btn-sm" routerLink="/communication/historique" [queryParams]="{ republier: r.id }"><edu-icon name="refresh" />Republier</a>
+              } @else {
+                <a class="mx-icon-btn" routerLink="/communication/nouvelle" [queryParams]="{ id: r.id }" [attr.aria-label]="'Modifier ' + r.title"><edu-icon name="edit" /></a>
+              }
+            </span>
+          </div>
+        } @empty {
+          <div class="mx-empty">{{ items() === null ? 'Chargement…' : 'Aucune actualité ne correspond à ces filtres.' }}</div>
+        }
+      </div>
+    </div>
+  </section>
+
+  @if (toast(); as t) {
+    <div class="mx-toast" role="status">
+      <edu-icon name="tick" /><span>{{ t }}</span>
+      <button type="button" aria-label="Fermer" (click)="toast.set(null)"><edu-icon name="close" /></button>
+    </div>
+  }
+</div>

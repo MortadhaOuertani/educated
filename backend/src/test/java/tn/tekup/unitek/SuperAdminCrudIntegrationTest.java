@@ -74,12 +74,12 @@ class SuperAdminCrudIntegrationTest extends IntegrationTest {
                 {"name": "Société renommée", "sector": "Banque", "partner": true}""")
                 .andExpect(jsonPath("$.name").value("Société renommée"));
 
-        String news = body(send(post("/api/communication/news"), """
-                {"title": "Brouillon", "body": "Texte", "audience": "STUDENTS"}""").andExpect(status().isCreated()));
-        send(put("/api/communication/news/" + read(news, "$.id")), """
-                {"title": "Titre corrigé", "body": "Texte", "audience": "ALL"}""")
+        String news = body(send(post("/api/me/actualites"), """
+                {"title": "Brouillon", "body": "Texte", "targets": ["etu:all"]}""").andExpect(status().isCreated()));
+        send(put("/api/me/actualites/" + read(news, "$.id")), """
+                {"title": "Titre corrigé", "body": "Texte", "targets": ["etu:all", "ens:all"]}""")
                 .andExpect(jsonPath("$.title").value("Titre corrigé"))
-                .andExpect(jsonPath("$.audience").value("ALL"));
+                .andExpect(jsonPath("$.targets.length()").value(2));
 
         LocalDate day = LocalDate.now().plusDays(40);
         String menu = body(send(post("/api/vie-etablissement/canteen-menus"),

@@ -1,0 +1,218 @@
+<div class="mx">
+  <edu-comm-tabs />
+  <header class="mx-head">
+    <div class="mx-head-text">
+      <h1>Messagerie</h1>
+      <p>Messages reçus et envoyés : personnel, enseignants et étudiants.</p>
+    </div>
+    <a class="mx-btn-primary" routerLink="/messages/nouveau"><edu-icon name="plus" />Nouveau message</a>
+  </header>
+  @if (error()) {
+    <p class="mx-error" role="alert"><edu-icon name="alert" />{{ error() }}</p>
+  }
+
+  <div class="mx-split">
+    <section class="mx-split-list" aria-label="Liste des messages">
+      <div class="mx-list-tools">
+        <div class="mx-seg" role="tablist" aria-label="Dossiers">
+          @for (b of boxes(); track b.id) {
+            <button type="button" role="tab" [attr.aria-selected]="box() === b.id" [class.on]="box() === b.id" (click)="pickBox(b.id)">
+              {{ b.label }}
+              @if (b.count) {
+                <span class="mx-count">{{ b.count }}</span>
+              }
+            </button>
+          }
+        </div>
+        <label class="mx-search">
+          <span class="mx-sr">Rechercher dans les messages</span>
+          <edu-icon name="search" />
+          <input type="search" [value]="q()" (input)="q.set($any($event.target).value)" placeholder="Rechercher un nom, un objet…" />
+        </label>
+        <div class="mx-pills" role="group" [attr.aria-label]="box() === 'in' ? 'Filtrer par expéditeur' : 'Filtrer par destinataire'">
+          @for (r of roleChips(); track r.id) {
+            <button type="button" class="mx-pill" [class.on]="roleF() === r.id" [attr.aria-pressed]="roleF() === r.id" (click)="roleF.set(r.id)">
+              {{ r.label }}
+            </button>
+          }
+        </div>
+      </div>
+      <div class="mx-list-scroll">
+        @if (rows(); as list) {
+          <ul class="mx-rows">
+            @for (m of list; track m.id) {
+              <li>
+                <button
+                  type="button"
+                  class="mx-row"
+                  [class.on]="openId() === m.id"
+                  [class.unread]="m.unread"
+                  [attr.aria-current]="openId() === m.id"
+                  [attr.aria-label]="rowLabel(m)"
+                  (click)="open(m.id)"
+                >
+                  <span class="mx-avatar mx-avatar-lg" [class]="'mx-avatar mx-avatar-lg mx-role-' + m.whoRole" aria-hidden="true">
+                    {{ m.box === 'in' ? initials(m.who) : 'À' }}
+                    @if (m.unread) {
+                      <span class="mx-dot"></span>
+                    }
+                  </span>
+                  <span class="mx-row-text">
+                    <span class="mx-row-top">
+                      <span class="mx-row-who">{{ m.who }}</span>
+                      <span class="mx-row-date">{{ listDate(m.date) }}</span>
+                    </span>
+                    <span class="mx-row-mid">
+                      <span class="mx-role-tag" [class]="'mx-role-tag mx-role-' + m.whoRole">{{ m.box === 'in' ? roleLabel[m.whoRole] : box() === 'drafts' ? 'Brouillon' : recipientsText(m) }}</span>
+                      <span class="mx-row-subject">{{ m.subject }}</span>
+                      @if (m.attachments) {
+                        <span class="mx-row-att" title="Pièces jointes"><edu-icon name="paperclip" />{{ m.attachments }}</span>
+                      }
+                    </span>
+                    <span class="mx-row-snippet">{{ m.snippet }}</span>
+                  </span>
+                </button>
+              </li>
+            } @empty {
+              <li class="mx-empty">
+                <span class="mx-empty-icon" aria-hidden="true"><edu-icon name="inbox" /></span>
+                <strong>Aucun message</strong>
+                <span>{{ q() || roleF() !== 'all' ? 'Modifiez la recherche ou les filtres.' : 'Ce dossier est vide.' }}</span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="mx-empty">Chargement…</p>
+        }
+      </div>
+    </section>
+
+    <section class="mx-split-detail" aria-label="Message ouvert">
+      @if (mail(); as d) {
+        <article class="mx-read">
+          <header class="mx-read-head">
+            <h2>{{ d.subject }}</h2>
+            <div class="mx-from">
+              <span class="mx-avatar mx-avatar-xl" [class]="'mx-avatar mx-avatar-xl mx-role-' + d.fromRole" aria-hidden="true">{{ initials(d.fromName) }}</span>
+              <span class="mx-from-text">
+                <span class="mx-from-name">
+                  <strong>{{ d.fromName }}</strong>
+                  <span class="mx-role-tag" [class]="'mx-role-tag mx-role-' + d.fromRole">{{ roleLabel[d.fromRole] }}</span>
+                </span>
+                <span class="mx-muted">{{ d.fromDetail }}{{ d.sentAt ? ' · ' + longDate(d.sentAt) : ' · brouillon' }}</span>
+              </span>
+            </div>
+            @if (d.to.length) {
+              <div class="mx-to-line">
+                <span class="mx-to-word">À</span>
+                @for (t of d.to; track t.key) {
+                  <span class="mx-to-chip" [class]="'mx-to-chip mx-role-' + t.role">{{ t.label }}<span class="mx-to-meta"> · {{ t.meta }}</span></span>
+                }
+              </div>
+            }
+          </header>
+          <div class="mx-rule" aria-hidden="true"></div>
+          <p class="mx-body">{{ d.body }}</p>
+
+          @if (d.attachments.length) {
+            <div class="mx-att">
+              <span class="mx-att-title">{{ attTitle(d) }}</span>
+              @for (im of images(); track im.id) {
+                <figure class="mx-media">
+                  @if (links()[im.id]; as url) {
+                    <img [src]="url" [alt]="im.name" />
+                  } @else {
+                    <div class="mx-media-wait" aria-hidden="true"><edu-icon name="image" /></div>
+                  }
+                  <figcaption>
+                    <span class="mx-file-text"><strong>{{ im.name }}</strong><span>{{ fileMeta(im) }}</span></span>
+                    <button type="button" class="mx-icon-btn mx-link" [attr.aria-label]="'Télécharger ' + im.name" (click)="download(im)">
+                      <edu-icon name="download" />
+                    </button>
+                  </figcaption>
+                </figure>
+              }
+              @for (v of videos(); track v.id) {
+                <figure class="mx-media">
+                  @if (links()[v.id]; as url) {
+                    <video [src]="url" controls preload="metadata"></video>
+                  } @else {
+                    <div class="mx-media-wait mx-media-dark" aria-hidden="true"><edu-icon name="play" /></div>
+                  }
+                  <figcaption>
+                    <span class="mx-file-text"><strong>{{ v.name }}</strong><span>{{ fileMeta(v) }}</span></span>
+                    <button type="button" class="mx-icon-btn mx-link" [attr.aria-label]="'Télécharger ' + v.name" (click)="download(v)">
+                      <edu-icon name="download" />
+                    </button>
+                  </figcaption>
+                </figure>
+              }
+              @if (docs().length) {
+                <ul class="mx-files">
+                  @for (f of docs(); track f.id) {
+                    <li class="mx-file">
+                      <span [class]="'mx-ft ' + tone(f)" aria-hidden="true">{{ tag(f) }}</span>
+                      <span class="mx-file-text"><strong>{{ f.name }}</strong><span>{{ fileMeta(f) }}</span></span>
+                      <button type="button" class="mx-icon-btn mx-link" [attr.aria-label]="'Télécharger ' + f.name" (click)="download(f)">
+                        <edu-icon name="download" />
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+
+          @for (r of d.replies; track r.id) {
+            <div class="mx-reply" [class.mine]="r.mine">
+              <span class="mx-reply-head"><strong>{{ r.mine ? 'Votre réponse' : r.fromName }}</strong> · {{ longDate(r.sentAt) }}</span>
+              <p>{{ r.body }}</p>
+              @for (f of r.attachments; track f.id) {
+                <button type="button" class="mx-reply-file" (click)="download(f)"><edu-icon name="paperclip" />{{ f.name }}</button>
+              }
+            </div>
+          }
+
+          @if (d.draft) {
+            <div class="mx-actions">
+              <button type="button" class="mx-btn-primary" (click)="resume(d)"><edu-icon name="edit" />Reprendre le brouillon</button>
+              <button type="button" class="mx-btn-ghost mx-danger" (click)="deleteDraft(d)"><edu-icon name="trash" />Supprimer</button>
+            </div>
+          } @else if (d.canReply) {
+            @if (replyOpen()) {
+              <form class="mx-reply-form" (submit)="sendReply($event)">
+                <span class="mx-muted"><strong>Réponse à {{ d.fromName }}</strong> · Re : {{ d.subject }}</span>
+                <label class="mx-sr" for="mx-reply-box">Votre réponse</label>
+                <textarea
+                  id="mx-reply-box"
+                  rows="4"
+                  [value]="replyText()"
+                  (input)="replyText.set($any($event.target).value)"
+                  placeholder="Écrivez votre réponse…"
+                ></textarea>
+                <edu-attachments [(files)]="replyFiles" [kinds]="['file']" />
+                <div class="mx-actions mx-end">
+                  <button type="button" class="mx-btn-ghost" (click)="replyOpen.set(false)">Annuler</button>
+                  <button type="submit" class="mx-btn-primary" [disabled]="!replyText().trim() || busy()"><edu-icon name="send" />Envoyer</button>
+                </div>
+              </form>
+            } @else {
+              <div class="mx-actions">
+                <button type="button" class="mx-btn-primary" (click)="replyOpen.set(true)"><edu-icon name="reply" />Répondre</button>
+              </div>
+            }
+          }
+        </article>
+      } @else {
+        <div class="mx-no-detail">Sélectionnez un message pour le lire.</div>
+      }
+    </section>
+  </div>
+
+  @if (toast(); as t) {
+    <div class="mx-toast" role="status">
+      <edu-icon name="tick" /><span>{{ t }}</span>
+      <button type="button" aria-label="Fermer" (click)="toast.set(null)"><edu-icon name="close" /></button>
+    </div>
+  }
+</div>

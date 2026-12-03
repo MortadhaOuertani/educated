@@ -1,5 +1,7 @@
 package tn.tekup.unitek.communication.setup;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.boot.ApplicationArguments;
@@ -12,7 +14,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tn.tekup.unitek.administration.api.AccountDirectory;
 import tn.tekup.unitek.communication.domain.Conversation;
 import tn.tekup.unitek.communication.domain.MessageCategory;
+import tn.tekup.unitek.communication.domain.News;
 import tn.tekup.unitek.communication.domain.NewsRepository;
+import tn.tekup.unitek.communication.domain.NewsStatus;
 import tn.tekup.unitek.communication.service.ChatService;
 import tn.tekup.unitek.communication.service.MessageService;
 import tn.tekup.unitek.communication.service.MessageService.MessageData;
@@ -27,7 +31,7 @@ import tn.tekup.unitek.shared.security.EstablishmentDirectory;
 import tn.tekup.unitek.shared.tenant.TenantContext;
 
 /**
- * News (three published, one draft), messages from the scolarité to the students, to the demo class and to the
+ * Actualités (online, programmée, expirée and a draft), messages from the scolarité to the students, to the demo class and to the
  * teachers, and a conversation between the demo student and the demo teacher. Sent as the scolarité demo account,
  * so it runs after the demo accounts are prepared.
  */
@@ -76,22 +80,26 @@ class CommunicationDemoData implements ApplicationRunner {
         if (!news.findAllByOrderByCreatedAtDesc().isEmpty()) {
             return;
         }
-        var publishedOne = messages.createNews("Journée portes ouvertes le 5 décembre",
+        LocalDate today = LocalDate.now();
+        news("Journée portes ouvertes le 5 décembre",
                 "Le campus ouvre ses portes aux futurs étudiants le samedi 5 décembre de 9 h à 16 h. Les étudiants "
                         + "volontaires pour présenter leur spécialité peuvent s'inscrire à la scolarité.",
-                Audience.ALL);
-        messages.publishNews(publishedOne.getId());
-        var publishedTwo = messages.createNews("Calendrier des examens du semestre 1 publié",
+                List.of("staff:all", "ens:all", "etu:all"), today.minusDays(3), today.plusDays(10), true);
+        news("Calendrier des examens du semestre 1 publié",
                 "Le calendrier de la session principale (11 au 22 janvier) est disponible dans la rubrique Examens. "
                         + "Vérifiez votre salle la veille de chaque épreuve.",
-                Audience.STUDENTS);
-        messages.publishNews(publishedTwo.getId());
-        var publishedThree = messages.createNews("Saisie des notes de contrôle continu",
+                List.of("etu:all"), today.minusDays(1), today.plusDays(30), true);
+        news("Saisie des notes de contrôle continu",
                 "Les grilles de contrôle continu du semestre 1 doivent être confirmées avant le 18 décembre.",
-                Audience.TEACHERS);
-        messages.publishNews(publishedThree.getId());
-        messages.createNews("Élection des délégués de classe",
-                "Brouillon : dates et modalités à confirmer avec la direction des études.", Audience.STUDENTS);
+                List.of("ens:all"), today.plusDays(4), today.plusDays(16), true);
+        news("Inscriptions au tournoi de football inter-classes",
+                "Le tournoi a eu lieu du 10 au 20 novembre. Merci à toutes les équipes.",
+                List.of("etu:all"), today.minusDays(40), today.minusDays(12), true);
+        News draft = news("Élection des délégués de classe",
+                "Brouillon : dates et modalités à confirmer avec la direction des études.", List.of("etu:all"),
+                today.plusDays(7), today.plusDays(21), false);
+        draft.setStatus(NewsStatus.DRAFT);
+        draft.setPublishedAt(null);
 
         messages.send(new MessageData("Dépôt des dossiers de bourse",
                 "Les dossiers de bourse sont à déposer à la scolarité avant le 15 décembre, avec l'attestation "
@@ -125,6 +133,24 @@ class CommunicationDemoData implements ApplicationRunner {
             Conversation withStaff = chat.directConversation(teacherUser, staff);
             say(withStaff, staff, "Bonjour, pouvez-vous confirmer votre disponibilité pour le jury du 15 décembre ?");
         }
+    }
+
+    /** A published actualité shown between the two dates (notified when it is online on the day it is made). */
+    private News news(String title, String body, List<String> targets, LocalDate from, LocalDate to, boolean notify) {
+        News item = new News();
+        item.setTitle(title);
+        item.setBody(body);
+        item.setTargets(targets);
+        item.setAudience(Audience.ALL);
+        item.setStartDate(from);
+        item.setEndDate(to);
+        item.setNotify(notify);
+        item.setStatus(NewsStatus.PUBLISHED);
+        item.setPublishedAt(Instant.now());
+        if (!from.isAfter(LocalDate.now())) {
+            item.setNotifiedAt(Instant.now());
+        }
+        return news.save(item);
     }
 
     private void say(Conversation conversation, UUID author, String content) {

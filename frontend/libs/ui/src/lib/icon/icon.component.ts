@@ -3,6 +3,13 @@ import { Component, input } from '@angular/core';
 /** The names of the icons drawn by IconComponent. */
 export type IconName =
   | 'home'
+  | 'tick'
+  | 'paperclip'
+  | 'image'
+  | 'video'
+  | 'reply'
+  | 'play'
+  | 'chevron-up'
   | 'calendar'
   | 'clock'
   | 'info'

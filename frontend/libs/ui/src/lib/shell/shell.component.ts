@@ -26,7 +26,7 @@ import { filter } from 'rxjs';
 import { ConfirmHostComponent } from '../confirm/confirm-host.component';
 import { IconComponent } from '../icon/icon.component';
 import { ThemeService } from '../theme/theme.service';
-import { Conversation, InboxItem } from '../messages/messages.model';
+import { MailItem } from '../mail/mail.model';
 import { NotificationItem } from '../notifications/notifications.model';
 import { NavGroup, NavItem, bottomBarItems, groupOfUrl, initialsOf, timeAgo } from './shell.model';
 
@@ -123,14 +123,13 @@ export class ShellComponent {
   protected readonly initialsOf = initialsOf;
   /** The latest notifications, loaded when the bell menu opens; null until then. */
   protected readonly notifications = signal<NotificationItem[] | null>(null);
-  /** The latest discussions, loaded when the messages menu opens; null until then. */
-  protected readonly conversations = signal<Conversation[] | null>(null);
-  /** What the establishment sent (only the unread ones are listed in the menu). */
-  protected readonly inbox = signal<InboxItem[]>([]);
-  protected readonly unreadInbox = computed(() => this.inbox().filter((m) => !m.readAt));
-  /** Discussions with a message that arrived live since the person last looked. */
-  protected readonly unreadChats = signal<string[]>([]);
-  protected readonly unreadMessages = computed(() => this.unreadInbox().length + this.unreadChats().length);
+  /** The messages received (messagerie); null until loaded. */
+  protected readonly mails = signal<MailItem[] | null>(null);
+  protected readonly unreadMessages = computed(() => (this.mails() ?? []).filter((m) => m.unread).length);
+  /** The latest received messages for the menu, unread ones first. */
+  protected readonly latestMails = computed(() =>
+    [...(this.mails() ?? [])].sort((a, b) => Number(b.unread) - Number(a.unread)).slice(0, 6),
+  );
   /** Pop-ups of the notifications that just arrived (at most three, each shown for a few seconds). */
   protected readonly toasts = signal<LiveNotification[]>([]);
   protected readonly bottomItems = computed(() => bottomBarItems(this.allItems()));
@@ -185,22 +184,16 @@ export class ShellComponent {
     effect(() => {
       if (this.session.status() === 'ready') {
         this.live.start();
-        untracked(() => this.loadInbox());
+        untracked(() => this.loadMails());
       }
     });
     this.live.notifications.pipe(takeUntilDestroyed()).subscribe((notification) => {
       this.unread.update((count) => count + 1);
+      if (notification.type === 'MESSAGE') {
+        this.loadMails();
+      }
       this.toasts.update((list) => [notification, ...list].slice(0, 3));
       setTimeout(() => this.closeToast(notification.id), TOAST_MS);
-    });
-    // A discussion message from someone else marks its discussion as unread, unless the messages page is open.
-    this.live.chatMessages.pipe(takeUntilDestroyed()).subscribe((message) => {
-      const mine = message.senderUserId === this.session.me()?.userId;
-      if (!mine && !this.url().startsWith('/messages')) {
-        this.unreadChats.update((ids) =>
-          ids.includes(message.conversationId) ? ids : [...ids, message.conversationId],
-        );
-      }
     });
     // Staff: new work to handle (a request, a declaration...) shows as a pop-up too, without a stored notification.
     this.live.work.pipe(takeUntilDestroyed()).subscribe((work) => {
@@ -223,8 +216,8 @@ export class ShellComponent {
       )
       .subscribe(() => {
         this.url.set(this.router.url);
-        if (this.router.url.startsWith('/messages')) {
-          this.unreadChats.set([]);
+        if (this.session.status() === 'ready') {
+          this.loadMails();
         }
         this.pageTitle.set(this.routeTitle(this.router.routerState.snapshot.root));
         this.loadUnread();
@@ -356,24 +349,16 @@ export class ShellComponent {
     });
   }
 
-  /** The messages menu opened: load the latest discussions and what the establishment sent. */
+  /** The messages menu opened: load the latest received messages. */
   protected onMessagesToggle(event: Event): void {
     if ((event as ToggleEvent).newState === 'open') {
-      this.api.get<Conversation[]>('/me/conversations').subscribe({
-        next: (list) =>
-          this.conversations.set(
-            [...list].sort((a, b) => (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? '')).slice(0, 6),
-          ),
-        error: () => this.conversations.set([]),
-      });
-      this.loadInbox();
+      this.loadMails();
     }
   }
 
-  protected openConversation(conversation: Conversation, menu: HTMLElement): void {
+  protected openMail(mail: MailItem, menu: HTMLElement): void {
     menu.hidePopover();
-    this.unreadChats.update((ids) => ids.filter((id) => id !== conversation.id));
-    void this.router.navigate(['/messages'], { queryParams: { discussion: conversation.id } });
+    void this.router.navigate(['/messages'], { queryParams: { open: mail.id } });
   }
 
   protected switchEstablishment(event: Event): void {
@@ -399,10 +384,10 @@ export class ShellComponent {
     return title;
   }
 
-  private loadInbox(): void {
-    this.api.get<InboxItem[]>('/me/messages').subscribe({
-      next: (list) => this.inbox.set(list),
-      error: () => this.inbox.set([]),
+  private loadMails(): void {
+    this.api.get<MailItem[]>('/me/mail', { box: 'in' }).subscribe({
+      next: (list) => this.mails.set(list),
+      error: () => this.mails.set([]),
     });
   }
 

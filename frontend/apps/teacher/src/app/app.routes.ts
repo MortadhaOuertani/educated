@@ -1,5 +1,5 @@
 import { Route } from '@angular/router';
-import { CampusLifePage, MessagesPage, NotificationsPage } from '@edu/ui';
+import { CampusLifePage, ComposePage, MailboxPage, NewsEditorPage, NewsFeedPage, NotificationsPage } from '@edu/ui';
 
 export const appRoutes: Route[] = [
   {
@@ -54,8 +54,25 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'messages',
-    component: MessagesPage,
-    title: 'Messages',
+    component: MailboxPage,
+    title: 'Messagerie',
+  },
+  {
+    path: 'messages/nouveau',
+    component: ComposePage,
+    title: 'Nouveau message',
+  },
+  {
+    path: 'actualites',
+    component: NewsFeedPage,
+    data: { canWrite: true },
+    title: 'Actualités',
+  },
+  {
+    path: 'actualites/nouvelle',
+    component: NewsEditorPage,
+    data: { listPath: '/actualites' },
+    title: 'Nouvelle actualité',
   },
   {
     path: 'notifications',

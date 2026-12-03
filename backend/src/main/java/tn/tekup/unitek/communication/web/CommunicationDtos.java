@@ -6,7 +6,6 @@ import tn.tekup.unitek.communication.domain.ChatMessage;
 import tn.tekup.unitek.communication.domain.Conversation;
 import tn.tekup.unitek.communication.domain.Message;
 import tn.tekup.unitek.communication.domain.MessageRecipient;
-import tn.tekup.unitek.communication.domain.News;
 import tn.tekup.unitek.communication.domain.Notification;
 import tn.tekup.unitek.communication.domain.NotificationPreference;
 
@@ -47,13 +46,6 @@ final class CommunicationDtos {
             Message m = r.getMessage();
             return new InboxDto(r.getId(), r.getRecordNumber(), m.getId(), m.getSubject(), m.getBody(), m.getCategory().name(),
                     m.getSentAt(), r.getReadAt());
-        }
-    }
-
-    record NewsDto(UUID id, Long recordNumber, String title, String body, String audience, String status, Instant publishedAt) {
-        static NewsDto from(News n) {
-            return new NewsDto(n.getId(), n.getRecordNumber(), n.getTitle(), n.getBody(), n.getAudience().name(), n.getStatus().name(),
-                    n.getPublishedAt());
         }
     }
 

@@ -11,5 +11,14 @@ public interface NewsRepository extends JpaRepository<News, UUID>, JpaSpecificat
 
     List<News> findAllByOrderByCreatedAtDesc();
 
+    List<News> findAllByCreatedByUserIdOrderByCreatedAtDesc(UUID userId);
+
+    List<News> findAllByStatus(NewsStatus status);
+
+    /** The news a file belongs to: as its image or as its attachment. */
+    @org.springframework.data.jpa.repository.Query("select distinct n from News n left join n.attachments a "
+            + "where n.coverImageFileId = :fileId or a.fileId = :fileId")
+    List<News> findAllWithFile(UUID fileId);
+
     List<News> findAllByStatusAndAudienceInOrderByPublishedAtDesc(NewsStatus status, Collection<Audience> audiences);
 }

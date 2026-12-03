@@ -175,49 +175,23 @@
                 <h2>Messages</h2>
               </div>
               <div class="edu-pop-body">
-                @if (conversations(); as list) {
-                  <p class="edu-pop-section">Discussions</p>
+                @if (mails(); as list) {
                   <ul class="edu-pop-list">
-                    @for (c of list; track c.id) {
+                    @for (m of latestMails(); track m.id) {
                       <li>
-                        <button
-                          type="button"
-                          class="edu-pop-item"
-                          [class.unread]="unreadChats().includes(c.id)"
-                          (click)="openConversation(c, messagesMenu)"
-                        >
+                        <button type="button" class="edu-pop-item" [class.unread]="m.unread" (click)="openMail(m, messagesMenu)">
                           <span class="edu-pop-dot" aria-hidden="true"></span>
-                          <span class="edu-avatar edu-pop-avatar" aria-hidden="true">{{
-                            initialsOf(c.otherName ?? '?')
-                          }}</span>
+                          <span class="edu-avatar edu-pop-avatar" aria-hidden="true">{{ initialsOf(m.who) }}</span>
                           <span class="edu-pop-text">
-                            <span class="edu-pop-title">{{ c.otherName ?? 'Discussion' }}</span>
-                            <span class="edu-pop-time">
-                              {{ c.lastMessageAt ? ago(c.lastMessageAt) : 'Aucun message' }}
-                            </span>
+                            <span class="edu-pop-title">{{ m.subject }}</span>
+                            <span class="edu-pop-time">{{ m.who }} · {{ m.date ? ago(m.date) : '' }}</span>
                           </span>
                         </button>
                       </li>
                     } @empty {
-                      <li class="edu-pop-empty">Aucune discussion.</li>
+                      <li class="edu-pop-empty">Aucun message reçu.</li>
                     }
                   </ul>
-                  @if (unreadInbox().length > 0) {
-                    <p class="edu-pop-section">De l'établissement</p>
-                    <ul class="edu-pop-list">
-                      @for (m of unreadInbox().slice(0, 4); track m.id) {
-                        <li>
-                          <a class="edu-pop-item unread" routerLink="/messages" (click)="messagesMenu.hidePopover()">
-                            <span class="edu-pop-dot" aria-hidden="true"></span>
-                            <span class="edu-pop-text">
-                              <span class="edu-pop-title">{{ m.subject }}</span>
-                              <span class="edu-pop-time">{{ ago(m.sentAt) }}</span>
-                            </span>
-                          </a>
-                        </li>
-                      }
-                    </ul>
-                  }
                 } @else {
                   <p class="edu-pop-empty">Chargement…</p>
                 }

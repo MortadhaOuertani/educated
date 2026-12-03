@@ -1,0 +1,206 @@
+<div class="mx">
+  <edu-comm-tabs />
+  <header class="mx-head">
+    <div class="mx-head-text">
+      <a class="mx-back" [routerLink]="listPath"><edu-icon name="chevron-left" />Actualités</a>
+      <h1>{{ id() ? 'Modifier l’actualité' : 'Nouvelle actualité' }}</h1>
+      <p>Rédigez, choisissez qui la verra et quand elle s’affiche.</p>
+    </div>
+  </header>
+
+  @if (done(); as d) {
+    <section class="mx-card mx-done" aria-live="polite">
+      <span class="mx-done-icon" aria-hidden="true"><edu-icon name="tick" /></span>
+      <h2>{{ d.title }}</h2>
+      <p>{{ d.text }}</p>
+      <div class="mx-actions mx-center">
+        <a class="mx-btn-primary" [routerLink]="listPath"><edu-icon name="megaphone" />Voir la liste des actualités</a>
+        <button type="button" class="mx-btn-line" (click)="reset()"><edu-icon name="plus" />Créer une autre actualité</button>
+      </div>
+    </section>
+  } @else {
+    <div class="mx-editor">
+      <form class="mx-editor-form" (submit)="save(true, $event)" novalidate>
+        <section class="mx-card mx-step">
+          <h2><span class="mx-step-n" aria-hidden="true">1</span>Contenu</h2>
+          <div class="mx-field">
+            <span class="mx-label">Image</span>
+            @if (cover(); as c) {
+              <div class="mx-cover-row">
+                <img class="mx-cover-thumb" [src]="c.url" alt="" />
+                <span class="mx-file-text"><strong>{{ c.name }}</strong><span>Image de l’actualité</span></span>
+                <label class="mx-btn-line mx-btn-sm">
+                  Remplacer
+                  <input class="mx-sr" type="file" accept="image/jpeg,image/png,image/webp" (change)="pickCover($event)" />
+                </label>
+                <button type="button" class="mx-btn-ghost mx-btn-sm mx-danger" (click)="cover.set(null)">Retirer</button>
+              </div>
+            } @else {
+              <label class="mx-drop">
+                <edu-icon name="image" />
+                {{ uploadingCover() ? 'Envoi de l’image…' : 'Ajouter une image' }}
+                <span class="mx-muted">JPG ou PNG, format paysage conseillé</span>
+                <input class="mx-sr" type="file" accept="image/jpeg,image/png,image/webp" (change)="pickCover($event)" />
+              </label>
+            }
+          </div>
+          <div class="mx-field">
+            <label for="mx-n-title">Sujet</label>
+            <input
+              id="mx-n-title"
+              type="text"
+              maxlength="255"
+              [class.mx-invalid]="!!titleError()"
+              [value]="title()"
+              (input)="title.set($any($event.target).value)"
+              placeholder="Ex. Calendrier des examens du semestre 1"
+            />
+            @if (titleError()) {
+              <span class="mx-error" role="alert">{{ titleError() }}</span>
+            }
+          </div>
+          <div class="mx-field">
+            <label for="mx-n-desc">Description</label>
+            <textarea
+              id="mx-n-desc"
+              rows="6"
+              [class.mx-invalid]="!!descError()"
+              [value]="desc()"
+              (input)="desc.set($any($event.target).value)"
+              placeholder="Le texte complet de l’actualité"
+            ></textarea>
+            @if (descError()) {
+              <span class="mx-error" role="alert">{{ descError() }}</span>
+            }
+          </div>
+          <div class="mx-field">
+            <label for="mx-n-yt">Lien vidéo YouTube <span class="mx-muted">(facultatif)</span></label>
+            <div class="mx-input-icon">
+              <edu-icon name="video" />
+              <input
+                id="mx-n-yt"
+                type="url"
+                maxlength="500"
+                [class.mx-invalid]="ytBad()"
+                [value]="video()"
+                (input)="video.set($any($event.target).value)"
+                placeholder="https://youtu.be/…"
+              />
+            </div>
+            @if (ytOk()) {
+              <span class="mx-ok"><edu-icon name="tick" />Lien YouTube valide : la vidéo sera lisible dans l’application.</span>
+            }
+            @if (ytBad()) {
+              <span class="mx-error" role="alert">Ce lien ne ressemble pas à un lien YouTube (youtube.com/watch?v=… ou youtu.be/…).</span>
+            }
+          </div>
+          <div class="mx-field">
+            <span class="mx-label">Pièce jointe <span class="mx-muted">(facultatif)</span></span>
+            <edu-attachments [(files)]="attachment" [single]="true" [kinds]="['file']" />
+          </div>
+        </section>
+
+        <section class="mx-card mx-step">
+          <h2><span class="mx-step-n" aria-hidden="true">2</span>Destinataires</h2>
+          <edu-recipient-picker [picker]="picker()" [(selected)]="targets" mode="news" [error]="targetError()" labelId="to-label-news" />
+        </section>
+
+        <section class="mx-card mx-step">
+          <h2><span class="mx-step-n" aria-hidden="true">3</span>Période d’affichage</h2>
+          <p class="mx-muted">L’actualité n’apparaît dans les applications qu’entre ces deux dates.</p>
+          <div class="mx-two">
+            <div class="mx-field">
+              <label for="mx-n-from">Du</label>
+              <input id="mx-n-from" type="date" [class.mx-invalid]="!!periodError()" [value]="from()" (change)="from.set($any($event.target).value)" />
+            </div>
+            <div class="mx-field">
+              <label for="mx-n-to">Au</label>
+              <input id="mx-n-to" type="date" [class.mx-invalid]="!!periodError()" [value]="to()" (change)="to.set($any($event.target).value)" />
+            </div>
+          </div>
+          <div class="mx-opts" role="group" aria-label="Durée rapide">
+            @for (u of durations; track u.days) {
+              <button type="button" class="mx-opt" [class.on]="isDuration(u.days)" [attr.aria-pressed]="isDuration(u.days)" (click)="setDuration(u.days)">
+                {{ u.label }}
+              </button>
+            }
+          </div>
+          @if (periodError(); as e) {
+            <span class="mx-error" role="alert"><edu-icon name="alert" />{{ e }}</span>
+          } @else {
+            <div class="mx-period">
+              <span class="mx-period-top">
+                <span [class]="'mx-state mx-state-' + state()">{{ stateLabel[state()] }}</span>
+                <span class="mx-muted">{{ days() }} jour{{ days() > 1 ? 's' : '' }}</span>
+              </span>
+              <span>{{ periodText() }}</span>
+              <span class="mx-muted mx-period-after"><edu-icon name="info" />{{ afterText() }}</span>
+            </div>
+          }
+        </section>
+
+        <section class="mx-card mx-step">
+          <h2><span class="mx-step-n" aria-hidden="true">4</span>Notification</h2>
+          <label class="mx-check" [class.on]="notify()">
+            <input type="checkbox" [checked]="notify()" (change)="notify.set($any($event.target).checked)" />
+            <span><strong>Notifier les destinataires</strong><span class="mx-muted">{{ notifyNote() }}</span></span>
+          </label>
+          <div class="mx-field">
+            <div class="mx-label-row">
+              <label for="mx-n-notif">Texte de la notification</label>
+              <span class="mx-muted" aria-live="polite">{{ notifText().length }} / 140</span>
+            </div>
+            <textarea
+              id="mx-n-notif"
+              rows="3"
+              maxlength="140"
+              [disabled]="!notify()"
+              [value]="notifText()"
+              (input)="notifText.set($any($event.target).value)"
+              placeholder="Le message court affiché sur le téléphone. Vide : le début de la description"
+            ></textarea>
+          </div>
+        </section>
+
+        @if (error()) {
+          <p class="mx-error" role="alert"><edu-icon name="alert" />{{ error() }}</p>
+        }
+        <div class="mx-actions mx-end">
+          <a class="mx-btn-ghost" [routerLink]="listPath">Annuler</a>
+          @if (!wasPublished()) {
+            <button type="button" class="mx-btn-line" [disabled]="busy()" (click)="save(false)"><edu-icon name="file" />Enregistrer</button>
+          }
+          <button type="submit" class="mx-btn-primary" [disabled]="busy()"><edu-icon name="send" />{{ publishLabel() }}</button>
+        </div>
+      </form>
+
+      <aside class="mx-preview" aria-label="Aperçu">
+        <span class="mx-overline">Aperçu dans l’application</span>
+        <div class="mx-preview-card">
+          @if (cover(); as c) {
+            <img class="mx-preview-img" [src]="c.url" alt="" />
+          }
+          <div class="mx-preview-body">
+            <span class="mx-muted">Publiée par vous</span>
+            <strong class="mx-preview-title">{{ title() || 'Le sujet de l’actualité' }}</strong>
+            <span class="mx-preview-desc">{{ desc() || 'Le texte complet de l’actualité.' }}</span>
+            <span class="mx-preview-tags">
+              @if (ytOk()) {
+                <span class="mx-tag mx-tag-red"><edu-icon name="video" />Vidéo</span>
+              }
+              @if (attachment().length) {
+                <span class="mx-tag"><edu-icon name="paperclip" />1 pièce jointe</span>
+              }
+            </span>
+          </div>
+        </div>
+        @if (notify()) {
+          <div class="mx-push">
+            <span class="mx-push-logo" aria-hidden="true">U</span>
+            <span><strong>Unitek · Notification</strong><span>{{ notifPreview() }}</span></span>
+          </div>
+        }
+      </aside>
+    </div>
+  }
+</div>

@@ -2,6 +2,7 @@ package tn.tekup.unitek;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -10,12 +11,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tn.tekup.unitek.support.IntegrationTest;
 
 class CommunicationIntegrationTest extends IntegrationTest {
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void eventsOfOtherModulesBecomeNotifications() throws Exception {
@@ -64,21 +72,143 @@ class CommunicationIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void newsAreShownToTheirAudience() throws Exception {
-        String news = read(body(mvc.perform(post("/api/communication/news").with(as("superadmin"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\": \"Conseil pédagogique\", \"audience\": \"TEACHERS\"}"))
-                .andExpect(status().isCreated())), "$.id");
+    void newsReachTheirRecipientsOnlyBetweenTheirDates() throws Exception {
+        LocalDate today = LocalDate.now();
+        mvc.perform(post("/api/me/actualites").with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
+                        .content(news("Conseil pédagogique", "[\"ens:all\"]", today, today.plusDays(5), true)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.state").value("LIVE"))
+                .andExpect(jsonPath("$.targets[0].label").value("Tous les enseignants"));
+        mvc.perform(post("/api/me/actualites").with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
+                        .content(news("Fermeture du campus", "[\"ens:all\"]", today.plusDays(2), today.plusDays(5), true)))
+                .andExpect(jsonPath("$.state").value("SCHEDULED"));
+
         mvc.perform(get("/api/me/news").with(as("teacher.demo")))
-                .andExpect(jsonPath("$[*].title", not(hasItem("Conseil pédagogique"))));
-        mvc.perform(post("/api/communication/news/" + news + "/publish").with(as("superadmin")))
-                .andExpect(jsonPath("$.status").value("PUBLISHED"));
-        mvc.perform(get("/api/me/news").with(as("teacher.demo")))
-                .andExpect(jsonPath("$[*].title", hasItem("Conseil pédagogique")));
+                .andExpect(jsonPath("$[*].title", hasItem("Conseil pédagogique")))
+                .andExpect(jsonPath("$[*].title", not(hasItem("Fermeture du campus"))));
         mvc.perform(get("/api/me/news").with(as("student.demo")))
                 .andExpect(jsonPath("$[*].title", not(hasItem("Conseil pédagogique"))));
         mvc.perform(get("/api/me/notifications").with(as("teacher.demo")))
-                .andExpect(jsonPath("$[*].title", hasItem("Conseil pédagogique")));
+                .andExpect(jsonPath("$[*].title", hasItem("Conseil pédagogique")))
+                .andExpect(jsonPath("$[*].title", not(hasItem("Fermeture du campus"))));
+        mvc.perform(get("/api/communication/news").with(as("superadmin")).param("state", "SCHEDULED"))
+                .andExpect(jsonPath("$[*].title", hasItem("Fermeture du campus")));
+    }
+
+    @Test
+    void aProgrammeeNewsIsNotifiedToEveryRecipientWhenItsDayComes() throws Exception {
+        LocalDate today = LocalDate.now();
+        String id = read(body(mvc.perform(post("/api/me/actualites").with(as("superadmin"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(news("Portes ouvertes du lycée", "[\"etu:all\"]", today.plusDays(1), today.plusDays(4), true)))
+                .andExpect(jsonPath("$.state").value("SCHEDULED"))), "$.id");
+        // The next day: the first to open the actualités is a recipient, and gets the notification too.
+        jdbc.update("update communication.news set start_date = ? where id = ?", today, UUID.fromString(id));
+        mvc.perform(get("/api/me/news").with(as("student.demo")))
+                .andExpect(jsonPath("$[*].title", hasItem("Portes ouvertes du lycée")));
+        mvc.perform(get("/api/me/notifications").with(as("student.demo")))
+                .andExpect(jsonPath("$[?(@.title == 'Portes ouvertes du lycée')].link", hasItem("/actualites")));
+        mvc.perform(get("/api/communication/news").with(as("superadmin")).param("state", "LIVE"))
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')].notifiedAt").isNotEmpty());
+    }
+
+    @Test
+    void teachersPublishOnlyForTheirClassesAndStudentsNotAtAll() throws Exception {
+        LocalDate today = LocalDate.now();
+        String picker = body(mvc.perform(get("/api/me/recipients").with(as("teacher.demo")).param("mode", "news"))
+                .andExpect(jsonPath("$.tabs.length()").value(1))
+                .andExpect(jsonPath("$.tabs[0].label").value("Mes classes")));
+        List<String> classes = read(picker, "$.tabs[0].sections[0].items[*].key");
+        mvc.perform(post("/api/me/actualites").with(as("teacher.demo")).contentType(MediaType.APPLICATION_JSON)
+                        .content(news("Sortie pédagogique", "[\"etu:all\"]", today, today.plusDays(3), false)))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(post("/api/me/actualites").with(as("teacher.demo")).contentType(MediaType.APPLICATION_JSON)
+                        .content(news("Sortie pédagogique", "[\"" + classes.getFirst() + "\"]", today, today.plusDays(3), false)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.authorRole").value("ens"));
+        mvc.perform(post("/api/me/actualites").with(as("student.demo")).contentType(MediaType.APPLICATION_JSON)
+                        .content(news("Fête de fin d'année", "[\"etu:all\"]", today, today.plusDays(3), false)))
+                .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void anExpiredNewsStaysInTheHistoryAndCanBeRepublished() throws Exception {
+        LocalDate today = LocalDate.now();
+        String id = read(body(mvc.perform(post("/api/me/actualites").with(as("superadmin"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(news("Semaine de l'innovation", "[\"etu:all\"]", today, today.plusDays(2), false)))), "$.id");
+        // Ten days later: it ended yesterday.
+        jdbc.update("update communication.news set start_date = ?, end_date = ? where id = ?", today.minusDays(10),
+                today.minusDays(1), UUID.fromString(id));
+
+        mvc.perform(get("/api/me/news").with(as("student.demo")))
+                .andExpect(jsonPath("$[*].title", not(hasItem("Semaine de l'innovation"))));
+        mvc.perform(get("/api/me/actualites/historique").with(as("superadmin")))
+                .andExpect(jsonPath("$[*].id", hasItem(id)));
+        mvc.perform(post("/api/me/actualites/" + id + "/republish").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"startDate": "%s", "endDate": "%s", "notifyRecipients": false}
+                                """.formatted(today, today.plusDays(7))))
+                .andExpect(jsonPath("$.state").value("LIVE"));
+        mvc.perform(get("/api/me/news").with(as("student.demo")))
+                .andExpect(jsonPath("$[*].title", hasItem("Semaine de l'innovation")));
+        mvc.perform(get("/api/me/actualites/historique").with(as("superadmin")))
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')].republishedFrom", hasItem(today.toString())));
+    }
+
+    @Test
+    void aStudentWritesToTheAdministrationWhoReplies() throws Exception {
+        mvc.perform(get("/api/me/recipients").with(as("student.demo")))
+                .andExpect(jsonPath("$.tabs[*].label", hasItem("Mes enseignants")))
+                .andExpect(jsonPath("$.tabs[*].label", not(hasItem("Étudiants"))));
+        mvc.perform(post("/api/me/mail").with(as("student.demo")).contentType(MediaType.APPLICATION_JSON)
+                        .content(mail("Entre étudiants", "[\"etu:all\"]")))
+                .andExpect(status().is4xxClientError());
+        String sent = read(body(mvc.perform(post("/api/me/mail").with(as("student.demo"))
+                        .contentType(MediaType.APPLICATION_JSON).content(mail("Attestation d'inscription", "[\"staff:all\"]")))
+                .andExpect(status().isCreated())), "$.id");
+
+        mvc.perform(get("/api/me/mail").with(as("scolarite.agent")))
+                .andExpect(jsonPath("$[?(@.id == '" + sent + "')].unread", hasItem(true)))
+                .andExpect(jsonPath("$[?(@.id == '" + sent + "')].whoRole", hasItem("etu")));
+        mvc.perform(get("/api/me/mail/" + sent).with(as("scolarite.agent")))
+                .andExpect(jsonPath("$.canReply").value(true))
+                .andExpect(jsonPath("$.to[0].label").value("Tout le personnel"));
+        mvc.perform(get("/api/me/mail").with(as("scolarite.agent")))
+                .andExpect(jsonPath("$[?(@.id == '" + sent + "')].unread", hasItem(false)));
+        mvc.perform(post("/api/me/mail").with(as("scolarite.agent")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"subject\": \"Re : Attestation\", \"body\": \"Elle est prête.\", \"replyToId\": \"" + sent + "\"}"))
+                .andExpect(status().isCreated());
+
+        mvc.perform(get("/api/me/mail/" + sent).with(as("student.demo")))
+                .andExpect(jsonPath("$.replies[0].body").value("Elle est prête."));
+        mvc.perform(get("/api/me/mail").with(as("student.demo")).param("box", "in"))
+                .andExpect(jsonPath("$[*].subject", hasItem("Re : Attestation")));
+        mvc.perform(get("/api/me/mail/" + sent).with(as("teacher.demo"))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void draftsStayWithTheirAuthor() throws Exception {
+        String draft = read(body(mvc.perform(post("/api/me/mail/drafts").with(as("teacher.demo"))
+                .contentType(MediaType.APPLICATION_JSON).content(mail("Brouillon de sortie", "[]")))), "$.id");
+        mvc.perform(get("/api/me/mail").with(as("teacher.demo")).param("box", "drafts"))
+                .andExpect(jsonPath("$[*].id", hasItem(draft)));
+        mvc.perform(delete("/api/me/mail/drafts/" + draft).with(as("teacher.demo"))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/me/mail").with(as("teacher.demo")).param("box", "drafts"))
+                .andExpect(jsonPath("$[*].id", not(hasItem(draft))));
+    }
+
+    private static String news(String title, String targets, LocalDate from, LocalDate to, boolean notify) {
+        return """
+                {"title": "%s", "body": "Détails à venir.", "targets": %s, "startDate": "%s", "endDate": "%s",
+                 "notifyRecipients": %s, "publish": true}
+                """.formatted(title, targets, from, to, notify);
+    }
+
+    private static String mail(String subject, String targets) {
+        return """
+                {"subject": "%s", "body": "Bonjour, merci.", "targets": %s}
+                """.formatted(subject, targets);
     }
 
     @Test

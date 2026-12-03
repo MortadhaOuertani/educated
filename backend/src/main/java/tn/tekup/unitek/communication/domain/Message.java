@@ -50,6 +50,13 @@ public class Message extends TenantEntity {
 
     private Instant sentAt;
 
+    /** Who the message is for, as the sender chose it: "staff:all", "etu:cls:{classId}", "ens:{teacherId}"… */
+    @Column(columnDefinition = "text")
+    private String targets;
+
+    /** Not sent yet: only its author sees it, among the drafts. */
+    private boolean draft;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reply_to_id")
     private Message replyTo;
@@ -144,6 +151,22 @@ public class Message extends TenantEntity {
 
     public void setSentAt(Instant sentAt) {
         this.sentAt = sentAt;
+    }
+
+    public List<String> getTargets() {
+        return Targets.split(targets);
+    }
+
+    public void setTargets(List<String> targets) {
+        this.targets = Targets.join(targets);
+    }
+
+    public boolean isDraft() {
+        return draft;
+    }
+
+    public void setDraft(boolean draft) {
+        this.draft = draft;
     }
 
     public Message getReplyTo() {

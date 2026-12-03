@@ -1,5 +1,5 @@
 import { Route } from '@angular/router';
-import { MessagesPage, NotificationsPage } from '@edu/ui';
+import { ComposePage, MailboxPage, NewsEditorPage, NewsFeedPage, NotificationsPage } from '@edu/ui';
 import { requireAnyPermission, requirePermission } from './core/access';
 
 export const appRoutes: Route[] = [
@@ -264,9 +264,29 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'communication',
-    canActivate: [requirePermission('Message', 'READ')],
-    loadComponent: () => import('./features/communication/communication.page').then((m) => m.CommunicationPage),
-    title: 'Communication',
+    canActivate: [requirePermission('News', 'READ')],
+    loadComponent: () => import('./features/communication/news-list.page').then((m) => m.NewsListPage),
+    data: { commTabs: true },
+    title: 'Actualités',
+  },
+  {
+    path: 'communication/nouvelle',
+    canActivate: [requirePermission('News', 'CREATE')],
+    component: NewsEditorPage,
+    data: { commTabs: true, listPath: '/communication' },
+    title: 'Nouvelle actualité',
+  },
+  {
+    path: 'actualites',
+    component: NewsFeedPage,
+    title: 'Actualités',
+  },
+  {
+    path: 'communication/historique',
+    canActivate: [requirePermission('News', 'READ')],
+    loadComponent: () => import('./features/communication/news-history.page').then((m) => m.NewsHistoryPage),
+    data: { commTabs: true },
+    title: 'Historique des actualités',
   },
   {
     path: 'vie-etablissement',
@@ -397,8 +417,15 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'messages',
-    component: MessagesPage,
-    title: 'Messages',
+    component: MailboxPage,
+    data: { commTabs: true },
+    title: 'Messagerie',
+  },
+  {
+    path: 'messages/nouveau',
+    component: ComposePage,
+    data: { commTabs: true },
+    title: 'Nouveau message',
   },
   {
     path: 'notifications',

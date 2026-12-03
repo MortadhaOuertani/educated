@@ -292,7 +292,7 @@ const SCREENS: {
   {
     group: 'Campus',
     label: 'Communication',
-    link: '/communication',
+    link: '/messages',
     module: 'COMMUNICATION',
     entityType: 'Message',
     icon: 'message',

@@ -80,11 +80,14 @@ class StatesIntegrationTest extends IntegrationTest {
 
     @Test
     void aNewsIsTakenBackToDraft() throws Exception {
-        String id = create("/api/communication/news", "{\"title\": \"Info\", \"body\": \"Texte\", \"audience\": \"ALL\"}");
+        String draft = "{\"title\": \"Info\", \"body\": \"Texte\", \"targets\": [\"etu:all\"], \"startDate\": \""
+                + java.time.LocalDate.now() + "\", \"endDate\": \"" + java.time.LocalDate.now().plusDays(3) + "\"";
+        String id = create("/api/me/actualites", draft + "}");
         state("News", id, "UNPUBLISH").andExpect(jsonPath("$.code").value("news.notPublished"));
-        send(post("/api/communication/news/" + id + "/publish"), "{}").andExpect(status().isOk());
+        send(put("/api/me/actualites/" + id), draft + ", \"publish\": true}").andExpect(status().isOk());
         state("News", id, "UNPUBLISH").andExpect(status().isNoContent());
-        send(post("/api/communication/news/" + id + "/publish"), "{}").andExpect(status().isOk());
+        send(put("/api/me/actualites/" + id), draft + ", \"publish\": true}")
+                .andExpect(jsonPath("$.state").value("LIVE"));
     }
 
     @Test

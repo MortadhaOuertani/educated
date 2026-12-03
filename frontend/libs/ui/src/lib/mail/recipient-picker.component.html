@@ -1,0 +1,114 @@
+<div class="mx-picker">
+  <div class="mx-label-row">
+    <span class="mx-label" [id]="labelId()">Destinataires</span>
+    <span class="mx-hint">{{ picker()?.helper }}</span>
+  </div>
+  <div class="mx-to" role="group" [attr.aria-labelledby]="labelId()" [class.mx-invalid]="!!error()">
+    @for (c of chips(); track c.key) {
+      <span class="mx-chip" [class]="'mx-role-' + c.role">
+        <strong>{{ c.label }}</strong>
+        @if (c.meta) {
+          <span class="mx-chip-meta">{{ c.meta }}</span>
+        }
+        <button type="button" class="mx-chip-x" [attr.aria-label]="'Retirer ' + c.label" (click)="remove(c.key)">
+          <edu-icon name="close" />
+        </button>
+      </span>
+    } @empty {
+      <span class="mx-muted mx-to-empty">Aucun destinataire pour l’instant</span>
+    }
+    <button type="button" class="mx-btn-soft mx-to-toggle" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+      <edu-icon [name]="open() ? 'chevron-up' : 'plus'" />{{ open() ? 'Fermer' : 'Ajouter' }}
+    </button>
+  </div>
+  @if (error()) {
+    <span class="mx-error" role="alert"><edu-icon name="alert" />{{ error() }}</span>
+  }
+  @if (open() && currentTab(); as current) {
+    <div class="mx-pick-panel">
+      @if (tabs().length > 1) {
+        <div class="mx-seg" role="tablist" aria-label="Type de destinataires">
+          @for (t of tabs(); track t.id) {
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="t.id === current.id"
+              [class.on]="t.id === current.id"
+              (click)="tab.set(t.id)"
+            >
+              {{ t.label }}
+              @if (badge(t.id); as n) {
+                <span class="mx-count">{{ n }}</span>
+              }
+            </button>
+          }
+        </div>
+      }
+      @for (s of current.sections; track s.title) {
+        <div class="mx-pick-section">
+          <span class="mx-overline">{{ s.title }}</span>
+          @if (s.kind === 'chips') {
+            <div class="mx-opts">
+              @for (o of s.items; track o.key) {
+                <button type="button" class="mx-opt" [class.on]="isOn(o.key)" [attr.aria-pressed]="isOn(o.key)" (click)="toggle(o.key)">
+                  @if (isOn(o.key)) {
+                    <edu-icon name="tick" />
+                  }
+                  <span>{{ o.label }}</span>
+                  <span class="mx-opt-meta">{{ optionMeta(o) }}</span>
+                </button>
+              } @empty {
+                <span class="mx-muted">Rien à choisir ici.</span>
+              }
+            </div>
+          } @else {
+            @let result = found(s);
+            <div class="mx-search-list">
+              <label class="mx-search-row">
+                <span class="mx-sr">{{ s.title }}</span>
+                <edu-icon name="search" />
+                <input
+                  type="search"
+                  [value]="query(s)"
+                  (input)="setQuery(s, $any($event.target).value)"
+                  [placeholder]="s.placeholder ?? 'Rechercher'"
+                />
+              </label>
+              @for (p of result.shown; track p.key) {
+                <button type="button" class="mx-person" [class.on]="isOn(p.key)" [attr.aria-pressed]="isOn(p.key)" (click)="toggle(p.key)">
+                  <span class="mx-box" aria-hidden="true"><edu-icon name="tick" /></span>
+                  <span class="mx-avatar" [class]="'mx-avatar mx-role-' + p.role" aria-hidden="true">{{ initials(p.label) }}</span>
+                  <span class="mx-person-text">
+                    <strong>{{ p.label }}</strong>
+                    <span>{{ p.detail }}</span>
+                  </span>
+                </button>
+              } @empty {
+                <span class="mx-more">Personne ne correspond à cette recherche.</span>
+              }
+              @if (result.more) {
+                <span class="mx-more">Et {{ result.more }} autres : précisez la recherche.</span>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+  <div class="mx-reach" [class.on]="!!reach()" role="status">
+    <span class="mx-reach-icon" aria-hidden="true"><edu-icon name="users" /></span>
+    @if (reach(); as r) {
+      <span class="mx-reach-text">
+        <span><strong>{{ totalText(r) }}</strong> {{ mode() === 'news' ? 'la verront' : 'le recevront' }}</span>
+        @if (breakdown()) {
+          <span class="mx-reach-sub">{{ breakdown() }}</span>
+        }
+        @if (r.duplicates > 0) {
+          <span class="mx-reach-note">{{ r.duplicates }} personne{{ r.duplicates > 1 ? 's sont' : ' est' }} dans plusieurs groupes : chacune ne le reçoit qu’une fois.</span>
+        }
+      </span>
+    } @else {
+      <span class="mx-reach-text">Choisissez au moins un destinataire pour voir combien de personnes {{ mode() === 'news' ? 'la verront' : 'le recevront' }}.</span>
+    }
+  </div>
+</div>

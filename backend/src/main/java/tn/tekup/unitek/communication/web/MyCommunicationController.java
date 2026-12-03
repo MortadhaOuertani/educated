@@ -29,7 +29,6 @@ import tn.tekup.unitek.communication.service.ContactService;
 import tn.tekup.unitek.communication.service.LiveUpdates;
 import tn.tekup.unitek.shared.web.BusinessRuleException;
 import tn.tekup.unitek.communication.web.CommunicationDtos.InboxDto;
-import tn.tekup.unitek.communication.web.CommunicationDtos.NewsDto;
 import tn.tekup.unitek.communication.web.CommunicationDtos.NotificationDto;
 import tn.tekup.unitek.communication.web.CommunicationDtos.PreferenceDto;
 import tn.tekup.unitek.communication.web.CommunicationDtos.UnreadDto;
@@ -108,11 +107,6 @@ class MyCommunicationController {
     @Transactional
     InboxDto markMessageRead(@PathVariable UUID id) {
         return InboxDto.from(messages.markRead(id, me()));
-    }
-
-    @GetMapping("/news")
-    List<NewsDto> news() {
-        return messages.newsFor(currentUserProvider.require()).stream().map(NewsDto::from).toList();
     }
 
     @GetMapping("/conversations")

@@ -10,4 +10,6 @@ public interface MessageRecipientRepository extends JpaRepository<MessageRecipie
     List<MessageRecipient> findAllByRecipientUserIdAndArchivedFalseOrderByCreatedAtDesc(UUID recipientUserId);
 
     Optional<MessageRecipient> findByIdAndRecipientUserId(UUID id, UUID recipientUserId);
+
+    Optional<MessageRecipient> findByMessage_IdAndRecipientUserId(UUID messageId, UUID recipientUserId);
 }

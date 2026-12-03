@@ -1,0 +1,161 @@
+<div class="mx">
+  <edu-comm-tabs />
+  <header class="mx-head">
+    <div class="mx-head-text">
+      <h1>Historique des actualités</h1>
+      <p>Les actualités expirées : retirées des applications, jamais supprimées.</p>
+    </div>
+    <a class="mx-btn-primary" routerLink="/communication/nouvelle"><edu-icon name="plus" />Nouvelle actualité</a>
+  </header>
+  @if (error()) {
+    <p class="mx-error" role="alert"><edu-icon name="alert" />{{ error() }}</p>
+  }
+
+  <div class="mx-card mx-intro">
+    <span class="mx-intro-icon" aria-hidden="true"><edu-icon name="clock" /></span>
+    <span class="mx-intro-text">
+      Une actualité expirée disparaît des applications mais n’est jamais supprimée. Ouvrez-la pour la relire, ou republiez-la avec de
+      nouvelles dates : son contenu et ses destinataires sont conservés.
+    </span>
+    <label class="mx-search">
+      <span class="mx-sr">Rechercher dans l’historique</span>
+      <edu-icon name="search" />
+      <input type="search" [value]="q()" (input)="q.set($any($event.target).value)" placeholder="Rechercher un sujet…" />
+    </label>
+  </div>
+
+  @if (items() === null) {
+    <p class="mx-muted">Chargement…</p>
+  }
+  @for (g of groups(); track g.key) {
+    <section class="mx-hist-group">
+      <h2>Expirées en {{ g.title }} <span class="mx-muted">· {{ g.items.length }}</span></h2>
+      <ul class="mx-hist">
+        @for (h of g.items; track h.id) {
+          <li class="mx-card mx-hist-item">
+            @if (h.coverUrl) {
+              <img class="mx-hist-img" [src]="h.coverUrl" alt="" />
+            } @else {
+              <span [class]="'mx-hist-img mx-cover-blank mx-role-' + h.authorRole" aria-hidden="true"><edu-icon name="megaphone" /></span>
+            }
+            <span class="mx-hist-text">
+              <strong>{{ h.title }}</strong>
+              <span class="mx-muted">Affichée du {{ day(h.startDate) }} au {{ day(h.endDate) }} · {{ reach(h) }} · {{ h.authorName }}</span>
+              <span class="mx-aud">
+                @for (t of h.targets; track t.key) {
+                  <span [class]="'mx-aud-chip mx-role-' + t.role">{{ t.label }}</span>
+                }
+                <span class="mx-aud-chip" [class.mx-aud-ok]="!!h.notifiedAt">{{ h.notifiedAt ? 'Notifiée' : 'Non notifiée' }}</span>
+              </span>
+            </span>
+            @if (h.republishedAsId) {
+              <span class="mx-hist-rep">
+                <span class="mx-state mx-state-LIVE"><edu-icon name="refresh" />Republiée</span>
+                <span class="mx-muted mx-small">du {{ day(h.republishedFrom) }} au {{ day(h.republishedTo) }}</span>
+              </span>
+            }
+            <span class="mx-actions">
+              <button type="button" class="mx-btn-line" (click)="read(h)"><edu-icon name="eye" />Lire</button>
+              @if (!h.republishedAsId) {
+                <button type="button" class="mx-btn-primary" (click)="startRepublish(h)"><edu-icon name="refresh" />Republier</button>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+  @if (items() && !groups().length) {
+    <div class="mx-card mx-empty">{{ q() ? 'Aucune actualité expirée ne correspond à « ' + q() + ' ».' : 'Aucune actualité expirée pour l’instant.' }}</div>
+  }
+
+  <edu-modal [(open)]="readOpen" [title]="reading()?.title ?? ''" subtitle="Expirée · lecture seule" icon="eye" size="wide">
+    @if (reading(); as r) {
+      <div class="mx-hist-read">
+        @if (r.coverUrl) {
+          <img class="mx-news-cover" [src]="r.coverUrl" alt="" />
+        }
+        <dl class="mx-dl">
+          <dt>Auteur</dt>
+          <dd>{{ r.authorName }}</dd>
+          <dt>Période</dt>
+          <dd>Du {{ day(r.startDate) }} au {{ day(r.endDate) }}</dd>
+          <dt>Destinataires</dt>
+          <dd>{{ audText(r) }} · {{ reach(r) }}</dd>
+          <dt>Notification</dt>
+          <dd>{{ r.notifiedAt ? 'Envoyée le ' + day(r.notifiedAt.slice(0, 10)) : 'Pas envoyée' }}</dd>
+        </dl>
+        <p class="mx-body">{{ r.body }}</p>
+        @if (r.videoUrl) {
+          <a class="mx-file" [href]="r.videoUrl" target="_blank" rel="noopener">
+            <span class="mx-ft mx-ft-video" aria-hidden="true"><edu-icon name="video" /></span>
+            <span class="mx-file-text"><strong>Vidéo YouTube</strong><span>{{ r.videoUrl }}</span></span>
+          </a>
+        }
+        @if (r.attachment; as f) {
+          <div class="mx-file">
+            <span [class]="'mx-ft ' + tone(f)" aria-hidden="true">{{ tag(f) }}</span>
+            <span class="mx-file-text"><strong>{{ f.name }}</strong><span>{{ fileMeta(f) }}</span></span>
+            <button type="button" class="mx-icon-btn mx-link" [attr.aria-label]="'Télécharger ' + f.name" (click)="download(f)"><edu-icon name="download" /></button>
+          </div>
+        }
+      </div>
+    }
+    <div modalFoot>
+      <button type="button" class="mx-btn-ghost" (click)="readOpen.set(false)">Fermer</button>
+      @if (reading(); as r) {
+        @if (!r.republishedAsId) {
+          <button type="button" class="mx-btn-primary" (click)="startRepublish(r)"><edu-icon name="refresh" />Republier</button>
+        }
+      }
+    </div>
+  </edu-modal>
+
+  <edu-modal
+    [(open)]="repOpen"
+    [title]="'Republier « ' + (repub()?.title ?? '') + ' »'"
+    subtitle="Le contenu et les destinataires sont conservés. Choisissez seulement une nouvelle période d’affichage."
+    icon="refresh"
+  >
+    @if (repub(); as p) {
+      <form id="mx-rep-form" class="mx-rep" (submit)="confirm($event)">
+        <div class="mx-rep-sum">
+          <span><strong>Destinataires :</strong> {{ audText(p) }} · {{ reach(p) }}</span>
+          <span><strong>Dernière période :</strong> du {{ day(p.startDate) }} au {{ day(p.endDate) }}</span>
+        </div>
+        <div class="mx-two">
+          <div class="mx-field">
+            <label for="mx-rep-from">Du</label>
+            <input id="mx-rep-from" type="date" [value]="from()" (change)="from.set($any($event.target).value)" />
+          </div>
+          <div class="mx-field">
+            <label for="mx-rep-to">Au</label>
+            <input id="mx-rep-to" type="date" [value]="to()" (change)="to.set($any($event.target).value)" />
+          </div>
+        </div>
+        @if (repError(); as e) {
+          <span class="mx-error" role="alert">{{ e }}</span>
+        } @else {
+          <span class="mx-inline"><span [class]="'mx-state mx-state-' + repState()">{{ stateLabel[repState()] }}</span>{{ repText() }}</span>
+        }
+        <label class="mx-check" [class.on]="notify()">
+          <input type="checkbox" [checked]="notify()" (change)="notify.set($any($event.target).checked)" />
+          <span><strong>Notifier les destinataires</strong><span class="mx-muted">Avec le texte de notification d’origine.</span></span>
+        </label>
+      </form>
+    }
+    <div modalFoot>
+      <button type="button" class="mx-btn-ghost" (click)="repOpen.set(false)">Annuler</button>
+      <button type="submit" form="mx-rep-form" class="mx-btn-primary" [disabled]="!!repError() || busy()">
+        <edu-icon name="refresh" />{{ repState() === 'SCHEDULED' ? 'Programmer' : 'Republier' }}
+      </button>
+    </div>
+  </edu-modal>
+
+  @if (toast(); as t) {
+    <div class="mx-toast" role="status">
+      <edu-icon name="tick" /><span>{{ t }}</span>
+      <button type="button" aria-label="Fermer" (click)="toast.set(null)"><edu-icon name="close" /></button>
+    </div>
+  }
+</div>
