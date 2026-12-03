@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { provideOAuthClient } from 'angular-oauth2-oidc';
 import { UNITEK_CONFIG, UnitekConfig } from './config';
+import { blockedInterceptor } from './blocked.interceptor';
 import { establishmentInterceptor } from './establishment.interceptor';
 import { SessionService } from './session.service';
 
@@ -22,7 +23,7 @@ export function provideUnitek(config: UnitekConfig): EnvironmentProviders {
   return makeEnvironmentProviders([
     { provide: UNITEK_CONFIG, useValue: config },
     { provide: LOCALE_ID, useValue: 'fr' },
-    provideHttpClient(withInterceptorsFromDi(), withInterceptors([establishmentInterceptor])),
+    provideHttpClient(withInterceptorsFromDi(), withInterceptors([establishmentInterceptor, blockedInterceptor])),
     provideOAuthClient({
       resourceServer: { allowedUrls: [config.apiUrl], sendAccessToken: true },
     }),

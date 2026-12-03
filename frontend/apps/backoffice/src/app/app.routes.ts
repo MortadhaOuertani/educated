@@ -399,8 +399,7 @@ export const appRoutes: Route[] = [
   {
     path: 'classes',
     canActivate: [requirePermission('SchoolClass', 'READ')],
-    loadComponent: () => import('./features/settings/settings.page').then((m) => m.SettingsPage),
-    data: { only: 'classes' },
+    loadComponent: () => import('./features/classes/classes.page').then((m) => m.ClassesPage),
     title: 'Classes',
   },
   {
@@ -408,6 +407,19 @@ export const appRoutes: Route[] = [
     canActivate: [requirePermission('SchoolClass', 'READ')],
     loadComponent: () => import('./features/class-detail/class-detail.page').then((m) => m.ClassDetailPage),
     title: 'Classe',
+  },
+  {
+    path: 'preinscriptions',
+    canActivate: [requirePermission('PreRegistrationRequest', 'READ')],
+    loadComponent: () =>
+      import('./features/pre-registrations/pre-registrations.page').then((m) => m.PreRegistrationsPage),
+    title: 'Préinscriptions',
+  },
+  {
+    path: 'modes-paiement',
+    canActivate: [requirePermission('PaymentMode', 'READ')],
+    loadComponent: () => import('./features/payment-modes/payment-modes.page').then((m) => m.PaymentModesPage),
+    title: 'Modes de paiement',
   },
   {
     path: 'inscriptions',

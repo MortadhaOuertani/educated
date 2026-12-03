@@ -45,7 +45,12 @@ public class TenantFilter extends OncePerRequestFilter {
         try {
             Optional<CurrentUser> user = currentUserProvider.current();
             if (user.isEmpty()) {
-                response.sendError(HttpServletResponse.SC_FORBIDDEN, "Account is disabled");
+                // The portals show "access suspended" with the reason the staff gave.
+                String reason = currentUserProvider.blockedReason().orElse("");
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                response.setContentType("application/problem+json;charset=UTF-8");
+                response.getWriter().write("{\"status\":403,\"code\":\"account.blocked\",\"detail\":\"Account is disabled\",\"reason\":"
+                        + json(reason) + "}");
                 return;
             }
             CurrentUserHolder.set(user.get());
@@ -71,5 +76,19 @@ public class TenantFilter extends OncePerRequestFilter {
             TenantContext.clear();
             CurrentUserHolder.clear();
         }
+    }
+
+    private static String json(String text) {
+        StringBuilder out = new StringBuilder("\"");
+        for (char c : text.toCharArray()) {
+            if (c == '"' || c == '\\') {
+                out.append('\\').append(c);
+            } else if (c < 0x20) {
+                out.append(String.format("\\u%04x", (int) c));
+            } else {
+                out.append(c);
+            }
+        }
+        return out.append('"').toString();
     }
 }

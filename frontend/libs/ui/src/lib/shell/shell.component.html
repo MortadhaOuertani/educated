@@ -11,6 +11,17 @@
       <p>Ouverture de votre espace…</p>
     </div>
   }
+  @case ('blocked') {
+    <div class="edu-center" role="alert">
+      <img class="edu-center-logo" src="unitek-logo.png" alt="" width="72" height="72" />
+      <h1>Votre accès est suspendu</h1>
+      @if (session.blockedReason()) {
+        <p>Motif : <strong>{{ session.blockedReason() }}</strong></p>
+      }
+      <p class="edu-muted">Pour le rétablir, contactez la scolarité de votre établissement.</p>
+      <button type="button" class="btn" (click)="session.logout()">Se déconnecter</button>
+    </div>
+  }
   @case ('error') {
     <div class="edu-center">
       <img class="edu-center-logo" src="unitek-logo.png" alt="" width="72" height="72" />

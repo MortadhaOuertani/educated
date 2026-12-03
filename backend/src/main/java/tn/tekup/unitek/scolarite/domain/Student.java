@@ -19,6 +19,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** A learner (apprenant). */
 @Entity
+@org.hibernate.annotations.BatchSize(size = 100)
 @SQLRestriction("archived_at is null")
 @Table(name = "student", schema = "scolarite")
 public class Student extends TenantEntity {
@@ -44,6 +45,10 @@ public class Student extends TenantEntity {
     private Integer baccalaureateYear;
 
     private String previousInstitution;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private MaritalStatus maritalStatus;
 
     @OneToMany(mappedBy = "student", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<StudentGuardian> guardians = new ArrayList<>();
@@ -127,4 +132,12 @@ public class Student extends TenantEntity {
         return enrollments;
     }
 
+
+    public MaritalStatus getMaritalStatus() {
+        return maritalStatus;
+    }
+
+    public void setMaritalStatus(MaritalStatus maritalStatus) {
+        this.maritalStatus = maritalStatus;
+    }
 }

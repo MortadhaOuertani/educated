@@ -11,7 +11,7 @@ import { errorMessage } from './problem';
 /** Added to the address when one portal sends a person to another (see start()). */
 export const PORTAL_SWITCH_PARAM = 'portal-switch';
 
-export type SessionStatus = 'loading' | 'ready' | 'redirecting' | 'error';
+export type SessionStatus = 'loading' | 'ready' | 'redirecting' | 'error' | 'blocked' | 'public';
 
 /** Signs the user in with Keycloak and keeps their profile and rights (from /api/me). */
 @Injectable({ providedIn: 'root' })
@@ -23,6 +23,8 @@ export class SessionService {
 
   readonly status = signal<SessionStatus>('loading');
   readonly error = signal<string | null>(null);
+  /** Why the staff suspended this account (status 'blocked'); empty when they gave none. */
+  readonly blockedReason = signal('');
   readonly me = signal<Me | null>(null);
   readonly establishments = signal<Establishment[]>([]);
   readonly selectedEstablishmentId = this.establishmentStore.selected;
@@ -62,6 +64,11 @@ export class SessionService {
 
   /** Called once when the app starts. Redirects to Keycloak if the user is not signed in yet. */
   async start(): Promise<void> {
+    const path = window.location.pathname;
+    if ((this.config.publicPaths ?? []).some((p) => path === p || path.startsWith(p + '/'))) {
+      this.status.set('public');
+      return;
+    }
     this.oauth.configure({
       issuer: this.config.issuer,
       clientId: this.config.clientId,
@@ -91,6 +98,11 @@ export class SessionService {
     try {
       await this.loadProfile();
     } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 403 && error.error?.code === 'account.blocked') {
+        this.blockedReason.set(error.error?.reason ?? '');
+        this.status.set('blocked');
+        return;
+      }
       this.fail(errorMessage(error));
       return;
     }

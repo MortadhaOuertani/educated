@@ -24,7 +24,8 @@ public class ArchiveService {
             "Room", "Subject", "StudyPlan", "TeachingUnit", "StudyPlanSubject", "TeachingAssignment", "Teacher", "Sanction", "ExamSession", "Exam",
             "FeeSchedule", "Company", "DefenseSession", "Jury", "Defense", "News", "AccessPoint", "CanteenMenu",
             "Survey", "EntryTicket", "InfirmaryVisit", "Timetable", "SessionKind", "TeacherGrade", "Student", "DocumentRequest",
-            "DocumentType", "Internship", "StudentAbsenceRequest", "MakeUpRequest", "TeacherPayment", "InternshipNature");
+            "DocumentType", "Internship", "StudentAbsenceRequest", "MakeUpRequest", "TeacherPayment", "InternshipNature",
+            "PreRegistrationRequest", "Enrollment", "PaymentMode");
 
     private final EntityManager em;
     private final List<ArchiveGuard> guards;

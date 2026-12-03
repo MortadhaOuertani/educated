@@ -73,5 +73,15 @@ export const appRoutes: Route[] = [
     loadComponent: () => import('./features/profile/profile.page').then((m) => m.ProfilePage),
     title: 'Mon profil',
   },
+  {
+    path: 'admission',
+    loadComponent: () => import('./features/admission/admission.page').then((m) => m.AdmissionPage),
+    title: 'Mon dossier d’admission',
+  },
+  {
+    path: 'registration',
+    loadComponent: () => import('./features/registration/registration.page').then((m) => m.RegistrationPage),
+    title: 'Préinscription',
+  },
   { path: '**', redirectTo: '' },
 ];

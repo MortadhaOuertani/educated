@@ -1,144 +1,257 @@
-<header class="page-head">
-  <div class="page-head-text">
-    <h1>
-      Étudiants
-      @if (students(); as list) {
-        <span class="page-count">{{ list.length }}</span>
-      }
-    </h1>
-  </div>
-  @if (session.can('Student', 'CREATE')) {
-    <div class="page-actions">
-      <button type="button" class="btn" (click)="startCreate()">
-        <edu-icon name="plus" />
-        Nouvel étudiant
+<div class="ax">
+  <header class="ax-head">
+    <div class="ax-head-text">
+      <span class="ax-eyebrow">Étudiant</span>
+      <h1>Étudiants</h1>
+      <p>Les dossiers des étudiants, leur statut et leur accès à l’espace étudiant.</p>
+    </div>
+    <div class="ax-head-actions">
+      <button type="button" class="ax-btn-line" (click)="exportAll()" [disabled]="busy() || total() === 0">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.75"><path [attr.d]="icon.download"></path></svg>
+        Exporter
       </button>
+      @if (session.can('Student', 'CREATE')) {
+        <button type="button" class="ax-btn-primary" (click)="startCreate()">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.25"><path [attr.d]="icon.plus"></path></svg>
+          Nouvel étudiant
+        </button>
+      }
     </div>
+  </header>
+
+  @if (error()) {
+    <p class="ax-banner ax-banner-bad" role="alert">{{ error() }}</p>
   }
-</header>
+  @if (notice()) {
+    <p class="ax-banner ax-banner-ok" role="status">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke-width="3"><path [attr.d]="icon.check"></path></svg>
+      <span>{{ notice() }}</span>
+      <button type="button" class="ax-banner-close" aria-label="Fermer" (click)="notice.set(null)">
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke-width="2"><path [attr.d]="icon.close"></path></svg>
+      </button>
+    </p>
+  }
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
+  <div class="ax-kpis">
+    @for (k of kpis(); track k.id) {
+      <button type="button" class="ax-kpi-btn" [attr.aria-pressed]="filter() === k.id && k.id !== 'all'" [class.on]="filter() === k.id && k.id !== 'all'" (click)="pick(k.id)">
+        <span class="ax-kpi-top">
+          <span aria-hidden="true" class="ax-kpi-icon ax-kpi-{{ k.tone }}"><svg width="16" height="16" viewBox="0 0 24 24"><path [attr.d]="k.icon"></path></svg></span>
+          <span class="ax-kpi-label">{{ k.label }}</span>
+        </span>
+        <span class="tnum ax-kpi-value">{{ k.value }}</span>
+        <span class="ax-kpi-hint">{{ k.hint }}</span>
+      </button>
+    }
+  </div>
 
-<section class="list-panel" aria-label="Liste des étudiants">
-  <edu-record-views
-    name="etudiants"
-    emptyText="Aucun étudiant"
-    emptyIcon="users"
-    [loading]="!students()"
-    [rows]="shown()"
-    [card]="card"
-    [views]="['table']"
-  >
-    <edu-filter-bar [fields]="filterFields" [(values)]="filters" placeholder="Nom, prénom, matricule…">
-      @if (students()) {
-        <span class="filter-result">{{ shown().length }} sur {{ students()?.length }}</span>
-      }
-    </edu-filter-bar>
-
-    <div recordTable>
-      <div class="table-scroll">
-        <table class="data">
-          <thead>
-            <tr>
-              <th scope="col" class="num">#</th>
-              <th scope="col">Matricule</th>
-              <th scope="col">Étudiant</th>
-              <th scope="col">Classe/Inscription</th>
-              <th scope="col" class="hide-phone">E-mail</th>
-              <th scope="col" class="hide-phone">N° pièce ident.</th>
-              <th scope="col">Statut</th>
-              <th scope="col" class="row-actions-cell">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            @if (students()) {
-              @for (student of pageRows(); track student.id; let i = $index) {
-                <tr>
-                  <td class="num">{{ pageIndex() * pageSize + i + 1 }}</td>
-                  <td>{{ student.matricule }}</td>
-                  <td>
-                    <a class="cell-person" [routerLink]="['/apprenants', student.id]">
-                      <span class="initials {{ tone(student.id) }}" aria-hidden="true">{{ initials(student) }}</span>
-                      <span class="cell-person-text">
-                        <strong>{{ student.person.lastName | uppercase }} {{ student.person.firstName }}</strong>
-                      </span>
-                    </a>
-                  </td>
-                  <td>
-                    <strong>{{ student.classCode || '—' }}</strong>
-                  </td>
-                  <td class="hide-phone">{{ student.person.email || '—' }}</td>
-                  <td class="hide-phone">{{ student.idNumber || '—' }}</td>
-                  <td>
-                    <span class="badge {{ statusTone[student.status] }}">{{ statuses[student.status] }}</span>
-                  </td>
-                  <td class="row-actions-cell">
-                    <edu-row-actions [actions]="studentActions(student)" [of]="student.matricule" />
-                  </td>
-                </tr>
-              }
-            } @else {
-              @for (row of [1, 2, 3, 4, 5, 6]; track row) {
-                <tr class="skeleton-row" aria-hidden="true">
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                  <td class="hide-phone"></td>
-                  <td class="hide-phone"></td>
-                  <td></td>
-                  <td></td>
-                </tr>
-              }
-            }
-          </tbody>
-        </table>
+  <section aria-labelledby="st-title" class="ax-table">
+    <div class="ax-table-top">
+      <div class="ax-title-row">
+        <span class="ax-title"><h2 id="st-title">Dossiers</h2></span>
+        <span class="ax-note">Cliquez un titre de colonne pour trier.</span>
       </div>
-
-      @if (students()) {
-        <footer class="list-foot">
-          <span>
-            @if (shown().length > 0) {
-              {{ pageIndex() * pageSize + 1 }}–{{ pageIndex() * pageSize + pageRows().length }} sur {{ shown().length }}
-            }
+      <div class="ax-filters">
+        <label class="ax-field ax-grow">
+          <span>Matricule, nom, email ou pièce</span>
+          <span class="ax-input-icon">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path [attr.d]="icon.search"></path></svg>
+            <input type="search" placeholder="Ex. 202600001 ou Ben Salem" [value]="q()" (input)="search($any($event.target).value)" />
           </span>
-          <div class="pager">
-            <button
-              type="button"
-              class="icon-btn"
-              [disabled]="pageIndex() === 0"
-              (click)="pageIndex.set(pageIndex() - 1)"
-              aria-label="Page précédente"
-              title="Page précédente"
-            >
-              <edu-icon name="chevron-left" />
+        </label>
+      </div>
+      <div class="ax-chips-row">
+        <div role="group" aria-label="Statut" class="ax-chips">
+          @for (c of chips(); track c.id) {
+            <button type="button" class="ax-chip" [attr.aria-pressed]="filter() === c.id" [class.on]="filter() === c.id" (click)="pick(c.id)">
+              <span aria-hidden="true" class="ax-chip-dot" [style.background]="c.dot"></span>
+              {{ c.label }}
+              <span class="tnum ax-chip-count">{{ c.count }}</span>
             </button>
-            <span>Page {{ pageIndex() + 1 }} / {{ pageCount() }}</span>
-            <button
-              type="button"
-              class="icon-btn"
-              [disabled]="pageIndex() + 1 >= pageCount()"
-              (click)="pageIndex.set(pageIndex() + 1)"
-              aria-label="Page suivante"
-              title="Page suivante"
-            >
-              <edu-icon name="chevron-right" />
-            </button>
-          </div>
-        </footer>
-      }
+          }
+        </div>
+        <div class="ax-result">
+          <span class="tnum">{{ pageText() }}</span>
+          @if (anyFilter()) {
+            <button type="button" class="ax-btn-ghost" (click)="clearFilters()">Effacer les filtres</button>
+          }
+        </div>
+      </div>
     </div>
-  </edu-record-views>
-</section>
 
-<edu-modal
-  [icon]="editId ? 'edit' : 'plus'"
-  [title]="editId ? 'Modifier l\'étudiant' : 'Nouvel étudiant'"
-  size="wide"
-  [(open)]="creating"
->
+    @if (selection().length > 0) {
+      <div role="region" aria-label="Actions groupées" class="ax-bulk">
+        <span class="tnum ax-bulk-text">{{ selection().length }} sélectionné{{ selection().length > 1 ? 's' : '' }}</span>
+        @if (session.can('Student', 'WRITE')) {
+          <button type="button" class="ax-bulk-btn" (click)="openBlock(selBlock())" [disabled]="busy() || selBlock().length === 0">Bloquer l’accès ({{ selBlock().length }})</button>
+          <button type="button" class="ax-bulk-btn" (click)="unblock(selUnblock())" [disabled]="busy() || selUnblock().length === 0">Débloquer ({{ selUnblock().length }})</button>
+          <button type="button" class="ax-bulk-btn" (click)="sendAccess(selection())" [disabled]="busy()">Envoyer les accès</button>
+          <button type="button" class="ax-bulk-btn" (click)="openStatus(selection())" [disabled]="busy()">Changer le statut</button>
+        }
+        <button type="button" class="ax-bulk-btn" (click)="exportSelection()">Exporter</button>
+        @if (session.can('Student', 'DELETE')) {
+          <button type="button" class="ax-bulk-btn" (click)="remove(selection())" [disabled]="busy()">Supprimer</button>
+        }
+        <button type="button" class="ax-bulk-btn ax-bulk-close" aria-label="Désélectionner" (click)="selected.set({})">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path [attr.d]="icon.close"></path></svg>
+        </button>
+      </div>
+    }
+
+    <div class="ax-scroll">
+      <div class="ax-grid-wrap ax-fit">
+        <div class="ax-grid ax-heads" [style.grid-template-columns]="cols">
+          <span class="ax-check-cell"><input type="checkbox" aria-label="Sélectionner la page" [checked]="allChecked()" (change)="toggleAll()" /></span>
+          @for (h of heads; track h.key) {
+            <span class="ax-head-cell align-left">
+              @if (h.sort) {
+                <button type="button" class="ax-sort-btn" [class.on]="sort().key === h.sort" (click)="sortBy(h)">
+                  {{ h.label }}<svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" stroke-width="2.75"><path [attr.d]="sortIcon(h)"></path></svg>
+                </button>
+              } @else {
+                <span class="ax-sort-btn">{{ h.label }}</span>
+              }
+            </span>
+          }
+          <span class="ax-head-actions-cell">Actions</span>
+        </div>
+
+        @if (rows() === null) {
+          <div class="ax-empty"><span class="ax-empty-hint">Chargement des étudiants…</span></div>
+        } @else if (rows()!.length === 0) {
+          <div class="ax-empty">
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" stroke-width="1.5" class="ax-empty-icon"><path [attr.d]="icon.users"></path></svg>
+            <span class="ax-empty-title">{{ anyFilter() ? 'Aucun étudiant ne correspond' : 'Aucun étudiant' }}</span>
+            <span class="ax-empty-hint">{{ anyFilter() ? 'Changez la recherche ou effacez les filtres.' : 'Les préinscriptions acceptées et les étudiants créés ici apparaîtront dans cette liste.' }}</span>
+          </div>
+        }
+
+        @for (s of rows() ?? []; track s.id) {
+          <div class="ax-row-wrap">
+            <div class="ax-grid ax-trow" [class.sel]="!!selected()[s.id]" [style.grid-template-columns]="cols">
+              <span class="ax-check-cell"><input type="checkbox" [attr.aria-label]="'Sélectionner ' + name(s)" [checked]="!!selected()[s.id]" (change)="toggle(s)" /></span>
+              <span class="tnum ax-num">{{ s.recordNumber ?? '—' }}</span>
+              <span class="tnum ax-cell-text">{{ s.matricule }}</span>
+              <span class="ax-who">
+                <span aria-hidden="true" class="ax-avatar {{ avatar(s.id) }}">{{ initials(s.person.firstName, s.person.lastName) }}</span>
+                <span class="ax-who-text">
+                  <a [routerLink]="['/apprenants', s.id]" [title]="name(s)">{{ name(s) }}</a>
+                  <span [title]="s.person.email ?? ''">{{ s.person.email || '—' }}</span>
+                </span>
+              </span>
+              <span class="tnum ax-cell-text">{{ idNumber(s) }}</span>
+              <span class="tnum ax-cell-text">{{ date(s.admissionDate) }}</span>
+              <span>
+                @switch (access().get(s.id)?.active) {
+                  @case (true) { <span class="ax-pill ax-pill-green">Actif</span> }
+                  @case (false) { <span class="ax-pill ax-pill-red" [title]="access().get(s.id)?.blockedReason ?? ''">Bloqué</span> }
+                  @default { <span class="ax-pill ax-pill-grey" title="Pas de compte de connexion">Sans compte</span> }
+                }
+              </span>
+              <span><span class="ax-pill {{ statusPill[s.status] }}">{{ statusLabel[s.status] }}</span></span>
+              <span class="ax-actions">
+                @if (session.can('Student', 'WRITE')) {
+                  <button type="button" class="ax-icon-btn" title="Modifier" [attr.aria-label]="'Modifier ' + name(s)" (click)="startCreate(s)">
+                    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.edit"></path></svg>
+                  </button>
+                  @if (access().get(s.id); as a) {
+                    @if (a.active) {
+                      <button type="button" class="ax-icon-btn row-block" title="Bloquer l’accès" [attr.aria-label]="'Bloquer l’accès de ' + name(s)" (click)="openBlock([s])">
+                        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.lock"></path></svg>
+                      </button>
+                    } @else {
+                      <button type="button" class="ax-icon-btn row-approve" title="Débloquer l’accès" [attr.aria-label]="'Débloquer l’accès de ' + name(s)" (click)="unblock([s])">
+                        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.unlock"></path></svg>
+                      </button>
+                    }
+                  }
+                  <button type="button" class="ax-icon-btn" title="Envoyer les accès par email" [attr.aria-label]="'Envoyer les accès de ' + name(s) + ' par email'" (click)="sendAccess([s])" [disabled]="busy()">
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.mail"></path></svg>
+                  </button>
+                  <button type="button" class="ax-icon-btn" title="Changer le statut" [attr.aria-label]="'Changer le statut de ' + name(s)" (click)="openStatus([s])">
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.move"></path></svg>
+                  </button>
+                }
+                @if (session.can('Student', 'DELETE')) {
+                  <button type="button" class="ax-icon-btn row-refuse" title="Supprimer" [attr.aria-label]="'Supprimer ' + name(s)" (click)="remove([s])">
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.trash"></path></svg>
+                  </button>
+                }
+              </span>
+            </div>
+            @if (access().get(s.id)?.active === false) {
+              <div class="ax-detail" style="padding-block: 0 12px">
+                <span class="ax-blocked">
+                  <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" stroke-width="2.25" fill="none" stroke="currentColor"><path [attr.d]="icon.lock"></path></svg>
+                  Accès bloqué le {{ date(access().get(s.id)?.blockedAt) }} · {{ access().get(s.id)?.blockedReason || 'sans motif' }}
+                </span>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    @if (filter() !== 'BLOCKED') {
+      <div class="ax-pager">
+        <span class="tnum">{{ pageText() }}</span>
+        <span class="ax-pager-controls">
+          <label class="ax-page-size">
+            Lignes par page
+            <select [value]="'' + pageSize()" (change)="setPageSize($any($event.target).value)">
+              <option value="25">25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+          </label>
+          <button type="button" class="ax-page-btn ax-page-arrow" aria-label="Page précédente" (click)="goTo(page() - 1)" [disabled]="page() <= 1">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path [attr.d]="icon.left"></path></svg>
+          </button>
+          @for (n of pages(); track $index) {
+            @if (n === 0) {
+              <span class="ax-page-gap" aria-hidden="true">…</span>
+            } @else {
+              <button type="button" class="ax-page-btn" [class.on]="n === page()" [attr.aria-current]="n === page() ? 'page' : null" [attr.aria-label]="'Page ' + n" (click)="goTo(n)">{{ n }}</button>
+            }
+          }
+          <button type="button" class="ax-page-btn ax-page-arrow" aria-label="Page suivante" (click)="goTo(page() + 1)" [disabled]="page() >= pageCount()">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path [attr.d]="icon.right"></path></svg>
+          </button>
+        </span>
+      </div>
+    }
+  </section>
+</div>
+
+<edu-modal icon="lock" tone="danger" [title]="(blocking()?.length ?? 0) > 1 ? 'Bloquer l’accès de ' + blocking()!.length + ' étudiants' : 'Bloquer l’accès de ' + (blocking()?.[0] ? name(blocking()![0]) : '')" [open]="!!blocking()" (openChange)="!$event && blocking.set(null)">
+  <p class="ax-confirm">L’étudiant ne pourra plus utiliser son espace, même s’il est déjà connecté. Ses notes, son inscription et ses frais restent intacts.</p>
+  <div class="field">
+    <label for="st-reason">Motif (affiché à l’étudiant)</label>
+    <textarea id="st-reason" rows="3" maxlength="500" [(ngModel)]="blockReason" placeholder="Ex. Frais impayés : passez à la scolarité"></textarea>
+  </div>
+  @if (blockError()) {
+    <p class="edu-error" role="alert">{{ blockError() }}</p>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="blocking.set(null)">Annuler</button>
+    <button type="button" class="btn btn-danger" (click)="block()" [disabled]="busy()">Bloquer l’accès</button>
+  </div>
+</edu-modal>
+
+<edu-modal icon="refresh" [title]="(statusOf()?.length ?? 0) > 1 ? 'Statut de ' + statusOf()!.length + ' étudiants' : 'Changer le statut'" [open]="!!statusOf()" (openChange)="!$event && statusOf.set(null)">
+  <div class="field">
+    <label for="st-status">Statut</label>
+    <select id="st-status" [(ngModel)]="newStatus">
+      @for (s of statuses; track s[0]) { <option [value]="s[0]">{{ s[1] }}</option> }
+    </select>
+  </div>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="statusOf.set(null)">Annuler</button>
+    <button type="button" class="btn" (click)="saveStatus()" [disabled]="busy()">Enregistrer</button>
+  </div>
+</edu-modal>
+
+<edu-modal [icon]="editId ? 'edit' : 'plus'" [title]="editId ? 'Modifier l’étudiant' : 'Nouvel étudiant'" size="wide" [(open)]="creating">
   <edu-student-form formId="new-student-form" [draft]="newStudent" (submitted)="create()">
     @if (createError()) {
       <p class="edu-error field-wide" role="alert">{{ createError() }}</p>
@@ -146,27 +259,6 @@
   </edu-student-form>
   <div modalFoot>
     <button type="button" class="btn btn-secondary" (click)="creating.set(false)">Annuler</button>
-    <button type="submit" class="btn" form="new-student-form" [disabled]="!draftValid(newStudent)">
-      {{ editId ? 'Enregistrer' : "Créer l'étudiant" }}
-    </button>
+    <button type="submit" class="btn" form="new-student-form" [disabled]="!draftValid(newStudent)">{{ editId ? 'Enregistrer' : 'Créer l’étudiant' }}</button>
   </div>
-</edu-modal>
-
-<edu-modal icon="refresh" title="Changer le statut" [open]="!!statusOf()" (openChange)="statusOf.set(null)">
-  @if (statusOf(); as s) {
-    <p>
-      <strong>{{ s.person.lastName | uppercase }} {{ s.person.firstName }}</strong> ({{ s.matricule }})
-    </p>
-    <div class="field">
-      <label for="student-status">Statut</label>
-      <select id="student-status" [value]="s.status" #chosen>
-        @for (o of statusOptions; track o.value) {
-          <option [value]="o.value" [selected]="o.value === s.status">{{ o.label }}</option>
-        }
-      </select>
-    </div>
-    <div class="modal-actions">
-      <button type="button" class="btn" (click)="saveStatus(s, $any(chosen.value))">Enregistrer</button>
-    </div>
-  }
 </edu-modal>

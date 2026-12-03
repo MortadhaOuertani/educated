@@ -66,6 +66,18 @@ public class ParametrageDirectory {
         return id == null ? Optional.empty() : studyLevels.findById(id).map(level -> level.getCode());
     }
 
+    public Optional<StudyLevelInfo> findStudyLevel(UUID id) {
+        return id == null ? Optional.empty() : studyLevels.findById(id).map(ParametrageDirectory::toInfo);
+    }
+
+    /** The active study levels, in study order (what a candidate can apply for). */
+    public List<StudyLevelInfo> activeStudyLevels() {
+        return studyLevels.findAll().stream().filter(l -> l.isActive())
+                .sorted(java.util.Comparator.comparing((tn.tekup.unitek.parametrage.domain.StudyLevel l) ->
+                        l.getYearOfStudy() == null ? 0 : l.getYearOfStudy()).thenComparing(l -> l.getCode()))
+                .map(ParametrageDirectory::toInfo).toList();
+    }
+
     public boolean programExists(UUID id) {
         return id != null && programs.existsById(id);
     }
@@ -97,6 +109,12 @@ public class ParametrageDirectory {
         return new AcademicPeriodInfo(p.getId(), p.getCode(), p.getName() == null ? p.getCode() : p.getName().fr(),
                 p.getOrderIndex() == null ? 0 : p.getOrderIndex(), p.getStartDate(), p.getEndDate(),
                 p.getAcademicYear().getId());
+    }
+
+    private static StudyLevelInfo toInfo(tn.tekup.unitek.parametrage.domain.StudyLevel l) {
+        return new StudyLevelInfo(l.getId(), l.getCode(), l.getName() == null ? l.getCode() : l.getName().fr(),
+                l.getProgram() == null ? null : l.getProgram().getId(), l.getRhythm() == null ? null : l.getRhythm().name(),
+                l.getYearOfStudy());
     }
 
     private static RoomInfo toInfo(Room r) {

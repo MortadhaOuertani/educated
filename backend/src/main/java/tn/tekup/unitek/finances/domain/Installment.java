@@ -25,7 +25,7 @@ public class Installment extends TenantEntity {
     @Column(nullable = false)
     private Integer installmentNumber;
 
-    @Column(nullable = false)
+    /** Null for a deferred installment (due some months after the diploma). */
     private LocalDate dueDate;
 
     @Embedded
@@ -44,6 +44,10 @@ public class Installment extends TenantEntity {
 
     @OneToMany(mappedBy = "installment", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PaymentReminder> reminders = new ArrayList<>();
+
+    private boolean deferred;
+
+    private Integer monthsAfterGraduation;
 
     public Installment() {
     }
@@ -100,4 +104,19 @@ public class Installment extends TenantEntity {
         return reminders;
     }
 
+    public boolean isDeferred() {
+        return deferred;
+    }
+
+    public void setDeferred(boolean deferred) {
+        this.deferred = deferred;
+    }
+
+    public Integer getMonthsAfterGraduation() {
+        return monthsAfterGraduation;
+    }
+
+    public void setMonthsAfterGraduation(Integer monthsAfterGraduation) {
+        this.monthsAfterGraduation = monthsAfterGraduation;
+    }
 }

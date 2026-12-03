@@ -1,0 +1,458 @@
+<div class="ax">
+  <header class="ax-head">
+    <div class="ax-head-text">
+      <span class="ax-eyebrow">Étudiant · {{ year()?.code }}</span>
+      <h1>Préinscriptions</h1>
+      <p>Étudiez les demandes reçues en ligne, puis acceptez-les avec leur mode de paiement ou refusez-les.</p>
+    </div>
+    <div class="ax-head-actions">
+      <a class="ax-btn-line" [href]="publicForm" target="_blank" rel="noopener">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.75">
+          <path [attr.d]="icon.eye"></path>
+        </svg>
+        Voir le formulaire public
+      </a>
+      <button type="button" class="ax-btn-line" (click)="exportAll()" [disabled]="busy() || total() === 0">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.75">
+          <path [attr.d]="icon.download"></path>
+        </svg>
+        Exporter
+      </button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <p class="ax-banner ax-banner-bad" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="ax-banner ax-banner-ok" role="status">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke-width="3">
+        <path [attr.d]="icon.check"></path>
+      </svg>
+      <span>{{ notice() }}</span>
+      <button type="button" class="ax-banner-close" aria-label="Fermer" (click)="notice.set(null)">
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke-width="2">
+          <path [attr.d]="icon.close"></path>
+        </svg>
+      </button>
+    </p>
+  }
+
+  <div class="ax-kpis">
+    @for (k of kpis(); track k.id) {
+      <button
+        type="button"
+        class="ax-kpi-btn"
+        [attr.aria-pressed]="etat() === k.id && k.id !== 'all'"
+        [class.on]="etat() === k.id && k.id !== 'all'"
+        (click)="pickEtat(k.id)"
+      >
+        <span class="ax-kpi-top">
+          <span aria-hidden="true" class="ax-kpi-icon ax-kpi-{{ k.tone }}">
+            <svg width="16" height="16" viewBox="0 0 24 24"><path [attr.d]="k.icon"></path></svg>
+          </span>
+          <span class="ax-kpi-label">{{ k.label }}</span>
+        </span>
+        <span class="tnum ax-kpi-value">{{ counts() ? k.value : '…' }}</span>
+        <span class="ax-kpi-hint">{{ k.hint }}</span>
+      </button>
+    }
+  </div>
+
+  <section aria-labelledby="pr-title" class="ax-table">
+    <div class="ax-table-top">
+      <div class="ax-title-row">
+        <span class="ax-title"><h2 id="pr-title">Demandes · {{ year()?.code }}</h2></span>
+        <span class="ax-note">Cliquez un titre de colonne pour trier.</span>
+      </div>
+
+      <div class="ax-filters">
+        <label class="ax-field ax-grow">
+          <span>Candidat, email, téléphone ou pièce</span>
+          <span class="ax-input-icon">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path [attr.d]="icon.search"></path></svg>
+            <input type="search" placeholder="Ex. Trabelsi ou 12345678" [value]="q()" (input)="search($any($event.target).value)" />
+          </span>
+        </label>
+        <label class="ax-field">
+          <span>Niveau</span>
+          <select class="ax-w190" [value]="levelFilter()" (change)="setFilter('level', $any($event.target).value)">
+            <option value="">Tous les niveaux</option>
+            @for (l of levels(); track l.id) {
+              <option [value]="l.id" [selected]="levelFilter() === l.id">{{ l.name.fr || l.code }}</option>
+            }
+          </select>
+        </label>
+        <label class="ax-field">
+          <span>Mode d’études</span>
+          <select class="ax-w150" [value]="rhythmFilter()" (change)="setFilter('rhythm', $any($event.target).value)">
+            <option value="">Tous</option>
+            <option value="DAY">Cours du jour</option>
+            <option value="EVENING">Cours du soir</option>
+          </select>
+        </label>
+        <label class="ax-field">
+          <span>Gouvernorat</span>
+          <select class="ax-w150" [value]="govFilter()" (change)="setFilter('gov', $any($event.target).value)">
+            <option value="">Tous</option>
+            @for (g of governorates; track g) {
+              <option [value]="g" [selected]="govFilter() === g">{{ g }}</option>
+            }
+          </select>
+        </label>
+        <label class="ax-field">
+          <span>Section du bac</span>
+          <select class="ax-w190" [value]="bacFilter()" (change)="setFilter('bac', $any($event.target).value)">
+            <option value="">Toutes</option>
+            @for (b of bacSections; track b) {
+              <option [value]="b" [selected]="bacFilter() === b">{{ b }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <div class="ax-chips-row">
+        <div role="group" aria-label="Statut" class="ax-chips">
+          @for (c of chips(); track c.id) {
+            <button type="button" class="ax-chip" [attr.aria-pressed]="etat() === c.id" [class.on]="etat() === c.id" (click)="pickEtat(c.id)">
+              <span aria-hidden="true" class="ax-chip-dot" [style.background]="c.dot"></span>
+              {{ c.label }}
+              <span class="tnum ax-chip-count">{{ c.count }}</span>
+            </button>
+          }
+        </div>
+        <div class="ax-result">
+          <span class="tnum">{{ pageText() }}</span>
+          @if (anyFilter()) {
+            <button type="button" class="ax-btn-ghost" (click)="clearFilters()">Effacer les filtres</button>
+          }
+        </div>
+      </div>
+    </div>
+
+    @if (selection().length > 0) {
+      <div role="region" aria-label="Actions groupées" class="ax-bulk">
+        <span class="tnum ax-bulk-text">{{ selection().length }} sélectionnée{{ selection().length > 1 ? 's' : '' }}</span>
+        @if (session.can('PreRegistrationRequest', 'WRITE')) {
+          <button type="button" class="ax-bulk-btn ax-bulk-primary" (click)="openDecision('ACCEPTED', selDecide())" [disabled]="busy() || selDecide().length === 0">
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke-width="2.25"><path [attr.d]="icon.check"></path></svg>
+            Accepter ({{ selDecide().length }})
+          </button>
+          <button type="button" class="ax-bulk-btn" (click)="review(selReview())" [disabled]="busy() || selReview().length === 0">
+            Mettre en examen ({{ selReview().length }})
+          </button>
+          <button type="button" class="ax-bulk-btn" (click)="openDecision('REJECTED', selDecide())" [disabled]="busy() || selDecide().length === 0">
+            Refuser ({{ selDecide().length }})
+          </button>
+        }
+        <button type="button" class="ax-bulk-btn" (click)="exportSelection()">Exporter</button>
+        @if (session.can('PreRegistrationRequest', 'DELETE')) {
+          <button type="button" class="ax-bulk-btn" (click)="remove(selDelete())" [disabled]="busy() || selDelete().length === 0">
+            Supprimer ({{ selDelete().length }})
+          </button>
+        }
+        <button type="button" class="ax-bulk-btn ax-bulk-close" aria-label="Désélectionner" (click)="selected.set({})">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path [attr.d]="icon.close"></path></svg>
+        </button>
+      </div>
+    }
+
+    <div class="ax-scroll">
+      <div class="ax-grid-wrap ax-fit">
+        <div class="ax-grid ax-heads" [style.grid-template-columns]="cols">
+          <span class="ax-check-cell">
+            <input type="checkbox" aria-label="Sélectionner la page" [checked]="allChecked()" (change)="toggleAll()" />
+          </span>
+          @for (h of heads; track h.key) {
+            <span class="ax-head-cell align-left">
+              @if (h.sort) {
+                <button type="button" class="ax-sort-btn" [class.on]="sort().key === h.sort" (click)="sortBy(h)">
+                  {{ h.label }}<svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" stroke-width="2.75"><path [attr.d]="sortIcon(h)"></path></svg>
+                </button>
+              } @else {
+                <span class="ax-sort-btn">{{ h.label }}</span>
+              }
+            </span>
+          }
+          <span class="ax-head-actions-cell">Actions</span>
+        </div>
+
+        @if (rows() === null) {
+          <div class="ax-empty"><span class="ax-empty-hint">Chargement des préinscriptions…</span></div>
+        } @else if (rows()!.length === 0) {
+          <div class="ax-empty">
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" stroke-width="1.5" class="ax-empty-icon"><path [attr.d]="icon.inbox"></path></svg>
+            <span class="ax-empty-title">{{ anyFilter() ? 'Aucune préinscription ne correspond' : 'Aucune préinscription pour cette année' }}</span>
+            <span class="ax-empty-hint">{{ anyFilter() ? 'Changez la recherche ou effacez les filtres.' : 'Les demandes envoyées depuis le formulaire public apparaîtront ici.' }}</span>
+          </div>
+        }
+
+        @for (r of rows() ?? []; track r.id) {
+          <div class="ax-row-wrap">
+            <div class="ax-grid ax-trow" [class.sel]="!!selected()[r.id]" [style.grid-template-columns]="cols">
+              <span class="ax-check-cell">
+                <input type="checkbox" [attr.aria-label]="'Sélectionner ' + r.firstName + ' ' + r.lastName" [checked]="!!selected()[r.id]" (change)="toggle(r)" />
+              </span>
+              <span class="tnum ax-num">{{ r.recordNumber }}</span>
+              <span class="ax-who">
+                <span aria-hidden="true" class="ax-avatar {{ avatar(r.email) }}">{{ initials(r.firstName, r.lastName) }}</span>
+                <span class="ax-who-text">
+                  <button type="button" class="ax-link-btn" (click)="toggleDetail(r)" [title]="r.lastName + ' ' + r.firstName">{{ r.lastName }} {{ r.firstName }}</button>
+                  <span [title]="r.email">{{ r.email }}</span>
+                </span>
+              </span>
+              <span class="ax-cell-text" [title]="levelName()(r.studyLevelId)">{{ levelName()(r.studyLevelId) }}</span>
+              <span class="ax-cell-text">{{ rhythmLabel[r.studyRhythm ?? ''] ?? '—' }}</span>
+              <span class="ax-cell-text tnum" [title]="idLabel[r.idDocumentType ?? ''] ?? ''">{{ r.idDocumentNumber ?? '—' }}</span>
+              <span class="ax-cell-text" [title]="r.baccalaureateSection ?? ''">{{ r.baccalaureateYear ?? '—' }}</span>
+              <span class="ax-cell-text tnum">{{ date(r.createdAt) }}</span>
+              <span><span class="ax-pill {{ tone[r.status].cls }}">{{ statusLabel[r.status] }}</span></span>
+              <span class="ax-actions">
+                @if (session.can('PreRegistrationRequest', 'WRITE') && canDecide(r)) {
+                  <button type="button" class="ax-icon-btn row-approve" title="Accepter" [attr.aria-label]="'Accepter ' + r.firstName + ' ' + r.lastName" (click)="openDecision('ACCEPTED', [r])" [disabled]="busy()">
+                    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><path [attr.d]="icon.approve"></path></svg>
+                  </button>
+                  <button type="button" class="ax-icon-btn row-refuse" title="Refuser" [attr.aria-label]="'Refuser ' + r.firstName + ' ' + r.lastName" (click)="openDecision('REJECTED', [r])" [disabled]="busy()">
+                    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><path [attr.d]="icon.refuse"></path></svg>
+                  </button>
+                }
+                @if (session.can('PreRegistrationRequest', 'WRITE') && r.status !== 'ACCEPTED' && r.status !== 'CONVERTED') {
+                  <button type="button" class="ax-icon-btn" title="Modifier" [attr.aria-label]="'Modifier la préinscription de ' + r.firstName + ' ' + r.lastName" (click)="startEdit(r)">
+                    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.edit"></path></svg>
+                  </button>
+                }
+                @if (r.studentId) {
+                  <a class="ax-icon-btn" title="Fiche de l’étudiant" [attr.aria-label]="'Fiche de ' + r.firstName + ' ' + r.lastName" [routerLink]="['/apprenants', r.studentId]">
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.75"><path [attr.d]="icon.users"></path></svg>
+                  </a>
+                }
+                <button type="button" class="ax-icon-btn" [class.open]="expanded() === r.id" title="Détail" [attr.aria-expanded]="expanded() === r.id" [attr.aria-label]="'Détail de ' + r.firstName + ' ' + r.lastName" (click)="toggleDetail(r)">
+                  <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" class="chevron"><path [attr.d]="icon.chevron"></path></svg>
+                </button>
+              </span>
+            </div>
+
+            @if (expanded() === r.id) {
+              <div class="ax-detail">
+                <div class="ax-detail-main">
+                  <span class="ax-detail-title">Dossier n° {{ r.recordNumber }} · reçu le {{ date(r.createdAt) }}</span>
+                  <dl class="ax-facts">
+                    <div><dt>Né(e) le</dt><dd>{{ date(r.birthDate) }} à {{ r.birthPlace || '—' }}</dd></div>
+                    <div><dt>Genre</dt><dd>{{ r.gender === 'FEMALE' ? 'Féminin' : r.gender === 'MALE' ? 'Masculin' : '—' }}</dd></div>
+                    <div><dt>Situation familiale</dt><dd>{{ maritalLabel[r.maritalStatus ?? ''] ?? '—' }}</dd></div>
+                    <div><dt>Nationalité</dt><dd>{{ r.nationality || '—' }}</dd></div>
+                    <div><dt>Mobile</dt><dd class="tnum">{{ r.mobile || '—' }}</dd></div>
+                    <div><dt>Pièce</dt><dd>{{ idLabel[r.idDocumentType ?? ''] ?? '—' }} <span class="tnum">{{ r.idDocumentNumber }}</span></dd></div>
+                    <div class="wide"><dt>Adresse</dt><dd>{{ r.addressLine }}, {{ r.city }}, {{ r.governorate }}, {{ r.country }}</dd></div>
+                    <div><dt>Bac</dt><dd>{{ r.baccalaureateSection || '—' }} · {{ r.baccalaureateYear }} · {{ r.baccalaureateCountry }}</dd></div>
+                    <div class="wide">
+                      <dt>Dernière étude</dt>
+                      <dd>
+                        @if (r.lastStudyInstitution || r.lastStudyDiploma) {
+                          {{ studies(r) }}
+                          {{ r.lastStudyInstitution ? '— ' + r.lastStudyInstitution : '' }}
+                          {{ r.lastStudyYear ? '(' + r.lastStudyYear + ')' : '' }}
+                        } @else {
+                          Non renseignée
+                        }
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+                <div class="ax-follow">
+                  <span class="ax-detail-title">Suivi</span>
+                  <ol>
+                    <li><span aria-hidden="true" class="ax-step step-ok"></span><span class="ax-step-label">Reçue</span><span class="tnum ax-step-date">{{ date(r.createdAt) }}</span></li>
+                    @if (r.status === 'UNDER_REVIEW') {
+                      <li><span aria-hidden="true" class="ax-step step-todo"></span><span class="ax-step-label">En examen</span><span class="tnum ax-step-date"></span></li>
+                    }
+                    @if (r.status === 'ACCEPTED' || r.status === 'CONVERTED') {
+                      <li><span aria-hidden="true" class="ax-step step-ok"></span><span class="ax-step-label">Acceptée · {{ modeName()(r.paymentModeId) }}</span><span class="tnum ax-step-date">{{ date(r.reviewedAt) }}</span></li>
+                      <li>
+                        <span aria-hidden="true" class="ax-step" [class.step-ok]="r.status === 'CONVERTED'" [class.step-todo]="r.status === 'ACCEPTED'"></span>
+                        <span class="ax-step-label">{{ r.status === 'CONVERTED' ? 'Inscription validée' : 'Inscription à valider (paiement, classe)' }}</span>
+                        <span class="tnum ax-step-date"></span>
+                      </li>
+                    }
+                    @if (r.status === 'REJECTED') {
+                      <li><span aria-hidden="true" class="ax-step step-bad"></span><span class="ax-step-label">Refusée</span><span class="tnum ax-step-date">{{ date(r.reviewedAt) }}</span></li>
+                    }
+                  </ol>
+                  @if (r.decisionNote) {
+                    <div class="ax-claim">« {{ r.decisionNote }} »</div>
+                  }
+                  @if (r.status === 'ACCEPTED' || r.status === 'CONVERTED') {
+                    <span class="ax-detail-title">Pièces du dossier</span>
+                    @if (r.documents === 0) {
+                      <span class="ax-empty-hint">Aucune pièce : l’étudiant les ajoute depuis son espace.</span>
+                    } @else {
+                      <ul class="ax-docs">
+                        @for (d of documents()[r.id] ?? []; track d.id) {
+                          <li>
+                            <button type="button" class="ax-link-btn" (click)="openDocument(r, d)">{{ d.label }}</button>
+                            <span class="ax-cell-text">{{ d.fileName }} · {{ date(d.uploadedAt) }}</span>
+                          </li>
+                        }
+                      </ul>
+                    }
+                  }
+                  @if (session.can('PreRegistrationRequest', 'WRITE')) {
+                    <div class="ax-follow-actions">
+                      @if (r.status === 'SUBMITTED' || r.status === 'REJECTED') {
+                        <button type="button" class="ax-btn-line ax-btn-sm" (click)="review([r])" [disabled]="busy()">{{ r.status === 'REJECTED' ? 'Rouvrir l’examen' : 'Mettre en examen' }}</button>
+                      }
+                      @if (r.status === 'UNDER_REVIEW') {
+                        <button type="button" class="ax-btn-line ax-btn-sm" (click)="backToSubmitted(r)" [disabled]="busy()">Remettre à étudier</button>
+                      }
+                      @if (r.status === 'ACCEPTED') {
+                        <a class="ax-btn-line ax-btn-sm" routerLink="/inscriptions">Valider l’inscription</a>
+                      }
+                      @if (canDecide(r)) {
+                        <button type="button" class="ax-btn-primary ax-btn-sm" (click)="openDecision('ACCEPTED', [r])" [disabled]="busy()">Accepter</button>
+                      }
+                      @if (r.status !== 'ACCEPTED' && r.status !== 'CONVERTED' && session.can('PreRegistrationRequest', 'DELETE')) {
+                        <button type="button" class="ax-btn-line ax-btn-sm ax-btn-danger" (click)="remove([r])" [disabled]="busy()">Supprimer</button>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="ax-pager">
+      <span class="tnum">{{ pageText() }}</span>
+      <span class="ax-pager-controls">
+        <label class="ax-page-size">
+          Lignes par page
+          <select [value]="'' + pageSize()" (change)="setPageSize($any($event.target).value)">
+            <option value="25">25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+        </label>
+        <button type="button" class="ax-page-btn ax-page-arrow" aria-label="Page précédente" (click)="goTo(page() - 1)" [disabled]="page() <= 1">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path [attr.d]="icon.left"></path></svg>
+        </button>
+        @for (n of pages(); track $index) {
+          @if (n === 0) {
+            <span class="ax-page-gap" aria-hidden="true">…</span>
+          } @else {
+            <button type="button" class="ax-page-btn" [class.on]="n === page()" [attr.aria-current]="n === page() ? 'page' : null" [attr.aria-label]="'Page ' + n" (click)="goTo(n)">{{ n }}</button>
+          }
+        }
+        <button type="button" class="ax-page-btn ax-page-arrow" aria-label="Page suivante" (click)="goTo(page() + 1)" [disabled]="page() >= pageCount()">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path [attr.d]="icon.right"></path></svg>
+        </button>
+      </span>
+    </div>
+  </section>
+</div>
+
+<edu-modal
+  [icon]="deciding()?.status === 'REJECTED' ? 'refuse' : 'approve'"
+  [tone]="deciding()?.status === 'REJECTED' ? 'danger' : 'primary'"
+  [title]="decisionTitle()"
+  [open]="!!deciding()"
+  (openChange)="!$event && deciding.set(null)"
+>
+  @if (deciding(); as d) {
+    @if (d.status === 'ACCEPTED') {
+      <p class="ax-confirm">
+        {{ d.rows.length > 1 ? 'Chaque candidat devient' : 'Le candidat devient' }} étudiant, avec une inscription en
+        attente (paiement et classe) et ses frais découpés selon le mode choisi. Ses identifiants partent par email.
+      </p>
+      <div class="field">
+        <label for="pr-mode">Mode de paiement</label>
+        <select id="pr-mode" [(ngModel)]="decisionModeId" name="mode">
+          @for (m of activeModes(); track m.id) {
+            <option [value]="m.id">{{ m.code }} · {{ m.label }} ({{ m.percentThisYear }} % cette année)</option>
+          }
+        </select>
+      </div>
+      @if (activeModes().length === 0) {
+        <p class="edu-error">Aucun mode de paiement actif : créez-en un dans Finances → Modes de paiement.</p>
+      }
+    } @else {
+      <p class="ax-confirm">Le motif est envoyé par email {{ d.rows.length > 1 ? 'à chaque candidat' : 'au candidat' }}.</p>
+      <div class="field">
+        <label for="pr-note">Motif du refus</label>
+        <textarea id="pr-note" rows="3" maxlength="1000" [(ngModel)]="decisionNote" name="note" placeholder="Ex. Dossier incomplet : relevé du bac manquant"></textarea>
+      </div>
+    }
+    @if (decisionError()) {
+      <p class="edu-error" role="alert">{{ decisionError() }}</p>
+    }
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="deciding.set(null)">Annuler</button>
+    <button type="button" class="btn" [class.btn-danger]="deciding()?.status === 'REJECTED'" (click)="decide()" [disabled]="busy()">
+      {{ deciding()?.status === 'REJECTED' ? 'Refuser' : 'Accepter' }}
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal icon="edit" size="wide" [title]="'Modifier la préinscription n° ' + (editing()?.recordNumber ?? '')" [open]="!!editing()" (openChange)="!$event && editing.set(null)">
+  <form class="form" (ngSubmit)="saveEdit()" id="pr-edit">
+    <div class="field"><label for="e-last">Nom</label><input id="e-last" name="lastName" [(ngModel)]="draft['lastName']" /></div>
+    <div class="field"><label for="e-first">Prénom</label><input id="e-first" name="firstName" [(ngModel)]="draft['firstName']" /></div>
+    <div class="field">
+      <label for="e-gender">Genre</label>
+      <select id="e-gender" name="gender" [(ngModel)]="draft['gender']"><option value="FEMALE">Féminin</option><option value="MALE">Masculin</option></select>
+    </div>
+    <div class="field"><label for="e-birth">Date de naissance</label><input id="e-birth" type="date" name="birthDate" [(ngModel)]="draft['birthDate']" /></div>
+    <div class="field"><label for="e-birthplace">Lieu de naissance</label><input id="e-birthplace" name="birthPlace" [(ngModel)]="draft['birthPlace']" /></div>
+    <div class="field">
+      <label for="e-marital">Situation familiale</label>
+      <select id="e-marital" name="maritalStatus" [(ngModel)]="draft['maritalStatus']">
+        @for (m of maritalLabel | keyvalue; track m.key) { <option [value]="m.key">{{ m.value }}</option> }
+      </select>
+    </div>
+    <div class="field"><label for="e-nat">Nationalité</label><input id="e-nat" name="nationality" [(ngModel)]="draft['nationality']" /></div>
+    <div class="field"><label for="e-mobile">Mobile</label><input id="e-mobile" name="mobile" [(ngModel)]="draft['mobile']" /></div>
+    <div class="field"><label for="e-email">Email</label><input id="e-email" type="email" name="email" [(ngModel)]="draft['email']" /></div>
+    <div class="field">
+      <label for="e-idtype">Pièce</label>
+      <select id="e-idtype" name="idDocumentType" [(ngModel)]="draft['idDocumentType']">
+        @for (t of idLabel | keyvalue; track t.key) { <option [value]="t.key">{{ t.value }}</option> }
+      </select>
+    </div>
+    <div class="field"><label for="e-idnum">Numéro</label><input id="e-idnum" name="idDocumentNumber" [(ngModel)]="draft['idDocumentNumber']" /></div>
+    <div class="field"><label for="e-country">Pays</label><input id="e-country" name="country" [(ngModel)]="draft['country']" /></div>
+    <div class="field"><label for="e-gov">Gouvernorat / région</label><input id="e-gov" name="governorate" [(ngModel)]="draft['governorate']" /></div>
+    <div class="field"><label for="e-city">Ville</label><input id="e-city" name="city" [(ngModel)]="draft['city']" /></div>
+    <div class="field"><label for="e-address">Adresse</label><input id="e-address" name="addressLine" [(ngModel)]="draft['addressLine']" /></div>
+    <div class="field">
+      <label for="e-level">Niveau</label>
+      <select id="e-level" name="studyLevelId" [(ngModel)]="draft['studyLevelId']">
+        @for (l of levels(); track l.id) { <option [value]="l.id">{{ l.name.fr || l.code }}</option> }
+      </select>
+    </div>
+    <div class="field">
+      <label for="e-rhythm">Mode d’études</label>
+      <select id="e-rhythm" name="studyRhythm" [(ngModel)]="draft['studyRhythm']"><option value="DAY">Cours du jour</option><option value="EVENING">Cours du soir</option></select>
+    </div>
+    <div class="field"><label for="e-bac-country">Pays du bac</label><input id="e-bac-country" name="baccalaureateCountry" [(ngModel)]="draft['baccalaureateCountry']" /></div>
+    <div class="field"><label for="e-bac-year">Année du bac</label><input id="e-bac-year" inputmode="numeric" name="baccalaureateYear" [(ngModel)]="draft['baccalaureateYear']" /></div>
+    <div class="field">
+      <label for="e-bac-section">Section</label>
+      <select id="e-bac-section" name="baccalaureateSection" [(ngModel)]="draft['baccalaureateSection']">
+        @for (b of bacSections; track b) { <option [value]="b">{{ b }}</option> }
+      </select>
+    </div>
+    <div class="field"><label for="e-ls-inst">Dernier établissement</label><input id="e-ls-inst" name="lastStudyInstitution" [(ngModel)]="draft['lastStudyInstitution']" /></div>
+    <div class="field"><label for="e-ls-dip">Diplôme</label><input id="e-ls-dip" name="lastStudyDiploma" [(ngModel)]="draft['lastStudyDiploma']" /></div>
+    <div class="field"><label for="e-ls-spec">Spécialité</label><input id="e-ls-spec" name="lastStudySpecialty" [(ngModel)]="draft['lastStudySpecialty']" /></div>
+    <div class="field"><label for="e-ls-year">Année</label><input id="e-ls-year" inputmode="numeric" name="lastStudyYear" [(ngModel)]="draft['lastStudyYear']" /></div>
+  </form>
+  @if (editError()) {
+    <p class="edu-error" role="alert">{{ editError() }}</p>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="editing.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="pr-edit">Enregistrer</button>
+  </div>
+</edu-modal>

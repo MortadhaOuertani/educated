@@ -22,9 +22,12 @@ export class App {
     { label: 'Paiements', link: '/paiements', icon: 'wallet' },
     { label: 'Messagerie', link: '/messages', icon: 'message' },
     { label: 'Actualités', link: '/actualites', icon: 'megaphone' },
+    { label: 'Dossier d’admission', link: '/admission', icon: 'upload' },
     { label: 'Vie du campus', link: '/vie-campus', icon: 'coffee' },
     { label: 'Mon profil', link: '/profil', icon: 'user' },
   ];
 
   protected readonly isStudent = computed(() => this.session.me()?.personType === 'STUDENT');
+  /** The pre-registration form: no menu, no sign-in. */
+  protected readonly isPublic = computed(() => this.session.status() === 'public');
 }

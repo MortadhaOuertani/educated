@@ -10,6 +10,11 @@ public interface CurrentUserProvider {
 
     Optional<CurrentUser> current();
 
+    /** When the signed-in account is blocked: the reason given (empty when none); otherwise empty. */
+    default Optional<String> blockedReason() {
+        return Optional.empty();
+    }
+
     default CurrentUser require() {
         return current().orElseThrow(() -> new AccessDeniedException("Not signed in"));
     }

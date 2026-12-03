@@ -20,6 +20,7 @@ import tn.tekup.unitek.shared.domain.TenantEntity;
 
 /** Inscription of a learner in a study level for one academic year. */
 @Entity
+@org.hibernate.annotations.SQLRestriction("archived_at is null")
 @Table(name = "enrollment", schema = "scolarite")
 public class Enrollment extends TenantEntity {
 
@@ -50,6 +51,7 @@ public class Enrollment extends TenantEntity {
 
     @OneToMany(mappedBy = "enrollment", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("startDate")
+    @org.hibernate.annotations.BatchSize(size = 100)
     private List<ClassAssignment> assignments = new ArrayList<>();
 
     public Enrollment() {

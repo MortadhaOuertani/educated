@@ -13,6 +13,8 @@ export interface UnitekConfig {
   portal: Portal;
   /** Address of each portal, used to send a person to the portal that fits them. */
   portalUrls: Record<Portal, string>;
+  /** Pages open without signing in (the pre-registration form): the app starts on them without Keycloak. */
+  publicPaths?: string[];
 }
 
 export const UNITEK_CONFIG = new InjectionToken<UnitekConfig>('UNITEK_CONFIG');

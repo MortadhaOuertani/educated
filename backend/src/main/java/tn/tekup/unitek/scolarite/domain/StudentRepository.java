@@ -13,6 +13,19 @@ public interface StudentRepository extends JpaRepository<Student, UUID>, JpaSpec
 
     Optional<Student> findByMatricule(String matricule);
 
+    boolean existsByPerson_NationalIdNumber(String number);
+
+    boolean existsByPerson_PassportNumber(String number);
+
+    /** The highest matricule with this prefix, archived students included (their matricule stays theirs). */
+    @Query(value = "select max(matricule) from scolarite.student where matricule like concat(:prefix, '%')",
+            nativeQuery = true)
+    String maxMatriculeStartingWith(String prefix);
+
+    /** Serialises matricule numbering until the end of the transaction (two acceptances at the same time). */
+    @Query(value = "select pg_advisory_xact_lock(hashtext('scolarite.matricule')) is not null", nativeQuery = true)
+    boolean lockMatriculeNumbering();
+
     @Query("""
             select s from Student s
             where s.archivedAt is null

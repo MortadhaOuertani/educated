@@ -33,11 +33,15 @@ class FinanceViews {
     }
 
     record InstallmentDto(UUID id, Long recordNumber, Integer number, LocalDate dueDate, BigDecimal amount, BigDecimal paidAmount,
-            String status, String matricule, String studentName) {
+            String status, String matricule, String studentName, boolean deferred, Integer monthsAfterGraduation) {
     }
 
     record FeePlanDto(UUID id, Long recordNumber, UUID studentId, UUID enrollmentId, BigDecimal totalAmount, BigDecimal paidAmount,
-            String status, List<InstallmentDto> installments) {
+            String status, List<InstallmentDto> installments, UUID paymentModeId, List<FeeLineDto> fees) {
+    }
+
+    /** One fee of the level the plan's total adds up (« Frais par niveau »). */
+    record FeeLineDto(String feeType, BigDecimal amount) {
     }
 
     record PaymentDto(UUID id, Long recordNumber, UUID studentId, BigDecimal amount, Instant paidAt, String method, String reference,
@@ -92,7 +96,9 @@ class FinanceViews {
         BigDecimal paid = p.getInstallments().stream().map(i -> i.getPaidAmount().amount())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         return new FeePlanDto(p.getId(), p.getRecordNumber(), p.getStudentId(), p.getEnrollmentId(), p.getTotalAmount().amount(), paid,
-                p.getStatus().name(), installments);
+                p.getStatus().name(), installments, p.getPaymentModeId(),
+                p.getBasedOn().stream().sorted(Comparator.comparing(FeeSchedule::getFeeType))
+                        .map(f -> new FeeLineDto(f.getFeeType().name(), f.getAmount().amount())).toList());
     }
 
     InstallmentDto installment(Installment i, boolean withStudent) {
@@ -100,7 +106,7 @@ class FinanceViews {
                 : Optional.empty();
         return new InstallmentDto(i.getId(), i.getRecordNumber(), i.getInstallmentNumber(), i.getDueDate(), i.getAmount().amount(),
                 i.getPaidAmount().amount(), i.getStatus().name(), student.map(StudentInfo::matricule).orElse(null),
-                student.map(StudentInfo::fullName).orElse(null));
+                student.map(StudentInfo::fullName).orElse(null), i.isDeferred(), i.getMonthsAfterGraduation());
     }
 
     TeacherPaymentDto teacherPayment(TeacherPayment p) {

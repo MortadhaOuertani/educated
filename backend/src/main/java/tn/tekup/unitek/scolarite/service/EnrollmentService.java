@@ -67,6 +67,49 @@ public class EnrollmentService {
         return enrollment;
     }
 
+    /** An accepted candidate's enrollment: waiting for the payment and the class before it counts. */
+    public Enrollment createPending(Student student, UUID academicYearId, UUID studyLevelId, LocalDate date) {
+        if (enrollments.existsByStudent_IdAndAcademicYearIdAndStatusNot(student.getId(), academicYearId,
+                EnrollmentStatus.CANCELLED)) {
+            throw new BusinessRuleException("enrollment.duplicate",
+                    "The student is already enrolled for this academic year.");
+        }
+        Enrollment enrollment = new Enrollment();
+        enrollment.setStudent(student);
+        enrollment.setAcademicYearId(academicYearId);
+        enrollment.setStudyLevelId(studyLevelId);
+        enrollment.setEnrollmentType(EnrollmentType.NEW);
+        enrollment.setEnrollmentDate(date);
+        enrollment.setRepeating(false);
+        enrollment.setStatus(EnrollmentStatus.PENDING);
+        return enrollments.save(enrollment);
+    }
+
+    /**
+     * Valide l'inscription: a pending enrollment gets its class and counts from now on (the student appears in the
+     * class, the fee plan already made at the acceptance stays).
+     */
+    public Enrollment validate(UUID enrollmentId, UUID schoolClassId, LocalDate date) {
+        Enrollment enrollment = find(enrollmentId);
+        if (enrollment.getStatus() != EnrollmentStatus.PENDING) {
+            throw new BusinessRuleException("enrollment.notPending", "This enrollment is not waiting for validation.");
+        }
+        SchoolClassInfo schoolClass = parametrage.findSchoolClass(schoolClassId)
+                .orElseThrow(() -> new NotFoundException("SchoolClass", schoolClassId));
+        if (!schoolClass.academicYearId().equals(enrollment.getAcademicYearId())) {
+            throw new BusinessRuleException("enrollment.otherYear", "The class belongs to another academic year.");
+        }
+        if (!schoolClass.studyLevelId().equals(enrollment.getStudyLevelId())) {
+            throw new BusinessRuleException("enrollment.otherLevel", "The class is not of the enrollment's study level.");
+        }
+        LocalDate day = date == null ? LocalDate.now() : date;
+        enrollment.setStatus(EnrollmentStatus.ENROLLED);
+        enrollment.getAssignments().add(assignment(enrollment, schoolClassId, day, enrollment.isRepeating()));
+        events.publishEvent(new StudentEnrolled(TenantContext.requireEstablishment(), enrollment.getStudent().getId(),
+                enrollment.getId(), enrollment.getAcademicYearId(), schoolClassId));
+        return enrollment;
+    }
+
     /** Moves the student to another class of the same academic year (Historique d'affectation keeps the old one). */
     public Enrollment changeClass(UUID enrollmentId, UUID newSchoolClassId, LocalDate date) {
         Enrollment enrollment = enrollments.findById(enrollmentId)

@@ -60,8 +60,41 @@ const GENERIC: Record<string, string> = {
   'statement.minutes': 'La durée doit être entre 0 et 1440 minutes.',
   'statement.notTeacherApproved': 'Ce mois n’est pas approuvé par l’enseignant.',
   'statement.reminderPending': 'L’enseignant n’a pas encore lu la dernière notification.',
+  'preRegistration.consent': 'Cochez la case du règlement intérieur pour envoyer votre préinscription.',
+  'preRegistration.closed': 'Les préinscriptions sont fermées pour le moment.',
+  'preRegistration.duplicateEmail': 'Une préinscription existe déjà avec cet email pour cette année.',
+  'preRegistration.duplicateId': 'Une préinscription existe déjà avec cette pièce d’identité pour cette année.',
+  'preRegistration.level': 'Choisissez un niveau proposé dans la liste.',
+  'preRegistration.decided': 'Cette préinscription est acceptée : modifiez plutôt le dossier de l’étudiant.',
+  'preRegistration.transition': 'Ce changement de statut n’est pas possible pour cette préinscription.',
+  'preRegistration.reason': 'Indiquez le motif du refus.',
+  'preRegistration.paymentMode': 'Choisissez le mode de paiement.',
+  'preRegistration.studentExists': 'Un étudiant avec cette pièce d’identité existe déjà.',
+  'paymentMode.invalid': 'Choisissez un mode de paiement actif.',
+  'paymentMode.code': 'Indiquez un code (20 caractères au plus).',
+  'paymentMode.duplicate': 'Un mode de paiement porte déjà ce code.',
+  'paymentMode.label': 'Indiquez un libellé.',
+  'paymentMode.steps': 'Ajoutez au moins une tranche.',
+  'paymentMode.percent': 'Chaque tranche est comprise entre 0 et 100 %.',
+  'paymentMode.afterGraduation': 'Indiquez le nombre de mois après le diplôme (0 à 120).',
+  'paymentMode.dueDate': 'Indiquez le jour et le mois de chaque tranche.',
+  'paymentMode.total': 'Le total des tranches doit faire 100 %.',
+  'paymentMode.paidAlready': 'Des paiements sont déjà enregistrés : seul le Super Admin peut changer le mode.',
+  'feePlan.notActive': 'Ce plan de frais est soldé ou annulé.',
+  'reminder.deferred': 'Cette tranche est due après le diplôme : pas de relance.',
+  'enrollment.notPending': 'Cette inscription n’attend pas de validation.',
+  'enrollment.otherLevel': 'La classe n’est pas du niveau de l’inscription.',
+  'enrollment.otherYear': 'La classe est d’une autre année universitaire.',
+  'enrollment.active': 'Une inscription validée ne peut pas être supprimée : annulez-la.',
+  'enrollment.paid': 'Des paiements sont enregistrés pour cette inscription : annulez-la plutôt.',
+  'access.reason': 'Indiquez le motif du blocage.',
   'statement.superAdminOnly': 'Seul le Super Admin peut valider un mois à la place de l’enseignant.',
 };
+
+/** The French text of a backend error code, or the backend's own text. */
+export function messageOfCode(code: string, detail: string): string {
+  return GENERIC[code] ?? (code.startsWith('preRegistration.field.') ? 'Un champ est manquant ou invalide.' : detail);
+}
 
 export function errorMessage(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
@@ -70,6 +103,13 @@ export function errorMessage(error: unknown): string {
     }
     if (error.status === 403) {
       return "Vous n'avez pas la permission pour cette action.";
+    }
+    const code: string | undefined = error.error?.code;
+    if (code?.startsWith('preRegistration.field.')) {
+      return 'Un champ du formulaire est manquant ou invalide.';
+    }
+    if (error.status === 429) {
+      return 'Trop de demandes depuis cette connexion : réessayez dans une heure.';
     }
     const generic = GENERIC[error.error?.code];
     if (generic) {

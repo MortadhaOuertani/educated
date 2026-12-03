@@ -1,0 +1,232 @@
+// Préinscriptions, Étudiants, Inscriptions, Modes de paiement: the « États de réalisation » design (statements-admin)
+// with the few pieces those lists add: status pills, plain text cells, facts of a record, a page gap.
+
+.ax {
+  // These lists fit a laptop screen; below that they scroll sideways like the états.
+  .ax-grid-wrap.ax-fit {
+    min-width: 980px;
+  }
+
+  .ax-kpi-green {
+    background: var(--ax-green-soft);
+    color: var(--ax-green-text);
+  }
+
+  .ax-kpi-violet {
+    background: var(--ax-violet-soft);
+    color: var(--ax-violet-text);
+  }
+
+  .ax-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .ax-pill-blue {
+    background: var(--ax-blue-pill);
+    color: var(--ax-blue-text);
+  }
+
+  .ax-pill-amber {
+    background: var(--ax-amber-soft);
+    color: var(--ax-amber-text);
+  }
+
+  .ax-pill-green {
+    background: var(--ax-green-soft);
+    color: var(--ax-green-text);
+  }
+
+  .ax-pill-red {
+    background: var(--ax-red-soft);
+    color: var(--ax-red);
+  }
+
+  .ax-pill-violet {
+    background: var(--ax-violet-soft);
+    color: var(--ax-violet-text);
+  }
+
+  .ax-pill-grey {
+    background: var(--ax-head);
+    color: var(--ax-muted);
+  }
+
+  .ax-cell-text {
+    min-width: 0;
+    padding: 0 4px;
+    overflow: hidden;
+    color: var(--ax-text-2);
+    font-size: 13.5px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .ax-link-btn {
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: none;
+    color: var(--ax-link);
+    font: inherit;
+    font-weight: 600;
+    text-align: start;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .ax-icon-btn.row-refuse {
+    color: var(--ax-red);
+  }
+
+  .ax-icon-btn.row-block {
+    color: var(--ax-amber-text);
+  }
+
+  .ax-btn-danger {
+    color: var(--ax-red);
+  }
+
+  .ax-empty-icon {
+    fill: none;
+    stroke: var(--ax-faint);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .ax-page-gap {
+    padding: 0 4px;
+    color: var(--ax-muted);
+  }
+
+  .ax-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 10px 20px;
+    margin: 0;
+
+    div {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .wide {
+      grid-column: span 2;
+    }
+
+    dt {
+      color: var(--ax-muted);
+      font-size: 12px;
+    }
+
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+      font-size: 14px;
+    }
+  }
+
+  .ax-blocked {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-inline-start: 6px;
+    color: var(--ax-red);
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+}
+
+// The steps of a payment mode in its pop-up.
+.pm-steps {
+  display: grid;
+  gap: var(--edu-space-2);
+  margin-block: var(--edu-space-3);
+}
+
+.pm-step {
+  display: grid;
+  grid-template-columns: 2rem 6rem minmax(9rem, 1fr) minmax(9rem, 1fr) 2.25rem;
+  align-items: end;
+  gap: var(--edu-space-2);
+
+  .pm-step-n {
+    padding-block-end: 0.55rem;
+    color: var(--edu-muted);
+    font-weight: 600;
+  }
+}
+
+.pm-total {
+  font-weight: 600;
+
+  &.bad {
+    color: var(--edu-danger);
+  }
+}
+
+@media (width < 640px) {
+  .ax .ax-facts .wide {
+    grid-column: auto;
+  }
+
+  .pm-step {
+    grid-template-columns: 1.5rem 1fr 2.25rem;
+
+    .pm-step-when {
+      grid-column: 2 / -1;
+    }
+  }
+}
+
+.ax .ax-docs {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+  }
+}
+
+/* Classes: students against capacity */
+.ax .ax-fill {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+
+  .ax-fill-bar {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--ax-line);
+    overflow: hidden;
+  }
+
+  .ax-fill-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--ax-green);
+  }
+
+  &.full .ax-fill-bar > span {
+    background: var(--ax-amber, #d99a1e);
+  }
+}

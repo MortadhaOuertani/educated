@@ -54,6 +54,8 @@ public class StudentFeePlan extends TenantEntity {
     @OrderBy("installmentNumber")
     private List<Installment> installments = new ArrayList<>();
 
+    private java.util.UUID paymentModeId;
+
     public StudentFeePlan() {
     }
 
@@ -113,4 +115,11 @@ public class StudentFeePlan extends TenantEntity {
         return installments;
     }
 
+    public java.util.UUID getPaymentModeId() {
+        return paymentModeId;
+    }
+
+    public void setPaymentModeId(java.util.UUID paymentModeId) {
+        this.paymentModeId = paymentModeId;
+    }
 }

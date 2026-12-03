@@ -68,6 +68,13 @@ public class UserAccount extends BaseEntity {
     @OrderBy("orderIndex")
     private List<UserFavorite> favorites = new ArrayList<>();
 
+    @Column(length = 500)
+    private String blockedReason;
+
+    private java.time.Instant blockedAt;
+
+    private java.util.UUID blockedByUserId;
+
     public UserAccount() {
     }
 
@@ -191,5 +198,29 @@ public class UserAccount extends BaseEntity {
         username = "x-" + getId();
         email = null;
         phone = null;
+    }
+
+    public String getBlockedReason() {
+        return blockedReason;
+    }
+
+    public void setBlockedReason(String blockedReason) {
+        this.blockedReason = blockedReason;
+    }
+
+    public java.time.Instant getBlockedAt() {
+        return blockedAt;
+    }
+
+    public void setBlockedAt(java.time.Instant blockedAt) {
+        this.blockedAt = blockedAt;
+    }
+
+    public java.util.UUID getBlockedByUserId() {
+        return blockedByUserId;
+    }
+
+    public void setBlockedByUserId(java.util.UUID blockedByUserId) {
+        this.blockedByUserId = blockedByUserId;
     }
 }

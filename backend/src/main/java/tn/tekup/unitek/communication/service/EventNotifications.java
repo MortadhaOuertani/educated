@@ -23,6 +23,7 @@ import tn.tekup.unitek.pedagogie.api.MakeUpConfirmed;
 import tn.tekup.unitek.pedagogie.api.TeachingAssignmentInfo;
 import tn.tekup.unitek.pedagogie.api.TeachingDirectory;
 import tn.tekup.unitek.scolarite.api.DocumentRequestStatusChanged;
+import tn.tekup.unitek.scolarite.api.PreRegistrationSubmitted;
 import tn.tekup.unitek.scolarite.api.SanctionIssued;
 import tn.tekup.unitek.scolarite.api.StudentDirectory;
 import tn.tekup.unitek.administration.api.AccountDirectory;
@@ -72,6 +73,23 @@ class EventNotifications {
         TenantContext.runAs(e.establishmentId(), () -> live.sendAfterCommit(
                 accounts.usersOfEstablishment(PersonType.STAFF), "work",
                 new LiveWork(e.kind(), e.id(), WORK_LABEL.getOrDefault(e.kind(), "Nouvelle demande"))));
+    }
+
+    /**
+     * A candidate applied: everyone who handles pre-registrations is told (stored, with a link to the list). On its own
+     * thread: in September hundreds apply at once, and the request must not hold its connection while this writes.
+     */
+    @org.springframework.scheduling.annotation.Async
+    @TransactionalEventListener
+    void on(PreRegistrationSubmitted e) {
+        TenantContext.runAs(e.establishmentId(), () -> {
+            List<UUID> staff = accounts.staffAllowedTo("PreRegistrationRequest", Operation.WRITE);
+            notifications.notifyUsersAfterCommit(staff, NotificationType.REQUEST, "Nouvelle préinscription",
+                    e.fullName() + " a envoyé une préinscription (dossier n° " + e.fileNumber() + ").",
+                    "PreRegistrationRequest", e.requestId(), "/preinscriptions");
+            live.sendAfterCommit(staff, "work", new LiveWork("PreRegistrationRequest", e.requestId(),
+                    "Nouvelle préinscription"));
+        });
     }
 
     @TransactionalEventListener

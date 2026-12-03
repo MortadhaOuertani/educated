@@ -12,6 +12,7 @@ export const appConfig: ApplicationConfig = {
       clientId: 'unitek-web',
       apiUrl: '/api',
       portal: 'STUDENT',
+      publicPaths: ['/registration'],
       portalUrls: {
         STUDENT: 'http://localhost:4200',
         TEACHER: 'http://localhost:4201',

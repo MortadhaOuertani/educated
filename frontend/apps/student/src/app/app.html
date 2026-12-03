@@ -1,3 +1,6 @@
+@if (isPublic()) {
+  <router-outlet />
+} @else {
 <edu-shell title="Espace étudiant" [navItems]="navItems">
   @if (isStudent()) {
     <router-outlet />
@@ -8,3 +11,4 @@
     </div>
   }
 </edu-shell>
+}

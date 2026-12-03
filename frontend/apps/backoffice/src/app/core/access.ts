@@ -40,6 +40,14 @@ const SCREENS: {
   },
   {
     group: 'Étudiant',
+    label: 'Préinscriptions',
+    link: '/preinscriptions',
+    module: 'SCOLARITE',
+    entityType: 'PreRegistrationRequest',
+    icon: 'inbox',
+  },
+  {
+    group: 'Étudiant',
     label: 'Inscriptions',
     link: '/inscriptions',
     module: 'SCOLARITE',
@@ -264,6 +272,14 @@ const SCREENS: {
     module: 'FINANCES',
     entityType: 'FeeSchedule',
     icon: 'file',
+  },
+  {
+    group: 'Finances',
+    label: 'Modes de paiement',
+    link: '/modes-paiement',
+    module: 'FINANCES',
+    entityType: 'PaymentMode',
+    icon: 'settings',
   },
   {
     group: 'Honoraires enseignants',

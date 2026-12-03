@@ -1,0 +1,347 @@
+<div class="reg">
+  <header class="reg-head">
+    <img src="unitek-logo.png" alt="" width="44" height="44" />
+    <div>
+      <p class="reg-school">{{ form()?.establishmentName || 'Unitek' }}</p>
+      <h1>Préinscription{{ form()?.academicYear ? ' ' + form()?.academicYear : '' }}</h1>
+    </div>
+  </header>
+
+  @if (loadError()) {
+    <section class="reg-card reg-state" role="alert">
+      <edu-icon name="alert" />
+      <h2>Le formulaire ne peut pas s’ouvrir</h2>
+      <p>{{ loadError() }}</p>
+    </section>
+  } @else if (!form()) {
+    <section class="reg-card reg-state" role="status"><p>Chargement du formulaire…</p></section>
+  } @else if (!form()!.open) {
+    <section class="reg-card reg-state">
+      <edu-icon name="calendar" />
+      <h2>Les préinscriptions sont fermées</h2>
+      <p>Revenez à l’ouverture de la prochaine année universitaire.</p>
+    </section>
+  } @else if (sent()) {
+    <section class="reg-card reg-state reg-done" role="status">
+      <edu-icon name="check" />
+      <h2>Votre préinscription est envoyée</h2>
+      @if (fileNumber()) {
+        <p>Numéro de dossier : <strong>{{ fileNumber() }}</strong></p>
+      }
+      <p>
+        Un email de confirmation part à <strong>{{ app().email }}</strong>. La scolarité étudie votre demande et vous
+        répond par email. Si elle est acceptée, vous recevrez vos identifiants de l’espace étudiant.
+      </p>
+    </section>
+  } @else {
+    <form class="reg-form" novalidate (ngSubmit)="submit()">
+      <!-- Choisissez votre inscription -->
+      <section class="reg-card" aria-labelledby="reg-s1">
+        <h2 id="reg-s1"><span class="reg-dot" aria-hidden="true"></span>Choisissez votre inscription</h2>
+        <div class="reg-grid">
+          <div class="reg-field reg-span-3">
+            <label for="reg-year">Année</label>
+            <input id="reg-year" type="text" [value]="form()!.academicYear" readonly />
+          </div>
+          <div class="reg-field" (focusout)="touch('studyLevelId')">
+            <label for="reg-level">Niveau <span class="req" aria-hidden="true">*</span></label>
+            <edu-combobox
+              inputId="reg-level"
+              [options]="levelOptions()"
+              [value]="app().studyLevelId"
+              (valueChange)="set('studyLevelId', $event)"
+              allLabel="Rechercher un niveau"
+              [attr.aria-invalid]="!!shown('studyLevelId')"
+            />
+            @if (shown('studyLevelId'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+          <div class="reg-field">
+            <label for="reg-rhythm">Mode d’études <span class="req" aria-hidden="true">*</span></label>
+            <select
+              id="reg-rhythm"
+              [ngModel]="app().studyRhythm"
+              (ngModelChange)="set('studyRhythm', $event)"
+              name="studyRhythm"
+              (blur)="touch('studyRhythm')"
+              [attr.aria-invalid]="!!shown('studyRhythm')"
+            >
+              <option value="">Sélectionner</option>
+              @for (r of rhythms; track r[0]) { <option [value]="r[0]">{{ r[1] }}</option> }
+            </select>
+            @if (shown('studyRhythm'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+        </div>
+      </section>
+
+      <!-- Informations candidat -->
+      <section class="reg-card" aria-labelledby="reg-s2">
+        <h2 id="reg-s2"><span class="reg-dot" aria-hidden="true"></span>Informations candidat</h2>
+        <div class="reg-grid">
+          <div class="reg-field">
+            <label for="reg-first">Prénom <span class="req" aria-hidden="true">*</span></label>
+            <input id="reg-first" name="firstName" autocomplete="given-name" maxlength="100" placeholder="Prénom"
+              [ngModel]="app().firstName" (ngModelChange)="set('firstName', $event)" (blur)="touch('firstName')"
+              [attr.aria-invalid]="!!shown('firstName')" />
+            @if (shown('firstName'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+          <div class="reg-field">
+            <label for="reg-last">Nom <span class="req" aria-hidden="true">*</span></label>
+            <input id="reg-last" name="lastName" autocomplete="family-name" maxlength="100" placeholder="Nom"
+              [ngModel]="app().lastName" (ngModelChange)="set('lastName', $event)" (blur)="touch('lastName')"
+              [attr.aria-invalid]="!!shown('lastName')" />
+            @if (shown('lastName'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+          <div class="reg-field">
+            <label for="reg-gender">Genre <span class="req" aria-hidden="true">*</span></label>
+            <select id="reg-gender" name="gender" [ngModel]="app().gender" (ngModelChange)="set('gender', $event)"
+              (blur)="touch('gender')" [attr.aria-invalid]="!!shown('gender')">
+              <option value="">Sélectionner</option>
+              <option value="FEMALE">Féminin</option>
+              <option value="MALE">Masculin</option>
+            </select>
+            @if (shown('gender'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+          <div class="reg-field">
+            <label for="reg-birth">Date de naissance <span class="req" aria-hidden="true">*</span></label>
+            <input id="reg-birth" name="birthDate" type="date" autocomplete="bday" [ngModel]="app().birthDate"
+              (ngModelChange)="set('birthDate', $event)" (blur)="touch('birthDate')"
+              [attr.aria-invalid]="!!shown('birthDate')" />
+            @if (shown('birthDate'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+          <div class="reg-field">
+            <label for="reg-birthplace">Lieu de naissance <span class="req" aria-hidden="true">*</span></label>
+            <input id="reg-birthplace" name="birthPlace" maxlength="100" placeholder="Ville"
+              [ngModel]="app().birthPlace" (ngModelChange)="set('birthPlace', $event)" (blur)="touch('birthPlace')"
+              [attr.aria-invalid]="!!shown('birthPlace')" />
+            @if (shown('birthPlace'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+          <div class="reg-field">
+            <label for="reg-marital">Situation familiale <span class="req" aria-hidden="true">*</span></label>
+            <select id="reg-marital" name="maritalStatus" [ngModel]="app().maritalStatus"
+              (ngModelChange)="set('maritalStatus', $event)" (blur)="touch('maritalStatus')"
+              [attr.aria-invalid]="!!shown('maritalStatus')">
+              <option value="">Sélectionner</option>
+              @for (m of maritalStatuses; track m[0]) { <option [value]="m[0]">{{ m[1] }}</option> }
+            </select>
+            @if (shown('maritalStatus'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+          <div class="reg-field" (focusout)="touch('nationality')">
+            <label for="reg-nationality">Nationalité <span class="req" aria-hidden="true">*</span></label>
+            <edu-combobox inputId="reg-nationality" [options]="nationalities" [value]="app().nationality"
+              (valueChange)="set('nationality', $event)" allLabel="Rechercher une nationalité"
+              [attr.aria-invalid]="!!shown('nationality')" />
+            @if (shown('nationality'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+          <div class="reg-field">
+            <label for="reg-phone">Téléphone mobile <span class="req" aria-hidden="true">*</span></label>
+            <div class="reg-phone">
+              <select name="phoneCode" aria-label="Indicatif du pays" [ngModel]="app().phoneCode"
+                (ngModelChange)="set('phoneCode', $event)">
+                @for (p of phoneCodes; track p.country) { <option [value]="p.code">{{ p.country }} {{ p.code }}</option> }
+              </select>
+              <input id="reg-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national"
+                maxlength="20" placeholder="20123456" [ngModel]="app().phone" (ngModelChange)="set('phone', $event)"
+                (blur)="touch('phone')" [attr.aria-invalid]="!!shown('phone')" />
+            </div>
+            @if (shown('phone'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+          <div class="reg-field reg-span-3">
+            <label for="reg-email">Email <span class="req" aria-hidden="true">*</span></label>
+            <input id="reg-email" name="email" type="email" autocomplete="email" maxlength="200"
+              placeholder="exemple@email.com" [ngModel]="app().email" (ngModelChange)="set('email', $event)"
+              (blur)="touch('email')" [attr.aria-invalid]="!!shown('email')" />
+            @if (shown('email'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+        </div>
+      </section>
+
+      <!-- Pièce d'identité -->
+      <section class="reg-card" aria-labelledby="reg-s3">
+        <h2 id="reg-s3"><span class="reg-dot" aria-hidden="true"></span>Pièce d’identité</h2>
+        <div class="reg-grid">
+          <div class="reg-field">
+            <label for="reg-idtype">Type <span class="req" aria-hidden="true">*</span></label>
+            <select id="reg-idtype" name="idDocumentType" [ngModel]="app().idDocumentType"
+              (ngModelChange)="set('idDocumentType', $event)" (blur)="touch('idDocumentType')"
+              [attr.aria-invalid]="!!shown('idDocumentType')">
+              <option value="">Sélectionner</option>
+              @for (t of idTypes; track t[0]) { <option [value]="t[0]">{{ t[1] }}</option> }
+            </select>
+            @if (shown('idDocumentType'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+          <div class="reg-field">
+            <label for="reg-idnumber">Numéro <span class="req" aria-hidden="true">*</span></label>
+            <input id="reg-idnumber" name="idDocumentNumber" maxlength="30" placeholder="Numéro"
+              [attr.inputmode]="app().idDocumentType === 'CIN' ? 'numeric' : null" [ngModel]="app().idDocumentNumber"
+              (ngModelChange)="set('idDocumentNumber', $event)" (blur)="touch('idDocumentNumber')"
+              [attr.aria-invalid]="!!shown('idDocumentNumber')" />
+            @if (shown('idDocumentNumber'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+        </div>
+      </section>
+
+      <!-- Adresse -->
+      <section class="reg-card" aria-labelledby="reg-s4">
+        <h2 id="reg-s4"><span class="reg-dot" aria-hidden="true"></span>Adresse</h2>
+        <div class="reg-grid">
+          <div class="reg-field" (focusout)="touch('country')">
+            <label for="reg-country">Pays <span class="req" aria-hidden="true">*</span></label>
+            <edu-combobox inputId="reg-country" [options]="countries" [value]="app().country"
+              (valueChange)="set('country', $event)" allLabel="Rechercher un pays"
+              [attr.aria-invalid]="!!shown('country')" />
+            @if (shown('country'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+          @if (inTunisia()) {
+            <div class="reg-field" (focusout)="touch('governorate')">
+              <label for="reg-gov">Gouvernorat <span class="req" aria-hidden="true">*</span></label>
+              <edu-combobox inputId="reg-gov" [options]="governorates" [value]="app().governorate"
+                (valueChange)="set('governorate', $event)" allLabel="Sélectionner"
+                [attr.aria-invalid]="!!shown('governorate')" />
+              @if (shown('governorate'); as m) { <p class="reg-error">{{ m }}</p> }
+            </div>
+            <div class="reg-field" (focusout)="touch('city')">
+              <label for="reg-city">Ville <span class="req" aria-hidden="true">*</span></label>
+              <edu-combobox inputId="reg-city" [options]="cities()" [value]="app().city"
+                (valueChange)="set('city', $event)" [disabled]="!app().governorate"
+                [allLabel]="app().governorate ? 'Sélectionner' : 'Choisissez d’abord le gouvernorat'"
+                [attr.aria-invalid]="!!shown('city')" />
+              @if (shown('city'); as m) { <p class="reg-error">{{ m }}</p> }
+            </div>
+          } @else {
+            <div class="reg-field">
+              <label for="reg-region">Région <span class="req" aria-hidden="true">*</span></label>
+              <input id="reg-region" name="governorate" maxlength="100" placeholder="Région, province, état"
+                [ngModel]="app().governorate" (ngModelChange)="set('governorate', $event)"
+                (blur)="touch('governorate')" [attr.aria-invalid]="!!shown('governorate')" />
+              @if (shown('governorate'); as m) { <p class="reg-error">{{ m }}</p> }
+            </div>
+            <div class="reg-field">
+              <label for="reg-city-text">Ville <span class="req" aria-hidden="true">*</span></label>
+              <input id="reg-city-text" name="city" maxlength="100" placeholder="Ville" [ngModel]="app().city"
+                (ngModelChange)="set('city', $event)" (blur)="touch('city')" [attr.aria-invalid]="!!shown('city')" />
+              @if (shown('city'); as m) { <p class="reg-error">{{ m }}</p> }
+            </div>
+          }
+          <div class="reg-field reg-span-3">
+            <label for="reg-address">Adresse <span class="req" aria-hidden="true">*</span></label>
+            <input id="reg-address" name="addressLine" autocomplete="street-address" maxlength="250"
+              placeholder="Rue, numéro, code postal…" [ngModel]="app().addressLine"
+              (ngModelChange)="set('addressLine', $event)" (blur)="touch('addressLine')"
+              [attr.aria-invalid]="!!shown('addressLine')" />
+            @if (shown('addressLine'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+        </div>
+      </section>
+
+      <!-- Bac -->
+      <section class="reg-card" aria-labelledby="reg-s5">
+        <h2 id="reg-s5"><span class="reg-dot" aria-hidden="true"></span>Bac <span class="req" aria-hidden="true">*</span></h2>
+        <div class="reg-grid">
+          <div class="reg-field" (focusout)="touch('baccalaureateCountry')">
+            <label for="reg-bac-country">Pays <span class="req" aria-hidden="true">*</span></label>
+            <edu-combobox inputId="reg-bac-country" [options]="countries" [value]="app().baccalaureateCountry"
+              (valueChange)="set('baccalaureateCountry', $event)" allLabel="Rechercher un pays"
+              [attr.aria-invalid]="!!shown('baccalaureateCountry')" />
+            @if (shown('baccalaureateCountry'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+          <div class="reg-field">
+            <label for="reg-bac-year">Année <span class="req" aria-hidden="true">*</span></label>
+            <input id="reg-bac-year" name="baccalaureateYear" inputmode="numeric" maxlength="4" placeholder="Ex : 2022"
+              [ngModel]="app().baccalaureateYear" (ngModelChange)="set('baccalaureateYear', $event)"
+              (blur)="touch('baccalaureateYear')" [attr.aria-invalid]="!!shown('baccalaureateYear')" />
+            @if (shown('baccalaureateYear'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+          <div class="reg-field">
+            <label for="reg-bac-section">Section bac <span class="req" aria-hidden="true">*</span></label>
+            <select id="reg-bac-section" name="baccalaureateSection" [ngModel]="app().baccalaureateSection"
+              (ngModelChange)="set('baccalaureateSection', $event)" (blur)="touch('baccalaureateSection')"
+              [attr.aria-invalid]="!!shown('baccalaureateSection')">
+              <option value="">Sélectionner</option>
+              @for (s of bacSections; track s) { <option [value]="s">{{ s }}</option> }
+            </select>
+            @if (shown('baccalaureateSection'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+        </div>
+      </section>
+
+      <!-- Dernière étude académique -->
+      <section class="reg-card" aria-labelledby="reg-s6">
+        <h2 id="reg-s6">
+          <span class="reg-dot" aria-hidden="true"></span>Dernière étude académique <small>(optionnel)</small>
+        </h2>
+        <div class="reg-grid">
+          <div class="reg-field">
+            <label for="reg-ls-country">Pays</label>
+            <edu-combobox inputId="reg-ls-country" [options]="countries" [value]="app().lastStudyCountry"
+              (valueChange)="set('lastStudyCountry', $event)" allLabel="Rechercher un pays" />
+          </div>
+          <div class="reg-field">
+            <label for="reg-ls-inst">Établissement</label>
+            @if (lastStudyInTunisia()) {
+              <edu-combobox inputId="reg-ls-inst" [options]="institutions" [value]="app().lastStudyInstitution"
+                (valueChange)="set('lastStudyInstitution', $event)" allLabel="Rechercher un établissement" />
+            } @else {
+              <input id="reg-ls-inst" name="lastStudyInstitution" maxlength="200" placeholder="Nom de l’établissement"
+                [ngModel]="app().lastStudyInstitution" (ngModelChange)="set('lastStudyInstitution', $event)" />
+            }
+          </div>
+          <div class="reg-field">
+            <label for="reg-ls-diploma">Diplôme</label>
+            <input id="reg-ls-diploma" name="lastStudyDiploma" maxlength="200" placeholder="Ex : Licence, BTS…"
+              [ngModel]="app().lastStudyDiploma" (ngModelChange)="set('lastStudyDiploma', $event)" />
+          </div>
+          <div class="reg-field">
+            <label for="reg-ls-spec">Spécialité</label>
+            <input id="reg-ls-spec" name="lastStudySpecialty" maxlength="200" placeholder="Ex : Informatique"
+              [ngModel]="app().lastStudySpecialty" (ngModelChange)="set('lastStudySpecialty', $event)" />
+          </div>
+          <div class="reg-field">
+            <label for="reg-ls-level">Niveau</label>
+            <input id="reg-ls-level" name="lastStudyLevel" maxlength="100" placeholder="Ex : Bac+3"
+              [ngModel]="app().lastStudyLevel" (ngModelChange)="set('lastStudyLevel', $event)" />
+          </div>
+          <div class="reg-field">
+            <label for="reg-ls-year">Année</label>
+            <input id="reg-ls-year" name="lastStudyYear" inputmode="numeric" maxlength="4" placeholder="Ex : 2024"
+              [ngModel]="app().lastStudyYear" (ngModelChange)="set('lastStudyYear', $event)"
+              (blur)="touch('lastStudyYear')" [attr.aria-invalid]="!!shown('lastStudyYear')" />
+            @if (shown('lastStudyYear'); as m) { <p class="reg-error">{{ m }}</p> }
+          </div>
+        </div>
+      </section>
+
+      <!-- Robots fill every field; people never see this one. -->
+      <div class="reg-trap" aria-hidden="true">
+        <label for="reg-website">Site web</label>
+        <input id="reg-website" name="website" tabindex="-1" autocomplete="off" [ngModel]="app().website"
+          (ngModelChange)="set('website', $event)" />
+      </div>
+
+      <section class="reg-card reg-consent">
+        <label class="reg-check">
+          <input type="checkbox" name="consent" [ngModel]="app().consent" (ngModelChange)="set('consent', $event)"
+            (blur)="touch('consent')" [attr.aria-invalid]="!!shown('consent')" />
+          <span>
+            J’autorise <strong>{{ form()!.establishmentName }}</strong> à utiliser mes données et j’ai lu le
+            <a href="reglement-interieur.pdf" target="_blank" rel="noopener">Règlement intérieur</a> et je le confirme.
+          </span>
+        </label>
+        @if (shown('consent'); as m) { <p class="reg-error">{{ m }}</p> }
+      </section>
+
+      @if (sendError()) {
+        <p class="reg-alert" role="alert"><edu-icon name="alert" />{{ sendError() }}</p>
+      }
+      @if (triedToSend() && errorCount() > 0) {
+        <p class="reg-alert" role="alert">
+          <edu-icon name="alert" />{{ errorCount() }} champ{{ errorCount() > 1 ? 's' : '' }} à corriger.
+        </p>
+      }
+      <div class="reg-actions">
+        <button type="submit" class="btn" [disabled]="sending()">
+          {{ sending() ? 'Envoi…' : 'Envoyer ma préinscription' }}
+        </button>
+      </div>
+    </form>
+  }
+</div>

@@ -1,0 +1,243 @@
+// Préinscription: a public page without the portal's menu, one column of cards like the paper form.
+:host {
+  display: block;
+  min-height: 100dvh;
+  background: var(--edu-bg);
+  color: var(--edu-text);
+}
+
+.reg {
+  max-width: 920px;
+  margin-inline: auto;
+  padding: var(--edu-space-6) var(--edu-space-4) var(--edu-space-8);
+}
+
+.reg-head {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-3);
+  margin-block-end: var(--edu-space-5);
+
+  img {
+    padding: 4px;
+    border-radius: var(--edu-radius);
+    background: var(--edu-logo-plate);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: var(--edu-text-xl);
+    text-wrap: balance;
+  }
+}
+
+.reg-school {
+  margin: 0;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+  font-weight: 600;
+}
+
+.reg-form {
+  display: grid;
+  gap: var(--edu-space-4);
+}
+
+.reg-card {
+  padding: var(--edu-space-5) var(--edu-space-6) var(--edu-space-6);
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius-lg);
+  background: var(--edu-surface);
+  box-shadow: var(--edu-shadow-1);
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--edu-space-2);
+    margin: 0 0 var(--edu-space-4);
+    font-size: var(--edu-text-md);
+    font-weight: 700;
+
+    small {
+      color: var(--edu-muted);
+      font-size: var(--edu-text-xs);
+      font-weight: 400;
+    }
+  }
+}
+
+.reg-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--edu-violet);
+  box-shadow: 0 0 0 3px var(--edu-violet-soft);
+}
+
+.reg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--edu-space-4);
+}
+
+.reg-span-3 {
+  grid-column: 1 / -1;
+}
+
+.reg-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--edu-space-1);
+
+  label {
+    color: var(--edu-text);
+    font-size: var(--edu-text-xs);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  input,
+  select,
+  edu-combobox {
+    width: 100%;
+  }
+
+  input[readonly] {
+    background: var(--edu-surface-2);
+    color: var(--edu-muted);
+  }
+
+  [aria-invalid='true'] {
+    border-color: var(--edu-danger);
+  }
+}
+
+.req {
+  color: var(--edu-danger);
+}
+
+.reg-error {
+  margin: 0;
+  color: var(--edu-danger);
+  font-size: var(--edu-text-xs);
+}
+
+.reg-phone {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+
+  select {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+    background-color: var(--edu-surface-2);
+  }
+
+  input {
+    margin-inline-start: -1px;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+}
+
+.reg-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--edu-space-3);
+  cursor: pointer;
+  line-height: 1.5;
+
+  input {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex: none;
+    margin-block-start: 0.15rem;
+  }
+
+  a {
+    color: var(--edu-link);
+    font-weight: 600;
+  }
+}
+
+.reg-consent {
+  padding-block: var(--edu-space-4);
+}
+
+.reg-trap {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.reg-alert {
+  display: flex;
+  align-items: center;
+  gap: var(--edu-space-2);
+  margin: 0;
+  padding: var(--edu-space-3) var(--edu-space-4);
+  border: 1px solid var(--edu-danger);
+  border-radius: var(--edu-radius);
+  background: var(--edu-danger-soft);
+  color: var(--edu-danger);
+}
+
+.reg-actions {
+  display: flex;
+  justify-content: flex-end;
+
+  .btn {
+    min-width: 14rem;
+    min-height: 2.75rem;
+    font-size: var(--edu-text-md);
+  }
+}
+
+.reg-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--edu-space-2);
+  padding-block: var(--edu-space-8);
+  text-align: center;
+
+  edu-icon {
+    width: 2rem;
+    height: 2rem;
+    color: var(--edu-muted);
+  }
+
+  h2 {
+    margin: 0;
+  }
+
+  p {
+    max-width: 60ch;
+    margin: 0;
+  }
+}
+
+.reg-done edu-icon {
+  color: var(--edu-success);
+}
+
+@media (width < 760px) {
+  .reg {
+    padding-inline: var(--edu-space-3);
+  }
+
+  .reg-card {
+    padding: var(--edu-space-4);
+  }
+
+  .reg-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reg-actions .btn {
+    width: 100%;
+  }
+}

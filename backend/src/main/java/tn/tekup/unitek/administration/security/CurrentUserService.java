@@ -81,6 +81,17 @@ class CurrentUserService implements CurrentUserProvider, TenantAccess {
     }
 
     @Override
+    public Optional<String> blockedReason() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof Jwt jwt)) {
+            return Optional.empty();
+        }
+        UserAccount account = TenantContext.callAsRoot(() -> tx.execute(status -> findOrCreate(jwt)));
+        return account.isActive() ? Optional.empty()
+                : Optional.of(account.getBlockedReason() == null ? "" : account.getBlockedReason());
+    }
+
+    @Override
     public Set<UUID> accessibleEstablishments(CurrentUser user) {
         if (user.administrative()) {
             return new LinkedHashSet<>(establishments.allEstablishmentIds());

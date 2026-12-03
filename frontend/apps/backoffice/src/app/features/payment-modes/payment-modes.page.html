@@ -1,0 +1,139 @@
+<div class="ax">
+  <header class="ax-head">
+    <div class="ax-head-text">
+      <span class="ax-eyebrow">Finances</span>
+      <h1>Modes de paiement</h1>
+      <p>Choisis à l’acceptation d’une préinscription, ils découpent les frais de l’étudiant en tranches.</p>
+    </div>
+    @if (session.can('PaymentMode', 'CREATE')) {
+      <div class="ax-head-actions">
+        <button type="button" class="ax-btn-primary" (click)="startEdit()">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.25"><path [attr.d]="icon.plus"></path></svg>
+          Nouveau mode
+        </button>
+      </div>
+    }
+  </header>
+
+  @if (error()) {
+    <p class="ax-banner ax-banner-bad" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="ax-banner ax-banner-ok" role="status">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke-width="3"><path [attr.d]="icon.check"></path></svg>
+      <span>{{ notice() }}</span>
+      <button type="button" class="ax-banner-close" aria-label="Fermer" (click)="notice.set(null)">
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke-width="2"><path [attr.d]="icon.close"></path></svg>
+      </button>
+    </p>
+  }
+
+  <section class="ax-table" aria-label="Modes de paiement">
+    <div class="ax-scroll">
+      <div class="ax-grid-wrap ax-fit">
+        <div class="ax-grid ax-heads" style="grid-template-columns: 64px minmax(180px, 1fr) 96px minmax(260px, 2fr) 84px 120px">
+          <span class="ax-head-cell"><span class="ax-sort-btn">Code</span></span>
+          <span class="ax-head-cell"><span class="ax-sort-btn">Libellé</span></span>
+          <span class="ax-head-cell"><span class="ax-sort-btn">Cette année</span></span>
+          <span class="ax-head-cell"><span class="ax-sort-btn">Tranches</span></span>
+          <span class="ax-head-cell"><span class="ax-sort-btn">État</span></span>
+          <span class="ax-head-actions-cell">Actions</span>
+        </div>
+        @if (modes() === null) {
+          <div class="ax-empty"><span class="ax-empty-hint">Chargement…</span></div>
+        } @else if (modes()!.length === 0) {
+          <div class="ax-empty">
+            <span class="ax-empty-title">Aucun mode de paiement</span>
+            <span class="ax-empty-hint">Créez-en un pour pouvoir accepter des préinscriptions.</span>
+          </div>
+        }
+        @for (m of modes() ?? []; track m.id) {
+          <div class="ax-row-wrap">
+            <div class="ax-grid ax-trow" style="grid-template-columns: 64px minmax(180px, 1fr) 96px minmax(260px, 2fr) 84px 120px">
+              <span class="tnum ax-num"><strong>{{ m.code }}</strong></span>
+              <span class="ax-who-text">
+                <strong>{{ m.label }}</strong>
+                <span class="ax-cell-text">{{ m.description }}</span>
+              </span>
+              <span class="tnum ax-cell-text">{{ m.percentThisYear }} %</span>
+              <span class="ax-cell-text" [title]="''">
+                @for (s of m.steps; track $index; let last = $last) {
+                  <span class="tnum">{{ s.percent }} %</span> {{ when(s) }}{{ last ? '' : ' · ' }}
+                }
+              </span>
+              <span><span class="ax-pill" [class.ax-pill-green]="m.active" [class.ax-pill-grey]="!m.active">{{ m.active ? 'Actif' : 'Inactif' }}</span></span>
+              <span class="ax-actions">
+                @if (session.can('PaymentMode', 'WRITE')) {
+                  <button type="button" class="ax-icon-btn" title="Modifier" [attr.aria-label]="'Modifier ' + m.code" (click)="startEdit(m)">
+                    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.edit"></path></svg>
+                  </button>
+                  <button type="button" class="ax-icon-btn" [title]="m.active ? 'Désactiver' : 'Activer'" [attr.aria-label]="(m.active ? 'Désactiver ' : 'Activer ') + m.code" (click)="toggleActive(m)">
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="m.active ? icon.lock : icon.unlock"></path></svg>
+                  </button>
+                }
+                @if (session.can('PaymentMode', 'DELETE')) {
+                  <button type="button" class="ax-icon-btn row-refuse" title="Supprimer" [attr.aria-label]="'Supprimer ' + m.code" (click)="remove(m)">
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.trash"></path></svg>
+                  </button>
+                }
+              </span>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+</div>
+
+<edu-modal icon="wallet" size="wide" [title]="editTitle()" [open]="!!editing()" (openChange)="!$event && editing.set(null)">
+  <form class="form" id="pm-form" (ngSubmit)="save()">
+    <div class="field"><label for="pm-code">Code</label><input id="pm-code" name="code" maxlength="20" [(ngModel)]="code" placeholder="M4" /></div>
+    <div class="field"><label for="pm-label">Libellé</label><input id="pm-label" name="label" maxlength="200" [(ngModel)]="label" placeholder="50 % + reste après diplôme" /></div>
+    <div class="field" style="grid-column: 1 / -1">
+      <label for="pm-desc">Description</label>
+      <input id="pm-desc" name="description" maxlength="1000" [(ngModel)]="description" />
+    </div>
+  </form>
+  <div class="pm-steps" role="group" aria-label="Tranches">
+    @for (s of steps(); track $index; let i = $index) {
+      <div class="pm-step">
+        <span class="pm-step-n">{{ i + 1 }}</span>
+        <div class="field">
+          <label [for]="'pm-p' + i">Part (%)</label>
+          <input [id]="'pm-p' + i" type="number" min="0.01" max="100" step="0.01" [ngModel]="s.percent" (ngModelChange)="setStep(i, { percent: $event })" />
+        </div>
+        <div class="field">
+          <label [for]="'pm-k' + i">Échéance</label>
+          <select [id]="'pm-k' + i" [ngModel]="s.afterGraduation ? 'after' : 'year'" (ngModelChange)="setStep(i, { afterGraduation: $event === 'after', monthsAfterGraduation: $event === 'after' ? (s.monthsAfterGraduation ?? 12) : null })">
+            <option value="year">Pendant l’année</option>
+            <option value="after">Après le diplôme</option>
+          </select>
+        </div>
+        <div class="field pm-step-when">
+          @if (s.afterGraduation) {
+            <label [for]="'pm-m' + i">Mois après le diplôme</label>
+            <input [id]="'pm-m' + i" type="number" min="0" max="120" [ngModel]="s.monthsAfterGraduation" (ngModelChange)="setStep(i, { monthsAfterGraduation: $event })" />
+          } @else {
+            <label [for]="'pm-d' + i">Jour et mois</label>
+            <span style="display: flex; gap: 6px">
+              <input [id]="'pm-d' + i" type="number" min="1" max="31" style="width: 4.5rem" aria-label="Jour" [ngModel]="s.dueDay" (ngModelChange)="setStep(i, { dueDay: $event })" />
+              <select aria-label="Mois" [ngModel]="s.dueMonth" (ngModelChange)="setStep(i, { dueMonth: +$event })">
+                @for (mo of months; track $index) { <option [ngValue]="$index + 1">{{ mo }}</option> }
+              </select>
+            </span>
+          }
+        </div>
+        <button type="button" class="btn btn-ghost" [attr.aria-label]="'Retirer la tranche ' + (i + 1)" (click)="removeStep(i)" [disabled]="steps().length === 1">✕</button>
+      </div>
+    }
+  </div>
+  <p class="pm-total" [class.bad]="stepTotal() !== 100">Total : {{ stepTotal() }} % {{ stepTotal() === 100 ? '' : '(doit faire 100 %)' }}</p>
+  <button type="button" class="btn btn-secondary btn-sm" (click)="addStep()">Ajouter une tranche</button>
+  @if (formError()) {
+    <p class="edu-error" role="alert">{{ formError() }}</p>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="editing.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="pm-form">Enregistrer</button>
+  </div>
+</edu-modal>

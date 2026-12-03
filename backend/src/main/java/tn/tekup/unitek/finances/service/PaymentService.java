@@ -117,6 +117,9 @@ public class PaymentService {
         if (installment.getStatus() == InstallmentStatus.PAID) {
             throw new BusinessRuleException("reminder.paid", "This installment is already paid.");
         }
+        if (installment.isDeferred()) {
+            throw new BusinessRuleException("reminder.deferred", "This installment is due after the diploma.");
+        }
         PaymentReminder reminder = new PaymentReminder();
         reminder.setInstallment(installment);
         reminder.setReminderLevel(installment.getReminders().size() + 1);
