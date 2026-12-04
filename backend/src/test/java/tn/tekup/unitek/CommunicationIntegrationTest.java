@@ -157,6 +157,24 @@ class CommunicationIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void theAdministrationWritesByNiveauSpecialiteAndClass() throws Exception {
+        mvc.perform(get("/api/me/recipients").with(as("scolarite.agent")))
+                .andExpect(jsonPath("$.tabs[*].sections[*].title", hasItem("Par spécialité")))
+                .andExpect(jsonPath("$.tabs[*].sections[*].items[*].key", hasItem("etu:yr:ING-5")))
+                .andExpect(jsonPath("$.tabs[*].sections[*].items[*].key", hasItem("ens:yr:ING-5")))
+                .andExpect(jsonPath("$.tabs[*].sections[*].items[*].key", hasItem("ens:cls:" + demoClassId())))
+                .andExpect(jsonPath("$.tabs[*].sections[*].items[*].key", hasItem("ens:lvl:" + demoStudyLevelId())));
+
+        mvc.perform(post("/api/me/mail").with(as("scolarite.agent")).contentType(MediaType.APPLICATION_JSON)
+                        .content(mail("Forum des entreprises ING-5", "[\"etu:yr:ING-5\", \"ens:yr:ING-5\"]")))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/me/mail").with(as("student.demo")).param("box", "in"))
+                .andExpect(jsonPath("$[*].subject", hasItem("Forum des entreprises ING-5")));
+        mvc.perform(get("/api/me/mail").with(as("teacher.demo")).param("box", "in"))
+                .andExpect(jsonPath("$[*].subject", hasItem("Forum des entreprises ING-5")));
+    }
+
+    @Test
     void aStudentWritesToTheAdministrationWhoReplies() throws Exception {
         mvc.perform(get("/api/me/recipients").with(as("student.demo")))
                 .andExpect(jsonPath("$.tabs[*].label", hasItem("Mes enseignants")))

@@ -40,7 +40,7 @@
           </div>
           <a class="mx-muted mx-inline" [href]="d.videoUrl" target="_blank" rel="noopener"><edu-icon name="video" />Ouvrir sur YouTube</a>
         }
-        @if (d.attachment; as f) {
+        @for (f of d.attachments; track f.id) {
           <div class="mx-file">
             <span [class]="'mx-ft ' + tone(f)" aria-hidden="true">{{ tag(f) }}</span>
             <span class="mx-file-text"><strong>{{ f.name }}</strong><span>{{ fileMeta(f) }}</span></span>
@@ -83,8 +83,10 @@
                   @if (n.videoUrl) {
                     <span class="mx-inline mx-red"><edu-icon name="video" />Vidéo</span>
                   }
-                  @if (n.attachment) {
-                    <span class="mx-inline"><edu-icon name="paperclip" />Pièce jointe</span>
+                  @if (n.attachments.length) {
+                    <span class="mx-inline"
+                      ><edu-icon name="paperclip" />{{ n.attachments.length > 1 ? n.attachments.length + ' pièces jointes' : 'Pièce jointe' }}</span
+                    >
                   }
                 </span>
               </span>

@@ -18,7 +18,6 @@ export class App {
     { label: 'Stages encadrés', link: '/stages', icon: 'briefcase' },
     { label: 'États de réalisation', link: '/etats', icon: 'clipboard' },
     { label: 'Mes honoraires', link: '/honoraires', icon: 'wallet' },
-    { label: 'Messagerie', link: '/messages', icon: 'message' },
     { label: 'Actualités', link: '/actualites', icon: 'megaphone' },
     { label: 'Vie du campus', link: '/vie-campus', icon: 'coffee' },
     { label: 'Mon profil', link: '/profil', icon: 'user' },

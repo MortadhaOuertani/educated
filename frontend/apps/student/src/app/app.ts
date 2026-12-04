@@ -20,7 +20,6 @@ export class App {
     { label: 'Mon stage', link: '/stage', icon: 'briefcase' },
     { label: 'Demandes de documents', link: '/demandes', icon: 'file' },
     { label: 'Paiements', link: '/paiements', icon: 'wallet' },
-    { label: 'Messagerie', link: '/messages', icon: 'message' },
     { label: 'Actualités', link: '/actualites', icon: 'megaphone' },
     { label: 'Dossier d’admission', link: '/admission', icon: 'upload' },
     { label: 'Vie du campus', link: '/vie-campus', icon: 'coffee' },

@@ -92,7 +92,7 @@
             <span class="mx-file-text"><strong>Vidéo YouTube</strong><span>{{ r.videoUrl }}</span></span>
           </a>
         }
-        @if (r.attachment; as f) {
+        @for (f of r.attachments; track f.id) {
           <div class="mx-file">
             <span [class]="'mx-ft ' + tone(f)" aria-hidden="true">{{ tag(f) }}</span>
             <span class="mx-file-text"><strong>{{ f.name }}</strong><span>{{ fileMeta(f) }}</span></span>

@@ -35,10 +35,10 @@ class NewsController {
 
     record NewsRequest(@Size(max = 255) String title, String body, List<String> targets, LocalDate startDate,
             LocalDate endDate, @Size(max = 500) String videoUrl, @Size(max = 140) String notificationText,
-            boolean notifyRecipients, UUID coverImageFileId, UUID attachmentFileId, boolean publish) {
+            boolean notifyRecipients, UUID coverImageFileId, List<UUID> fileIds, boolean publish) {
         NewsData data() {
             return new NewsData(title, body, targets, startDate, endDate, videoUrl, notificationText, notifyRecipients,
-                    coverImageFileId, attachmentFileId);
+                    coverImageFileId, fileIds);
         }
     }
 

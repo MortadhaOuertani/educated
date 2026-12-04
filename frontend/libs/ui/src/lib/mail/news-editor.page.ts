@@ -187,7 +187,7 @@ export class NewsEditorPage {
       notificationText: this.notifText(),
       notifyRecipients: this.notify(),
       coverImageFileId: this.cover()?.id ?? null,
-      attachmentFileId: this.attachment()[0]?.id ?? null,
+      fileIds: this.attachment().map((f) => f.id),
       publish,
     };
     const id = this.id();
@@ -254,7 +254,7 @@ export class NewsEditorPage {
     this.notify.set(n.notifyRecipients);
     this.notifText.set(n.notificationText ?? '');
     this.cover.set(n.coverImageFileId && n.coverUrl ? { id: n.coverImageFileId, url: n.coverUrl, name: 'Image' } : null);
-    this.attachment.set(n.attachment ? [n.attachment] : []);
+    this.attachment.set(n.attachments);
     this.wasPublished.set(n.status === 'PUBLISHED');
   }
 }

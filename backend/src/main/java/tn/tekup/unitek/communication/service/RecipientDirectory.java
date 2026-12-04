@@ -24,11 +24,15 @@ import tn.tekup.unitek.shared.web.BusinessRuleException;
 
 /**
  * Who can receive a message or an actualité, and from whom. A target is a group or a person of the current year:
- * "staff:all", "staff:{userId}", "ens:all", "ens:lvl:{levelId}", "ens:mine" (a student's teachers),
- * "ens:{teacherId}", "etu:all", "etu:lvl:{levelId}", "etu:cls:{classId}", "etu:{studentId}".
+ * "staff:all", "staff:{userId}", "ens:all", "ens:yr:{year}", "ens:lvl:{levelId}", "ens:cls:{classId}",
+ * "ens:mine" (a student's teachers), "ens:{teacherId}", "etu:all", "etu:yr:{year}", "etu:lvl:{levelId}",
+ * "etu:cls:{classId}", "etu:{studentId}".
+ * <p>
+ * A study level is one specialty of one year (ING-5-S-GLSI): it is the "spécialité". The "niveau" is the year
+ * across specialties (ING-5), read from the start of the level codes.
  * <ul>
- * <li>The administration writes to the staff, the teachers (all, by level, one) and the students (all, by level,
- * by class, one); its actualités go to groups, levels, classes or chosen students.</li>
+ * <li>The administration writes to the staff (all, one), the teachers (all, by niveau, spécialité or class, one)
+ * and the students (all, by niveau, spécialité or class, one); its actualités go to the same groups.</li>
  * <li>A teacher writes to the administration, the other teachers and the students of their own classes; their
  * actualités only go to their classes or students of them.</li>
  * <li>A student writes to the administration and their own teachers, never to other students, and publishes no
@@ -87,6 +91,12 @@ public class RecipientDirectory {
         return accounts.findAccount(userId).map(a -> roleOf(a.personType())).orElse("adm");
     }
 
+    /** The niveau of a study level code: "ING-5-S-GLSI" gives "ING-5" (the code itself when it has no year). */
+    static String yearOf(String levelCode) {
+        String[] parts = levelCode.split("-");
+        return parts.length >= 2 ? parts[0] + "-" + parts[1] : levelCode;
+    }
+
     public static String roleOf(PersonType type) {
         if (type == PersonType.STUDENT) {
             return "etu";
@@ -105,6 +115,7 @@ public class RecipientDirectory {
         private final List<String> studentKeys = new ArrayList<>();
         private final List<SchoolClassInfo> classes = new ArrayList<>();
         private final Map<UUID, String> levels = new LinkedHashMap<>();
+        private final Map<String, Set<UUID>> years = new LinkedHashMap<>();
         private final Set<UUID> myClassIds = new LinkedHashSet<>();
         private final Set<String> myTeacherKeys = new LinkedHashSet<>();
 
@@ -171,6 +182,12 @@ public class RecipientDirectory {
                 }
             }
             group("etu:all", "Tous les étudiants", studentKeys);
+            levels.forEach((id, code) -> years.computeIfAbsent(yearOf(code), k -> new LinkedHashSet<>()).add(id));
+            years.forEach((niveau, levelIds) -> {
+                Set<String> keys = new LinkedHashSet<>();
+                levelIds.forEach(id -> keys.addAll(studentsOfLevel.getOrDefault(id, Set.of())));
+                group("etu:yr:" + niveau, "Étudiants · " + niveau, keys);
+            });
             levels.forEach((id, code) -> group("etu:lvl:" + id, "Étudiants · " + code,
                     studentsOfLevel.getOrDefault(id, Set.of())));
 
@@ -182,17 +199,12 @@ public class RecipientDirectory {
                 teacherKeys.add(key);
             }
             group("ens:all", "Tous les enseignants", teacherKeys);
-            levels.forEach((levelId, code) -> {
-                List<String> keys = new ArrayList<>();
-                classesOfTeacher.forEach((teacherId, classIds) -> {
-                    boolean teachesLevel = classes.stream()
-                            .anyMatch(c -> classIds.contains(c.id()) && levelId.equals(c.studyLevelId()));
-                    if (teachesLevel && people.containsKey("ens:" + teacherId)) {
-                        keys.add("ens:" + teacherId);
-                    }
-                });
-                group("ens:lvl:" + levelId, "Enseignants · " + code, keys);
-            });
+            years.forEach((niveau, levelIds) -> group("ens:yr:" + niveau, "Enseignants · " + niveau,
+                    teachersOf(classesOfTeacher, c -> levelIds.contains(c.studyLevelId()))));
+            levels.forEach((levelId, code) -> group("ens:lvl:" + levelId, "Enseignants · " + code,
+                    teachersOf(classesOfTeacher, c -> levelId.equals(c.studyLevelId()))));
+            classes.forEach(c -> group("ens:cls:" + c.id(), "Enseignants · " + c.code(),
+                    teachersOf(classesOfTeacher, other -> other.id().equals(c.id()))));
 
             if (me.is(PersonType.TEACHER)) {
                 myClassIds.addAll(classesOfTeacher.getOrDefault(me.personId(), Set.of()));
@@ -208,6 +220,19 @@ public class RecipientDirectory {
                 });
                 group("ens:mine", "Tous mes enseignants", myTeacherKeys);
             }
+        }
+
+        /** The teachers (with a person in the catalogue) of at least one class that matches. */
+        private List<String> teachersOf(Map<UUID, Set<UUID>> classesOfTeacher,
+                java.util.function.Predicate<SchoolClassInfo> matches) {
+            List<String> keys = new ArrayList<>();
+            classesOfTeacher.forEach((teacherId, classIds) -> {
+                boolean teaches = classes.stream().anyMatch(c -> classIds.contains(c.id()) && matches.test(c));
+                if (teaches && people.containsKey("ens:" + teacherId)) {
+                    keys.add("ens:" + teacherId);
+                }
+            });
+            return keys;
         }
 
         private void group(String key, String label, Collection<String> members) {
@@ -324,20 +349,21 @@ public class RecipientDirectory {
                 return new Picker(news ? "Uniquement vos classes et leurs étudiants"
                         : "Administration, enseignants et étudiants de vos classes", tabs);
             }
-            List<String> allClasses = classes.stream().map(c -> "etu:cls:" + c.id()).toList();
+            List<String> classIds = classes.stream().map(c -> c.id().toString()).toList();
+            List<String> yearCodes = List.copyOf(years.keySet());
             List<Section> staff = new ArrayList<>(List.of(chips("Groupe", List.of("staff:all"))));
             List<Section> ens = new ArrayList<>(List.of(chips("Groupe", List.of("ens:all")),
-                    chips("Par niveau", levelIds.stream().map(id -> "ens:lvl:" + id).toList())));
+                    chips("Par niveau", prefixed("ens:yr:", yearCodes)),
+                    chips("Par spécialité", prefixed("ens:lvl:", levelIds)),
+                    chips("Par classe", prefixed("ens:cls:", classIds))));
             List<Section> etu = new ArrayList<>(List.of(chips("Groupe", List.of("etu:all")),
-                    chips("Par niveau", levelIds.stream().map(id -> "etu:lvl:" + id).toList()),
-                    chips("Par classe", allClasses)));
-            if (news) {
-                etu.add(search("Des étudiants précis", "Nom ou classe", studentKeys));
-            } else {
-                staff.add(search("Un membre du personnel", "Nom ou service", without(staffKeys)));
-                ens.add(search("Un enseignant", "Nom ou matière", teacherKeys));
-                etu.add(search("Un étudiant", "Nom ou classe", studentKeys));
-            }
+                    chips("Par niveau", prefixed("etu:yr:", yearCodes)),
+                    chips("Par spécialité", prefixed("etu:lvl:", levelIds)),
+                    chips("Par classe", prefixed("etu:cls:", classIds))));
+            staff.add(search(news ? "Des membres du personnel" : "Un membre du personnel", "Nom ou service",
+                    without(staffKeys)));
+            ens.add(search(news ? "Des enseignants précis" : "Un enseignant", "Nom ou matière", teacherKeys));
+            etu.add(search(news ? "Des étudiants précis" : "Un étudiant", "Nom ou classe", studentKeys));
             tabs.add(new Tab("staff", "Personnel", staff));
             tabs.add(new Tab("ens", "Enseignants", ens));
             tabs.add(new Tab("etu", "Étudiants", etu));
@@ -359,6 +385,10 @@ public class RecipientDirectory {
                 }
             }
             return clean;
+        }
+
+        private static List<String> prefixed(String prefix, List<String> ids) {
+            return ids.stream().map(id -> prefix + id).toList();
         }
 
         private List<String> without(List<String> keys) {

@@ -430,13 +430,11 @@ export const appRoutes: Route[] = [
   {
     path: 'messages',
     component: MailboxPage,
-    data: { commTabs: true },
     title: 'Messagerie',
   },
   {
     path: 'messages/nouveau',
     component: ComposePage,
-    data: { commTabs: true },
     title: 'Nouveau message',
   },
   {

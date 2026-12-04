@@ -1,3 +1,5 @@
+import { Routes } from '@angular/router';
+
 export interface NotificationItem {
   id: string;
   type: string;
@@ -5,8 +7,76 @@ export interface NotificationItem {
   body: string | null;
   /** The screen it opens in this app ("/etats?mois=2026-11"), if any. */
   link?: string | null;
+  targetType?: string | null;
+  targetId?: string | null;
   createdAt: string;
   readAt: string | null;
+}
+
+/**
+ * Pages a notification can open when it has no link of its own, by kind and by target: the first one this
+ * portal has wins (an absence opens "/absences" for a student, "/seances" for a teacher, "/assiduite" for staff).
+ */
+const PAGES_BY_TARGET: Record<string, string[]> = {
+  Installment: ['/paiements', '/echeances-retard', '/finances'],
+  Payment: ['/paiements', '/finances'],
+  TeacherPayment: ['/honoraires', '/paiement-enseignants'],
+  TeacherStatement: ['/etats', '/honoraires/etats'],
+  TeacherStatementAnswer: ['/etats', '/honoraires/etats'],
+  ExamSession: ['/notes', '/seances', '/calendrier-examens'],
+  ReportCard: ['/notes', '/bulletins'],
+  GradeGrid: ['/notes', '/saisie-notes'],
+  Session: ['/emploi-du-temps', '/seances', '/emplois-du-temps'],
+  Internship: ['/stage', '/stages'],
+};
+
+const PAGES_BY_TYPE: Record<string, string[]> = {
+  MESSAGE: ['/messages'],
+  DISCUSSION: ['/messages'],
+  NEWS: ['/actualites'],
+  ABSENCE: ['/absences', '/seances', '/assiduite'],
+  CALL: ['/seances', '/feuilles-appel'],
+  GRADE: ['/notes', '/saisie-notes'],
+  INTERNSHIP: ['/stage', '/stages'],
+  INVIGILATION: ['/seances', '/calendrier-examens'],
+  DOCUMENT: ['/demandes'],
+  REQUEST: ['/demandes'],
+};
+
+/** The fixed pages of a portal ("/notes", "/honoraires/etats"), from its routes; pages with a parameter are left out. */
+export function portalPages(routes: Routes, parent = ''): Set<string> {
+  const pages = new Set<string>();
+  for (const route of routes) {
+    const path = route.path ?? '';
+    if (path.includes(':') || path.includes('*')) {
+      continue;
+    }
+    const full = path ? `${parent}/${path}` : parent;
+    pages.add(full || '/');
+    for (const child of portalPages(route.children ?? [], full)) {
+      pages.add(child);
+    }
+  }
+  return pages;
+}
+
+/** Where a notification leads in a portal whose top-level pages are `pages` ("/messages", "/notes"...); null if nowhere. */
+export function notificationLink(
+  n: { type: string; link?: string | null; targetType?: string | null; targetId?: string | null },
+  pages: ReadonlySet<string>,
+): string | null {
+  if (n.link) {
+    return n.link;
+  }
+  if ((n.type === 'MESSAGE' || n.targetType === 'Message') && n.targetId && pages.has('/messages')) {
+    return `/messages?open=${n.targetId}`;
+  }
+  // The kind decides (an absence opens the absences, not the timetable of its session), except for a request,
+  // whose target says what it is about (a payment, a statement...).
+  const byTarget = PAGES_BY_TARGET[n.targetType ?? ''] ?? [];
+  const byType = PAGES_BY_TYPE[n.type] ?? [];
+  const candidates = n.type === 'REQUEST' ? [...byTarget, ...byType] : [...byType, ...byTarget];
+  return candidates.find((page) => pages.has(page)) ?? null;
 }
 
 export interface NewsItem {

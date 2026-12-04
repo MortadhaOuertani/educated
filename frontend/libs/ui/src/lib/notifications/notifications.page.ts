@@ -1,18 +1,29 @@
 import { DatePipe, KeyValuePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ApiService, LiveService, errorMessage } from '@edu/core';
-import { NOTIFICATION_TYPE, NewsItem, NotificationItem, Preference, isShown } from './notifications.model';
+import {
+  NOTIFICATION_TYPE,
+  NewsItem,
+  NotificationItem,
+  Preference,
+  isShown,
+  notificationLink,
+  portalPages,
+} from './notifications.model';
 
 /** Notifications, news and the choice of which notifications to receive, the same in the three portals. */
 @Component({
   selector: 'edu-notifications-page',
-  imports: [DatePipe, KeyValuePipe, RouterLink],
+  imports: [DatePipe, KeyValuePipe],
   templateUrl: './notifications.page.html',
 })
 export class NotificationsPage {
   private readonly api = inject(ApiService);
+  /** This portal's pages, to open a notification without a link of its own on the right one. */
+  private readonly router = inject(Router);
+  private readonly pages = portalPages(this.router.config);
 
   protected readonly typeLabel = NOTIFICATION_TYPE;
   protected readonly notifications = signal<NotificationItem[]>([]);
@@ -26,12 +37,29 @@ export class NotificationsPage {
   /** Keeps the label map in its written order in the template (KeyValuePipe sorts by key otherwise). */
   protected readonly keepOrder = () => 0;
 
+  /** Where a notification leads in this portal, or null. */
+  protected linkOf(n: NotificationItem): string | null {
+    return notificationLink(n, this.pages);
+  }
+
+  /** Opens the notification's page (its link may carry a query, "/etats?mois=2026-11"), marking it read. */
+  protected open(event: Event, n: NotificationItem, link: string): void {
+    event.preventDefault();
+    if (!n.readAt) {
+      this.markRead(n);
+    }
+    void this.router.navigateByUrl(link);
+  }
+
   constructor() {
     // A notification created while the page is open appears at the top, without reloading.
     inject(LiveService)
       .notifications.pipe(takeUntilDestroyed())
-      .subscribe(({ id, type, title, body, createdAt }) =>
-        this.notifications.update((list) => [{ id, type, title, body, createdAt, readAt: null }, ...list]),
+      .subscribe(({ id, type, title, body, link, targetType, targetId, createdAt }) =>
+        this.notifications.update((list) => [
+          { id, type, title, body, link, targetType, targetId, createdAt, readAt: null },
+          ...list,
+        ]),
       );
     this.load();
     this.api.get<NewsItem[]>('/me/news').subscribe({

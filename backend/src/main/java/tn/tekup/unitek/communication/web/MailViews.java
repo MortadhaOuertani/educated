@@ -72,13 +72,13 @@ class MailViews {
 
     NewsDto news(News n, Catalogue catalogue, UUID me, LocalDate today) {
         UUID author = n.getCreatedByUserId();
-        FileView attachment = n.getAttachments().stream().findFirst().map(NewsAttachment::getFileId).map(files::view)
-                .orElse(null);
+        List<FileView> attachments = n.getAttachments().stream().map(NewsAttachment::getFileId).map(files::view)
+                .toList();
         News next = n.getRepublishedAsId() == null ? null : news.findById(n.getRepublishedAsId()).orElse(null);
         return new NewsDto(n.getId(), n.getRecordNumber(), n.getTitle(), n.getBody(), n.getStatus().name(),
                 n.stateOn(today).name(), n.getStartDate(), n.getEndDate(), n.getPublishedAt(), n.getNotifiedAt(),
                 n.isNotify(), n.getNotificationText(), n.getVideoUrl(), n.getCoverImageFileId(),
-                n.getCoverImageFileId() == null ? null : files.link(n.getCoverImageFileId()), attachment,
+                n.getCoverImageFileId() == null ? null : files.link(n.getCoverImageFileId()), attachments,
                 targets(n.getTargets(), catalogue), catalogue.members(n.getTargets()).size(),
                 author == null ? "Administration" : contacts.nameOf(author),
                 author == null ? "adm" : directory.roleOf(author), me.equals(author), n.getRepublishedAsId(),

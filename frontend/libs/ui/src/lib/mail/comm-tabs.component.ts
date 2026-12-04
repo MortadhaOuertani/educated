@@ -2,8 +2,8 @@ import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 
 /**
- * The tabs of the back-office Communication pages (Messagerie, Actualités, Historique), shown when the route says
- * so (data.commTabs); the portals of teachers and students have them in their menu instead.
+ * The tabs of the back-office Actualités pages (Actualités, Historique), shown when the route says so
+ * (data.commTabs). The messagerie is not among them: it opens from the messages icon of the top bar.
  */
 @Component({
   selector: 'edu-comm-tabs',

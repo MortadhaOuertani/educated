@@ -113,7 +113,7 @@ export interface Actualite {
   videoUrl: string | null;
   coverImageFileId: string | null;
   coverUrl: string | null;
-  attachment: FileView | null;
+  attachments: FileView[];
   targets: Target[];
   reach: number;
   authorName: string;

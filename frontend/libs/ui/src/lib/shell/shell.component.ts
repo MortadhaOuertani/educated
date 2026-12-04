@@ -27,7 +27,7 @@ import { ConfirmHostComponent } from '../confirm/confirm-host.component';
 import { IconComponent } from '../icon/icon.component';
 import { ThemeService } from '../theme/theme.service';
 import { MailItem } from '../mail/mail.model';
-import { NotificationItem } from '../notifications/notifications.model';
+import { NotificationItem, notificationLink, portalPages } from '../notifications/notifications.model';
 import { NavGroup, NavItem, bottomBarItems, groupOfUrl, initialsOf, timeAgo } from './shell.model';
 
 const HOME_ACTIVE: IsActiveMatchOptions = {
@@ -89,6 +89,8 @@ export class ShellComponent {
   });
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  /** This portal's pages, to send a notification without a link of its own to the right one. */
+  private readonly pages = portalPages(this.router.config);
   private readonly live = inject(LiveService);
 
   protected readonly menuOpen = signal(false);
@@ -313,15 +315,16 @@ export class ShellComponent {
   /** Opens what a notification is about (its link), marking it read. */
   protected openNotification(item: NotificationItem): void {
     this.readNotification(item);
-    if (item.link) {
+    const link = notificationLink(item, this.pages);
+    if (link) {
       this.notificationsMenu()?.nativeElement.hidePopover();
-      void this.router.navigateByUrl(item.link);
+      void this.router.navigateByUrl(link);
     }
   }
 
   /** A pop-up: its link, else the notifications page. */
   protected toastLink(toast: LiveNotification): string {
-    return toast.link ?? '/notifications';
+    return notificationLink(toast, this.pages) ?? '/notifications';
   }
 
   protected readNotification(item: NotificationItem): void {
@@ -363,6 +366,13 @@ export class ShellComponent {
 
   protected switchEstablishment(event: Event): void {
     void this.session.switchEstablishment((event.target as HTMLSelectElement).value);
+  }
+
+  /** Opens what a pop-up is about (its link may carry a query, "/messages?open=…"). */
+  protected openToast(event: Event, toast: LiveNotification): void {
+    event.preventDefault();
+    this.closeToast(toast.id);
+    void this.router.navigateByUrl(this.toastLink(toast));
   }
 
   protected closeToast(id: string): void {

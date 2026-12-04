@@ -307,11 +307,11 @@ const SCREENS: {
   },
   {
     group: 'Campus',
-    label: 'Communication',
-    link: '/messages',
+    label: 'Actualités',
+    link: '/communication',
     module: 'COMMUNICATION',
-    entityType: 'Message',
-    icon: 'message',
+    entityType: 'News',
+    icon: 'megaphone',
   },
   {
     group: 'Campus',

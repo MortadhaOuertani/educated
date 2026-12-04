@@ -354,7 +354,7 @@
       <div class="edu-toasts" aria-live="polite">
         @for (toast of toasts(); track toast.id) {
           <div class="edu-toast" role="status">
-            <a class="edu-toast-text" [routerLink]="toastLink(toast)" (click)="closeToast(toast.id)">
+            <a class="edu-toast-text" [href]="toastLink(toast)" (click)="openToast($event, toast)">
               <span class="edu-toast-title">{{ toast.title }}</span>
               @if (toast.body) {
                 <span class="edu-toast-body">{{ toast.body }}</span>

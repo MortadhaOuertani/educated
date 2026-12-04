@@ -34,7 +34,7 @@ import tn.tekup.unitek.shared.web.NotFoundException;
 public class NewsService {
 
     public record NewsData(String title, String body, List<String> targets, LocalDate startDate, LocalDate endDate,
-            String videoUrl, String notificationText, boolean notifyRecipients, UUID coverImageFileId, UUID attachmentFileId) {
+            String videoUrl, String notificationText, boolean notifyRecipients, UUID coverImageFileId, List<UUID> fileIds) {
     }
 
     private static final Pattern YOUTUBE = Pattern.compile(
@@ -248,9 +248,11 @@ public class NewsService {
         }
         item.setCoverImageFileId(data.coverImageFileId());
         item.getAttachments().clear();
-        if (data.attachmentFileId() != null) {
-            files.view(data.attachmentFileId());
-            attach(item, data.attachmentFileId());
+        if (data.fileIds() != null) {
+            for (UUID fileId : data.fileIds().stream().distinct().toList()) {
+                files.view(fileId);
+                attach(item, fileId);
+            }
         }
     }
 

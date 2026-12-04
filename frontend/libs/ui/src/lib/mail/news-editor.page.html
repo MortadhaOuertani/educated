@@ -95,8 +95,8 @@
             }
           </div>
           <div class="mx-field">
-            <span class="mx-label">Pièce jointe <span class="mx-muted">(facultatif)</span></span>
-            <edu-attachments [(files)]="attachment" [single]="true" [kinds]="['file']" />
+            <span class="mx-label">Pièces jointes <span class="mx-muted">(facultatif)</span></span>
+            <edu-attachments [(files)]="attachment" />
           </div>
         </section>
 
@@ -189,7 +189,10 @@
                 <span class="mx-tag mx-tag-red"><edu-icon name="video" />Vidéo</span>
               }
               @if (attachment().length) {
-                <span class="mx-tag"><edu-icon name="paperclip" />1 pièce jointe</span>
+                <span class="mx-tag"
+                  ><edu-icon name="paperclip" />{{ attachment().length }}
+                  {{ attachment().length > 1 ? 'pièces jointes' : 'pièce jointe' }}</span
+                >
               }
             </span>
           </div>

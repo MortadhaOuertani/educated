@@ -35,7 +35,7 @@ final class MailDtos {
     /** An actualité: state is DRAFT, SCHEDULED, LIVE or EXPIRED on the day it is read. */
     record NewsDto(UUID id, Long recordNumber, String title, String body, String status, String state,
             LocalDate startDate, LocalDate endDate, Instant publishedAt, Instant notifiedAt, boolean notifyRecipients,
-            String notificationText, String videoUrl, UUID coverImageFileId, String coverUrl, FileView attachment,
+            String notificationText, String videoUrl, UUID coverImageFileId, String coverUrl, List<FileView> attachments,
             List<TargetDto> targets, int reach, String authorName, String authorRole, boolean mine,
             UUID republishedAsId, LocalDate republishedFrom, LocalDate republishedTo) {
     }

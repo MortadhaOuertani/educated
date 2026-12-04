@@ -190,7 +190,7 @@
                   (input)="replyText.set($any($event.target).value)"
                   placeholder="Écrivez votre réponse…"
                 ></textarea>
-                <edu-attachments [(files)]="replyFiles" [kinds]="['file']" />
+                <edu-attachments [(files)]="replyFiles" />
                 <div class="mx-actions mx-end">
                   <button type="button" class="mx-btn-ghost" (click)="replyOpen.set(false)">Annuler</button>
                   <button type="submit" class="mx-btn-primary" [disabled]="!replyText().trim() || busy()"><edu-icon name="send" />Envoyer</button>
