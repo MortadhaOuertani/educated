@@ -4,10 +4,6 @@
   </div>
 </header>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-
 <form class="tt-form" (submit)="$event.preventDefault()" [attr.aria-label]="text.title">
   <div class="tt-grid">
     <div class="tt-field">

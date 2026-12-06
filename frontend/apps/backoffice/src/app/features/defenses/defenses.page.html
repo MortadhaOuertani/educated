@@ -2,396 +2,88 @@
   <div class="page-head-text">
     <h1>{{ title }}</h1>
   </div>
+  <div class="page-actions">
+    @switch (tab()) {
+      @case ('sessions') {
+        @if (session.can('DefenseSession', 'CREATE')) {
+          <button type="button" class="btn" (click)="openSession()"><edu-icon name="plus" />Nouvelle session</button>
+        }
+      }
+      @case ('juries') {
+        @if (session.can('Jury', 'CREATE')) {
+          <button type="button" class="btn" (click)="openJury()" [disabled]="sessions().length === 0">
+            <edu-icon name="plus" />Nouveau jury
+          </button>
+        }
+      }
+      @case ('defenses') {
+        @if (session.can('Defense', 'CREATE')) {
+          <button type="button" class="btn" (click)="openDefense()" [disabled]="juries().length === 0">
+            <edu-icon name="calendar" />Planifier une soutenance
+          </button>
+        }
+      }
+      @case ('mentions') {
+        @if (session.can('Defense', 'WRITE')) {
+          <button type="button" class="btn" (click)="openMention()"><edu-icon name="plus" />Nouvelle mention</button>
+        }
+      }
+      @case ('companies') {
+        @if (session.can('Company', 'CREATE')) {
+          <button type="button" class="btn" (click)="openCompany()"><edu-icon name="plus" />Nouvelle entreprise</button>
+        }
+      }
+    }
+  </div>
 </header>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-@if (notice()) {
-  <p class="edu-success" role="status">{{ notice() }}</p>
-}
-
-<section class="list-panel" aria-label="Soutenances">
-  @if (tab() === 'sessions') {
-    <edu-filter-bar [fields]="sessionFields" [(values)]="sessionFilters" placeholder="Rechercher une session">
-      <span class="filter-result">{{ shownSessions().length }} sur {{ sessions().length }}</span>
-      @if (session.can('DefenseSession', 'CREATE')) {
-        <button type="button" class="btn btn-sm" (click)="openSession()">
-          <edu-icon name="plus" /> Nouvelle session
-        </button>
-      }
-    </edu-filter-bar>
-    <div class="table-scroll">
-      <table class="data">
-        <thead>
-          <tr>
-            <th scope="col">Session</th>
-            <th scope="col">Soutenances</th>
-            <th scope="col">Demandes acceptées</th>
-            <th scope="col" class="row-actions-cell">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (s of shownSessions(); track s.id) {
-            <tr [class.row-selected]="selected()?.id === s.id">
-              <td>
-                <strong>{{ s.name }}</strong>
-              </td>
-              <td>{{ s.startDate | date: 'd MMM' }} → {{ s.endDate | date: 'd MMM y' }}</td>
-              <td>
-                @if (s.requestsOpenFrom || s.requestsOpenTo) {
-                  {{ s.requestsOpenFrom ? (s.requestsOpenFrom | date: 'd MMM') : '…' }} →
-                  {{ s.requestsOpenTo ? (s.requestsOpenTo | date: 'd MMM y') : 'sans date de fin' }}
-                } @else {
-                  <span class="edu-muted">Toujours</span>
-                }
-              </td>
-              <td class="row-actions-cell">
-                <edu-row-actions [actions]="sessionActions(s)" [of]="s.name" />
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="4" class="list-empty">
-                <edu-empty-state icon="cap" title="Aucune session de soutenance" />
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  } @else {
-    <edu-record-views
-      name="entreprises"
-      emptyText="Aucune entreprise"
-      emptyIcon="briefcase"
-      [rows]="shownCompanies()"
-      [card]="companyCard"
-      [views]="['table']"
-    >
-      <edu-filter-bar [fields]="companyFields" [(values)]="companyFilters" placeholder="Rechercher une entreprise">
-        <span class="filter-result">{{ shownCompanies().length }} sur {{ companies().length }}</span>
-        @if (session.can('Company', 'CREATE')) {
-          <button type="button" class="btn btn-sm" (click)="openCompany()">
-            <edu-icon name="plus" /> Nouvelle entreprise
-          </button>
-        }
-      </edu-filter-bar>
-      <div class="table-scroll" recordTable>
-        <table class="data">
-          <thead>
-            <tr>
-              <th scope="col">Entreprise</th>
-              <th scope="col">Secteur</th>
-              <th scope="col">Contact</th>
-              <th scope="col">Partenaire</th>
-              <th scope="col">État</th>
-              <th scope="col" class="row-actions-cell">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (c of shownCompanies(); track c.id) {
-              <tr>
-                <td>
-                  <strong>{{ c.name }}</strong>
-                </td>
-                <td>{{ c.sector ?? '—' }}</td>
-                <td>{{ c.email ?? '—' }}</td>
-                <td>
-                  @if (c.partner) {
-                    <span class="badge badge-success">Partenaire</span>
-                  } @else {
-                    <span class="edu-muted">Non</span>
-                  }
-                </td>
-                <td>
-                  <span class="badge" [class.badge-success]="c.active">{{ c.active ? 'Active' : 'Inactive' }}</span>
-                </td>
-                <td class="row-actions-cell">
-                  <ng-container *ngTemplateOutlet="entreprisesActions; context: { $implicit: c }" />
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      <ng-template eduRecordActions let-c #entreprisesActions>
-        <edu-row-actions [actions]="companyActions(c)" [of]="c.name" />
-      </ng-template>
-    </edu-record-views>
-  }
-</section>
-
 @if (tab() === 'sessions') {
-  @if (selected(); as ds) {
-    <section class="list-panel" aria-labelledby="juries-title">
-      <div class="panel-head">
-        <h2 id="juries-title">Jurys · {{ ds.name }}</h2>
-        @if (session.can('Jury', 'CREATE')) {
-          <button type="button" class="btn btn-sm" (click)="openJury()"><edu-icon name="plus" /> Nouveau jury</button>
-        }
-      </div>
-      <edu-record-views
-        name="jurys"
-        emptyText="Aucun jury"
-        emptyIcon="users"
-        [rows]="shownJuries()"
-        [card]="juryCard"
-        [views]="['table']"
-      >
-        <edu-filter-bar [fields]="juryFields" [(values)]="juryFilters" placeholder="Rechercher un jury" />
-        <div class="table-scroll" recordTable>
-          <table class="data">
-            <thead>
-              <tr>
-                <th scope="col">Jury</th>
-                <th scope="col">Date</th>
-                <th scope="col">Membres</th>
-                <th scope="col" class="num">Soutenances</th>
-                <th scope="col" class="row-actions-cell">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (jury of shownJuries(); track jury.id) {
-                <tr>
-                  <td>
-                    <strong>{{ jury.code }}</strong>
-                  </td>
-                  <td>{{ jury.juryDate | date: 'EEEE d MMMM y' }}</td>
-                  <td>{{ members(jury) }}</td>
-                  <td class="num">{{ jury.defenses.length }}</td>
-                  <td class="row-actions-cell">
-                    <ng-container *ngTemplateOutlet="jurysActions; context: { $implicit: jury }" />
-                  </td>
-                </tr>
+<section class="list-panel" aria-label="Sessions de soutenance">
+  <edu-filter-bar [fields]="sessionFields" [(values)]="sessionFilters" placeholder="Rechercher une session">
+    <span class="filter-result">{{ shownSessions().length }} sur {{ sessions().length }}</span>
+  </edu-filter-bar>
+  <div class="table-scroll">
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col" class="num">#</th>
+          <th scope="col">Session</th>
+          <th scope="col">Soutenances</th>
+          <th scope="col">Demandes acceptées</th>
+          <th scope="col" class="row-actions-cell">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (s of shownSessions(); track s.id) {
+          <tr>
+            <td class="num tnum">{{ $any(s).recordNumber ?? $any(s).code ?? $index + 1 }}</td>
+            <td>
+              <strong>{{ s.name }}</strong>
+            </td>
+            <td>{{ s.startDate | date: 'd MMM' }} → {{ s.endDate | date: 'd MMM y' }}</td>
+            <td>
+              @if (s.requestsOpenFrom || s.requestsOpenTo) {
+                {{ s.requestsOpenFrom ? (s.requestsOpenFrom | date: 'd MMM') : '…' }} →
+                {{ s.requestsOpenTo ? (s.requestsOpenTo | date: 'd MMM y') : 'sans date de fin' }}
+              } @else {
+                <span class="edu-muted">Toujours</span>
               }
-            </tbody>
-          </table>
-        </div>
-        <ng-template eduRecordActions let-jury #jurysActions>
-          <edu-row-actions [actions]="juryActions(jury)" [of]="jury.code" />
-        </ng-template>
-      </edu-record-views>
-    </section>
-
-    <section class="list-panel" aria-labelledby="defenses-title">
-      <div class="panel-head">
-        <h2 id="defenses-title">Soutenances · {{ ds.name }}</h2>
-        @if (session.can('Defense', 'CREATE')) {
-          <button type="button" class="btn btn-sm" (click)="openDefense()" [disabled]="juries().length === 0">
-            <edu-icon name="calendar" /> Planifier une soutenance
-          </button>
+            </td>
+            <td class="row-actions-cell">
+              <edu-row-actions [actions]="sessionActions(s)" [of]="s.name" />
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="list-empty">
+              <edu-empty-state icon="cap" title="Aucune session de soutenance" />
+            </td>
+          </tr>
         }
-      </div>
-      <edu-record-views
-        name="soutenances"
-        emptyText="Aucune soutenance planifiée"
-        emptyIcon="cap"
-        [rows]="shownDefenses()"
-        [card]="defenseCard"
-        [views]="['table']"
-      >
-        <edu-filter-bar [fields]="defenseFields" [(values)]="defenseFilters" placeholder="Rechercher une soutenance">
-          <span class="filter-result">{{ shownDefenses().length }} sur {{ defenses().length }}</span>
-        </edu-filter-bar>
-        <div class="table-scroll" recordTable>
-          <table class="data">
-            <thead>
-              <tr>
-                <th scope="col">Jury</th>
-                <th scope="col">Heure</th>
-                <th scope="col">Apprenant</th>
-                <th scope="col">Sujet</th>
-                <th scope="col">Note</th>
-                <th scope="col" class="row-actions-cell">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (d of shownDefenses(); track d.id) {
-                <tr>
-                  <td>
-                    <span class="cell-person-text">
-                      <span>{{ d.juryCode }}</span>
-                      <span class="cell-person-detail">{{ d.juryDate | date: 'd MMM y' }}</span>
-                    </span>
-                  </td>
-                  <td class="time">{{ time(d.startTime) }} – {{ time(d.endTime) }}</td>
-                  <td>{{ d.studentName }}</td>
-                  <td>{{ d.internshipTitle }}</td>
-                  <td>
-                    @if (d.grade !== null) {
-                      <strong>{{ d.grade | number: '1.2-2' }}</strong> / 20
-                      @if (d.mention) {
-                        <span class="edu-muted">· {{ d.mention }}</span>
-                      }
-                      @if (d.published) {
-                        <span class="badge badge-success">Publiée</span>
-                      }
-                    } @else {
-                      <span class="edu-muted">{{ defenseStatus[d.status] ?? d.status }}</span>
-                    }
-                  </td>
-                  <td class="row-actions-cell">
-                    <ng-container *ngTemplateOutlet="soutenancesActions; context: { $implicit: d }" />
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-        <ng-template eduRecordActions let-d #soutenancesActions>
-          <edu-row-actions [actions]="defenseActions(d)" [of]="d.studentName" />
-        </ng-template>
-      </edu-record-views>
-    </section>
-
-    <edu-modal
-      icon="plus"
-      [title]="(editId ? 'Modifier le jury · ' : 'Nouveau jury · ') + ds.name"
-      size="wide"
-      [open]="isOpen('jury')"
-      (openChange)="closeDialog($event)"
-    >
-      <form id="jury-form" class="form" (ngSubmit)="createJury(ds)">
-        <div class="field">
-          <label for="j-code">Code</label><input id="j-code" name="code" [(ngModel)]="newJury.code" required />
-        </div>
-        <div class="field">
-          <label for="j-date">Date</label
-          ><input
-            id="j-date"
-            name="date"
-            type="date"
-            [min]="ds.startDate"
-            [max]="ds.endDate"
-            [(ngModel)]="newJury.juryDate"
-            required
-          />
-        </div>
-        <div class="field">
-          <label for="j-room">Salle</label>
-          <edu-combobox inputId="j-room" name="room" [(ngModel)]="newJury.roomId">
-            <option value="">À définir</option>
-            @for (r of rooms(); track r.id) {
-              <option [value]="r.id">{{ r.code }}</option>
-            }
-          </edu-combobox>
-        </div>
-        <div class="field">
-          <label for="j-president">Président</label>
-          <edu-combobox inputId="j-president" name="president" [(ngModel)]="newJury.presidentId" required>
-            <option value="">Choisir…</option>
-            @for (t of teachers(); track t.id) {
-              <option [value]="t.id">{{ teacherLabel(t) }}</option>
-            }
-          </edu-combobox>
-        </div>
-        <div class="field">
-          <label for="j-reporter">Rapporteur</label>
-          <edu-combobox inputId="j-reporter" name="reporter" [(ngModel)]="newJury.reporterId">
-            <option value="">Aucun</option>
-            @for (t of teachers(); track t.id) {
-              <option [value]="t.id">{{ teacherLabel(t) }}</option>
-            }
-          </edu-combobox>
-        </div>
-        <div class="field">
-          <label for="j-external">Membre externe</label
-          ><input id="j-external" name="external" [(ngModel)]="newJury.externalName" placeholder="Nom (entreprise)" />
-        </div>
-      </form>
-      <div modalFoot>
-        <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
-        <button
-          type="submit"
-          class="btn"
-          form="jury-form"
-          [disabled]="!newJury.code || !newJury.juryDate || !newJury.presidentId"
-        >
-          {{ editId ? 'Enregistrer' : 'Créer le jury' }}
-        </button>
-      </div>
-    </edu-modal>
-
-    <edu-modal
-      icon="trophy"
-      [title]="editId ? 'Déplacer la soutenance' : 'Planifier une soutenance'"
-      [open]="isOpen('defense')"
-      (openChange)="closeDialog($event)"
-    >
-      <form id="defense-form" class="form" (ngSubmit)="schedule(ds)">
-        @if (!editId && ready().length === 0) {
-          <p class="edu-muted field-wide">Aucun stage autorisé à soutenir en attente de date.</p>
-        }
-        @if (!editId) {
-          <div class="field field-wide">
-            <label for="d-internship">Stage autorisé</label>
-            <edu-combobox inputId="d-internship" name="internship" [(ngModel)]="newDefense.internshipId" required>
-              <option value="">Choisir…</option>
-              @for (i of ready(); track i.id) {
-                <option [value]="i.id">{{ i.studentName }} · {{ i.title }}</option>
-              }
-            </edu-combobox>
-          </div>
-        }
-        <div class="field field-wide">
-          <label for="d-jury">Jury</label>
-          <edu-combobox inputId="d-jury" name="jury" [(ngModel)]="newDefense.juryId" required>
-            <option value="">Choisir…</option>
-            @for (j of juries(); track j.id) {
-              <option [value]="j.id">{{ j.code }} ({{ j.juryDate | date: 'd MMM' }})</option>
-            }
-          </edu-combobox>
-        </div>
-        <div class="field">
-          <label for="d-start">Début</label
-          ><input id="d-start" name="start" type="time" [(ngModel)]="newDefense.startTime" required />
-        </div>
-        <div class="field">
-          <label for="d-end">Fin</label
-          ><input id="d-end" name="end" type="time" [(ngModel)]="newDefense.endTime" required />
-        </div>
-      </form>
-      <div modalFoot>
-        <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
-        <button
-          type="submit"
-          class="btn"
-          form="defense-form"
-          [disabled]="!newDefense.internshipId || !newDefense.juryId"
-        >
-          {{ editId ? 'Enregistrer' : 'Planifier' }}
-        </button>
-      </div>
-    </edu-modal>
-
-    <edu-modal icon="trophy" title="Noter la soutenance" [open]="isOpen('grade')" (openChange)="closeDialog($event)">
-      @if (grading(); as d) {
-        <p>
-          <strong>{{ d.studentName }}</strong> · {{ d.internshipTitle }}
-        </p>
-        <form id="grade-form" (ngSubmit)="saveGrade(d, ds)">
-          <div class="field">
-            <label for="grade-input">Note sur 20</label>
-            <input
-              id="grade-input"
-              type="number"
-              min="0"
-              max="20"
-              step="0.25"
-              [value]="grades()[d.id] ?? ''"
-              (input)="setGrade(d, $any($event.target).value)"
-            />
-          </div>
-        </form>
-      }
-      <div modalFoot>
-        <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
-        <button type="submit" class="btn" form="grade-form">Enregistrer la note</button>
-      </div>
-    </edu-modal>
-  }
-}
+      </tbody>
+    </table>
+  </div>
+</section>
 
 <edu-modal
   icon="trophy"
@@ -432,6 +124,432 @@
     </button>
   </div>
 </edu-modal>
+}
+
+@if (tab() === 'juries') {
+<section class="list-panel" aria-label="Jurys">
+  <edu-record-views
+    name="jurys"
+    emptyText="Aucun jury"
+    emptyIcon="users"
+    [rows]="shownJuries()"
+    [card]="juryCard"
+    [views]="['table']"
+  >
+    <edu-filter-bar [fields]="juryFields()" [(values)]="juryFilters" placeholder="Rechercher un jury">
+      <span class="filter-result">{{ shownJuries().length }} sur {{ juries().length }}</span>
+    </edu-filter-bar>
+    <div class="table-scroll" recordTable>
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col" class="num">#</th>
+            <th scope="col">Jury</th>
+            <th scope="col">Session</th>
+            <th scope="col">Date</th>
+            <th scope="col">Président</th>
+            <th scope="col">Membres</th>
+            <th scope="col" class="num">Soutenances</th>
+            <th scope="col" class="row-actions-cell">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (jury of shownJuries(); track jury.id) {
+            <tr>
+              <td class="num tnum">{{ $any(jury).recordNumber ?? $any(jury).code ?? $index + 1 }}</td>
+              <td>
+                <strong>{{ jury.code }}</strong>
+              </td>
+              <td>{{ sessionName(jury.defenseSessionId) }}</td>
+              <td>{{ jury.juryDate | date: 'EEEE d MMMM y' }}</td>
+              <td>{{ presidentOf(jury) ?? '—' }}</td>
+              <td>{{ members(jury) }}</td>
+              <td class="num">{{ jury.defenses.length }}</td>
+              <td class="row-actions-cell">
+                <ng-container *ngTemplateOutlet="jurysActions; context: { $implicit: jury }" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <ng-template eduRecordActions let-jury #jurysActions>
+      <edu-row-actions [actions]="juryActions(jury)" [of]="jury.code" />
+    </ng-template>
+  </edu-record-views>
+</section>
+
+<edu-modal
+  icon="plus"
+  [title]="editId ? 'Modifier le jury' : 'Nouveau jury'"
+  size="wide"
+  [open]="isOpen('jury')"
+  (openChange)="closeDialog($event)"
+>
+  <form id="jury-form" class="form" (ngSubmit)="createJury()">
+    <div class="field field-wide">
+      <label for="j-session">Session de soutenance</label>
+      <edu-combobox inputId="j-session" name="session" [(ngModel)]="newJury.defenseSessionId" required>
+        <option value="">Choisir…</option>
+        @for (s of sessions(); track s.id) {
+          <option [value]="s.id">{{ s.name }}</option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field">
+      <label for="j-code">Code</label><input id="j-code" name="code" [(ngModel)]="newJury.code" required />
+    </div>
+    <div class="field">
+      <label for="j-date">Date</label
+      ><input
+        id="j-date"
+        name="date"
+        type="date"
+        [min]="juryDays()?.startDate ?? null"
+        [max]="juryDays()?.endDate ?? null"
+        [(ngModel)]="newJury.juryDate"
+        required
+      />
+    </div>
+    <div class="field">
+      <label for="j-room">Salle</label>
+      <edu-combobox inputId="j-room" name="room" [(ngModel)]="newJury.roomId">
+        <option value="">À définir</option>
+        @for (r of rooms(); track r.id) {
+          <option [value]="r.id">{{ r.code }}</option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field">
+      <label for="j-count">Nombre de membres</label>
+      <input
+        id="j-count"
+        name="count"
+        type="number"
+        min="2"
+        max="9"
+        [ngModel]="juryMembers.length"
+        (ngModelChange)="setMemberCount($event)"
+      />
+    </div>
+    <fieldset class="jury-members field-wide">
+      <legend>Membres du jury</legend>
+      @for (m of juryMembers; track $index; let i = $index) {
+        <div class="jury-member">
+          <select [name]="'role-' + i" [(ngModel)]="m.role" [attr.aria-label]="'Rôle du membre ' + (i + 1)">
+            @for (r of juryRoles | keyvalue: keepOrder; track r.key) {
+              <option [value]="r.key">{{ r.value }}</option>
+            }
+          </select>
+          <edu-combobox
+            [inputId]="'j-teacher-' + i"
+            [name]="'teacher-' + i"
+            [ariaLabel]="'Enseignant, membre ' + (i + 1)"
+            [(ngModel)]="m.teacherId"
+          >
+            <option value="">Membre externe…</option>
+            @for (t of teachers(); track t.id) {
+              <option [value]="t.id">{{ teacherLabel(t) }}</option>
+            }
+          </edu-combobox>
+          @if (!m.teacherId) {
+            <input
+              [name]="'external-' + i"
+              [(ngModel)]="m.externalName"
+              placeholder="Nom du membre externe"
+              [attr.aria-label]="'Nom du membre externe ' + (i + 1)"
+            />
+          }
+        </div>
+      }
+      @if (!juryReady()) {
+        <p class="edu-muted">Un seul président, et chaque membre est un enseignant ou un nom.</p>
+      }
+    </fieldset>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button
+      type="submit"
+      class="btn"
+      form="jury-form"
+      [disabled]="!newJury.defenseSessionId || !newJury.code || !newJury.juryDate || !juryReady()"
+    >
+      {{ editId ? 'Enregistrer' : 'Créer le jury' }}
+    </button>
+  </div>
+</edu-modal>
+}
+
+@if (tab() === 'defenses') {
+<section class="list-panel" aria-label="Soutenances">
+  <edu-record-views
+    name="soutenances"
+    emptyText="Aucune soutenance planifiée"
+    emptyIcon="cap"
+    [rows]="shownDefenses()"
+    [card]="defenseCard"
+    [views]="['table']"
+  >
+    <edu-filter-bar [fields]="defenseFields()" [(values)]="defenseFilters" placeholder="Rechercher une soutenance">
+      <span class="filter-result">{{ shownDefenses().length }} sur {{ defenses().length }}</span>
+    </edu-filter-bar>
+    <div class="table-scroll" recordTable>
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col" class="num">#</th>
+            <th scope="col">Jury</th>
+            <th scope="col">Heure</th>
+            <th scope="col">Apprenant</th>
+            <th scope="col">Sujet</th>
+            <th scope="col">Président</th>
+            <th scope="col">Note</th>
+            <th scope="col" class="row-actions-cell">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of shownDefenses(); track d.id) {
+            <tr>
+              <td class="num tnum">{{ $any(d).recordNumber ?? $any(d).code ?? $index + 1 }}</td>
+              <td>
+                <span class="cell-person-text">
+                  <span>{{ d.juryCode }} · {{ d.juryDate | date: 'd MMM y' }}</span>
+                  <span class="cell-person-detail">{{ d.sessionName }}</span>
+                </span>
+              </td>
+              <td class="time">{{ time(d.startTime) }} – {{ time(d.endTime) }}</td>
+              <td>{{ d.studentName }}</td>
+              <td>{{ d.internshipTitle }}</td>
+              <td>{{ d.president ?? '—' }}</td>
+              <td>
+                @if (d.grade !== null) {
+                  <strong>{{ d.grade | number: '1.2-2' }}</strong> / 20
+                  @if (d.mention) {
+                    <span class="edu-muted">· {{ d.mention }}</span>
+                  }
+                  @if (d.published) {
+                    <span class="badge badge-success">Publiée</span>
+                  }
+                } @else {
+                  <span class="edu-muted">{{ defenseStatus[d.status] ?? d.status }}</span>
+                }
+              </td>
+              <td class="row-actions-cell">
+                <ng-container *ngTemplateOutlet="soutenancesActions; context: { $implicit: d }" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <ng-template eduRecordActions let-d #soutenancesActions>
+      <edu-row-actions [actions]="defenseActions(d)" [of]="d.studentName" />
+    </ng-template>
+  </edu-record-views>
+</section>
+
+<edu-modal
+  icon="trophy"
+  [title]="editId ? 'Déplacer la soutenance' : 'Planifier une soutenance'"
+  [open]="isOpen('defense')"
+  (openChange)="closeDialog($event)"
+>
+  <form id="defense-form" class="form" (ngSubmit)="schedule()">
+    @if (!editId && ready().length === 0) {
+      <p class="edu-muted field-wide">Aucun stage autorisé à soutenir en attente de date.</p>
+    }
+    @if (!editId) {
+      <div class="field field-wide">
+        <label for="d-internship">Stage autorisé</label>
+        <edu-combobox inputId="d-internship" name="internship" [(ngModel)]="newDefense.internshipId" required>
+          <option value="">Choisir…</option>
+          @for (i of ready(); track i.id) {
+            <option [value]="i.id">{{ i.studentName }} · {{ i.title }}</option>
+          }
+        </edu-combobox>
+      </div>
+    }
+    <div class="field field-wide">
+      <label for="d-jury">Jury</label>
+      <edu-combobox inputId="d-jury" name="jury" [(ngModel)]="newDefense.juryId" required>
+        <option value="">Choisir…</option>
+        @for (j of juries(); track j.id) {
+          <option [value]="j.id">{{ j.code }} · {{ sessionName(j.defenseSessionId) }} ({{ j.juryDate | date: 'd MMM' }})</option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field">
+      <label for="d-start">Début</label
+      ><input id="d-start" name="start" type="time" [(ngModel)]="newDefense.startTime" required />
+    </div>
+    <div class="field">
+      <label for="d-end">Fin</label
+      ><input id="d-end" name="end" type="time" [(ngModel)]="newDefense.endTime" required />
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button
+      type="submit"
+      class="btn"
+      form="defense-form"
+      [disabled]="!newDefense.internshipId || !newDefense.juryId"
+    >
+      {{ editId ? 'Enregistrer' : 'Planifier' }}
+    </button>
+  </div>
+</edu-modal>
+
+<edu-modal icon="trophy" title="Noter la soutenance" [open]="isOpen('grade')" (openChange)="closeDialog($event)">
+  @if (grading(); as d) {
+    <p>
+      <strong>{{ d.studentName }}</strong> · {{ d.internshipTitle }}
+    </p>
+    <form id="grade-form" (ngSubmit)="saveGrade(d)">
+      <div class="field">
+        <label for="grade-input">Note sur 20</label>
+        <input
+          id="grade-input"
+          type="number"
+          min="0"
+          max="20"
+          step="0.25"
+          [value]="grades()[d.id] ?? ''"
+          (input)="setGrade(d, $any($event.target).value)"
+        />
+      </div>
+      <div class="field">
+        <label for="grade-mention">Mention</label>
+        <select id="grade-mention" name="mention" [ngModel]="gradeMentionId" (ngModelChange)="pickMention($event)">
+          <option value="">Sans mention</option>
+          @for (m of mentions(); track m.id) {
+            <option [value]="m.id">{{ m.label }}</option>
+          }
+        </select>
+      </div>
+    </form>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="grade-form">Enregistrer la note</button>
+  </div>
+</edu-modal>
+}
+
+@if (tab() === 'mentions') {
+<section class="list-panel" aria-label="Mentions">
+  <div class="table-scroll">
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col" class="num">#</th>
+          <th scope="col">Mention</th>
+          <th scope="col" class="num">Proposée à partir de</th>
+          <th scope="col" class="row-actions-cell">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (m of mentions(); track m.id) {
+          <tr>
+            <td class="num tnum">{{ $any(m).recordNumber ?? $index + 1 }}</td>
+            <td><strong>{{ m.label }}</strong></td>
+            <td class="num">{{ m.minGrade !== null ? (m.minGrade | number: '1.0-2') + ' / 20' : 'Choisie par le jury' }}</td>
+            <td class="row-actions-cell"><edu-row-actions [actions]="mentionActions(m)" [of]="m.label" /></td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="4" class="list-empty"><edu-empty-state icon="trophy" title="Aucune mention" /></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<edu-modal
+  [icon]="editId ? 'edit' : 'plus'"
+  [title]="editId ? 'Modifier la mention' : 'Nouvelle mention'"
+  [open]="isOpen('mention')"
+  (openChange)="closeDialog($event)"
+>
+  <form id="mention-form" class="form" (ngSubmit)="saveMention()">
+    <div class="field field-wide">
+      <label for="m-label">Mention</label>
+      <input id="m-label" name="label" [(ngModel)]="newMention.label" required maxlength="80" placeholder="Ex. Très honorable" />
+    </div>
+    <div class="field field-wide">
+      <label for="m-min">Proposée à partir de (note sur 20, facultatif)</label>
+      <input id="m-min" name="min" type="number" min="0" max="20" step="0.25" [(ngModel)]="newMention.minGrade" />
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="mention-form" [disabled]="!newMention.label.trim()">
+      {{ editId ? 'Enregistrer' : 'Ajouter la mention' }}
+    </button>
+  </div>
+</edu-modal>
+}
+
+@if (tab() === 'companies') {
+<section class="list-panel" aria-label="Entreprises d’accueil">
+  <edu-record-views
+    name="entreprises"
+    emptyText="Aucune entreprise"
+    emptyIcon="briefcase"
+    [rows]="shownCompanies()"
+    [card]="companyCard"
+    [views]="['table']"
+  >
+    <edu-filter-bar [fields]="companyFields" [(values)]="companyFilters" placeholder="Rechercher une entreprise">
+      <span class="filter-result">{{ shownCompanies().length }} sur {{ companies().length }}</span>
+    </edu-filter-bar>
+    <div class="table-scroll" recordTable>
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col" class="num">#</th>
+            <th scope="col">Entreprise</th>
+            <th scope="col">Secteur</th>
+            <th scope="col">Contact</th>
+            <th scope="col">Partenaire</th>
+            <th scope="col">État</th>
+            <th scope="col" class="row-actions-cell">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of shownCompanies(); track c.id) {
+            <tr>
+              <td class="num tnum">{{ $any(c).recordNumber ?? $any(c).code ?? $index + 1 }}</td>
+              <td>
+                <strong>{{ c.name }}</strong>
+              </td>
+              <td>{{ c.sector ?? '—' }}</td>
+              <td>{{ c.email ?? '—' }}</td>
+              <td>
+                @if (c.partner) {
+                  <span class="badge badge-success">Partenaire</span>
+                } @else {
+                  <span class="edu-muted">Non</span>
+                }
+              </td>
+              <td>
+                <span class="badge" [class.badge-success]="c.active">{{ c.active ? 'Active' : 'Inactive' }}</span>
+              </td>
+              <td class="row-actions-cell">
+                <ng-container *ngTemplateOutlet="entreprisesActions; context: { $implicit: c }" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <ng-template eduRecordActions let-c #entreprisesActions>
+      <edu-row-actions [actions]="companyActions(c)" [of]="c.name" />
+    </ng-template>
+  </edu-record-views>
+</section>
 
 <edu-modal
   icon="plus"
@@ -463,3 +581,4 @@
     </button>
   </div>
 </edu-modal>
+}

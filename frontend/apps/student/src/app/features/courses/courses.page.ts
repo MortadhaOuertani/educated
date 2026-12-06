@@ -1,12 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { ApiService, errorMessage, SESSION_TYPE } from '@edu/core';
+import { IconComponent } from '@edu/ui';
 import { Subject, Material, Homework } from './courses.model';
 
 /** Mes cours: subjects of the class, course materials to download and homework. */
 @Component({
   selector: 'edu-courses-page',
-  imports: [DatePipe],
+  imports: [DatePipe, IconComponent],
   templateUrl: './courses.page.html',
 })
 export class CoursesPage {

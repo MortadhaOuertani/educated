@@ -10,13 +10,6 @@
   </div>
 </header>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-@if (notice()) {
-  <p class="edu-success" role="status">{{ notice() }}</p>
-}
-
 <section class="list-panel" aria-label="Assiduité">
   @switch (tab()) {
     @case ('requests') {
@@ -35,6 +28,7 @@
           <table class="data">
             <thead>
               <tr>
+                <th scope="col" class="num">#</th>
                 <th scope="col">Apprenant</th>
                 <th scope="col">Période</th>
                 <th scope="col">Motif</th>
@@ -45,6 +39,7 @@
             <tbody>
               @for (r of shownRequests(); track r.id) {
                 <tr>
+                  <td class="num tnum">{{ $any(r).recordNumber ?? $any(r).code ?? $index + 1 }}</td>
                   <td>
                     <span class="cell-person-text">
                       <span>{{ r.fullName }}</span>
@@ -99,6 +94,7 @@
           <table class="data">
             <thead>
               <tr>
+                <th scope="col" class="num">#</th>
                 <th scope="col">Horaire</th>
                 <th scope="col">Matière</th>
                 <th scope="col">Enseignant</th>
@@ -108,6 +104,7 @@
             <tbody>
               @for (s of shownSessions(); track s.id) {
                 <tr>
+                  <td class="num tnum">{{ $any(s).recordNumber ?? $any(s).code ?? $index + 1 }}</td>
                   <td class="time">{{ time(s.startTime) }} – {{ time(s.endTime) }}</td>
                   <td>{{ s.subjectName }}</td>
                   <td>{{ s.teacherName ?? 'Sans enseignant' }}</td>
@@ -152,6 +149,7 @@
           <table class="data">
             <thead>
               <tr>
+                <th scope="col" class="num">#</th>
                 <th scope="col">Séance du</th>
                 <th scope="col">Semaine</th>
                 <th scope="col" class="num">Heures</th>
@@ -162,6 +160,7 @@
             <tbody>
               @for (h of shownHours(); track h.id) {
                 <tr>
+                  <td class="num tnum">{{ $any(h).recordNumber ?? $any(h).code ?? $index + 1 }}</td>
                   <td>{{ h.sessionDate | date: 'EEEE d MMM' }}</td>
                   <td>{{ h.weekNumber }}</td>
                   <td class="num">{{ h.hours }}</td>
@@ -216,6 +215,7 @@
         <table class="data">
           <thead>
             <tr>
+              <th scope="col" class="num">#</th>
               <th scope="col">Apprenant</th>
               <th scope="col">Présence</th>
             </tr>
@@ -223,6 +223,7 @@
           <tbody>
             @for (r of shownRecords(); track r.studentId) {
               <tr>
+                <td class="num tnum">{{ $any(r).recordNumber ?? $any(r).code ?? $index + 1 }}</td>
                 <td>
                   <span class="cell-person-text">
                     <span>{{ r.fullName }}</span>
@@ -271,7 +272,7 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="2" class="list-empty"><edu-empty-state icon="search" title="Aucun apprenant" /></td>
+                <td colspan="3" class="list-empty"><edu-empty-state icon="search" title="Aucun apprenant" /></td>
               </tr>
             }
           </tbody>

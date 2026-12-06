@@ -16,4 +16,6 @@ public interface TeacherAttendanceRepository extends JpaRepository<TeacherAttend
 
     List<TeacherAttendance> findAllByTeacherIdAndValidatedTrueAndSessionDateBetweenOrderBySessionDate(UUID teacherId,
             LocalDate from, LocalDate to);
+
+    void deleteAllBySessionOccurrenceIdIn(java.util.Collection<UUID> sessionOccurrenceIds);
 }

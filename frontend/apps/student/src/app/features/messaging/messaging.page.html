@@ -1,0 +1,167 @@
+<div class="st-head">
+  <div>
+    <h1>Messagerie</h1>
+    <p>Les messages de l’établissement et vos conversations avec les enseignants et l’administration.</p>
+  </div>
+  <div class="sm-tabs" role="tablist" aria-label="Messagerie">
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'school'" [class.on]="tab() === 'school'" (click)="pick('school')">
+      <edu-icon name="inbox" />Établissement
+      @if (unread()) {
+        <span class="sm-count">{{ unread() }}</span>
+      }
+    </button>
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'chat'" [class.on]="tab() === 'chat'" (click)="pick('chat')">
+      <edu-icon name="message" />Conversations
+    </button>
+  </div>
+</div>
+
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+
+@if (enrollment.enrolled() === false) {
+  <section class="st-panel sm-locked" aria-labelledby="sm-locked">
+    <div class="st-empty">
+      <edu-icon name="lock" />
+      <strong id="sm-locked">Messagerie fermée</strong>
+      <span>La messagerie est réservée aux étudiants inscrits cette année. Elle s’ouvrira dès votre inscription dans une classe.</span>
+    </div>
+  </section>
+} @else if (tab() === 'school') {
+  <div class="msg-app" [class.msg-app-open]="!!openMail()">
+    <section class="msg-list" aria-label="Messages de l’établissement">
+      <p class="sm-note"><edu-icon name="info" />Messages de l’établissement : à lire, sans réponse possible.</p>
+      <ul class="msg-items">
+        @for (m of mails() ?? []; track m.id) {
+          <li>
+            <button type="button" class="msg-item" [class.active]="openMailId() === m.id" [class.unread]="m.unread" (click)="readMail(m.id)">
+              <span class="msg-avatar msg-avatar-school" aria-hidden="true">{{ initials(m.who) }}</span>
+              <span class="msg-item-text">
+                <span class="msg-item-top">
+                  <span class="msg-item-title">{{ m.subject }}</span>
+                  <span class="msg-item-time">{{ listDate(m.date) }}</span>
+                </span>
+                <span class="msg-item-detail">{{ m.who }} · {{ m.snippet }}</span>
+              </span>
+            </button>
+          </li>
+        } @empty {
+          <li class="msg-empty">{{ mails() === null ? 'Chargement…' : 'Aucun message de l’établissement.' }}</li>
+        }
+      </ul>
+    </section>
+    <section class="msg-pane" aria-label="Message ouvert">
+      @if (openMail(); as d) {
+        <header class="msg-pane-head">
+          <button type="button" class="msg-back" (click)="openMail.set(null); openMailId.set(null)" aria-label="Retour à la liste">
+            <edu-icon name="chevron-left" />
+          </button>
+          <div class="msg-pane-title">
+            <strong>{{ d.subject }}</strong>
+            <span class="msg-hint">{{ d.fromName }} · {{ longDate(d.sentAt) }}</span>
+          </div>
+        </header>
+        <div class="msg-thread">
+          <article class="msg-letter">
+            <div class="mx-rich sm-body" [innerHTML]="html(d.body)"></div>
+            @if (d.attachments.length) {
+              <ul class="sm-files">
+                @for (f of d.attachments; track f.id) {
+                  <li>
+                    <button type="button" (click)="download(f)"><edu-icon name="paperclip" />{{ f.name }}</button>
+                  </li>
+                }
+              </ul>
+            }
+            <p class="sm-noreply"><edu-icon name="lock" />Message sans réponse. Pour une demande, utilisez « Réclamations » ou « Demandes de documents ».</p>
+          </article>
+        </div>
+      } @else {
+        <div class="msg-placeholder">
+          <span class="msg-placeholder-icon" aria-hidden="true"><edu-icon name="inbox" /></span>
+          <h2>Choisissez un message</h2>
+          <p>Les annonces et rappels de l’établissement s’affichent ici.</p>
+        </div>
+      }
+    </section>
+  </div>
+} @else {
+  <div class="msg-app" [class.msg-app-open]="!!openChat()">
+    <section class="msg-list" aria-label="Conversations">
+      <div class="sm-start">
+        @if (starting()) {
+          <edu-combobox ariaLabel="Avec qui ?" [value]="newContact" (valueChange)="newContact = $event">
+            <option value="">Avec qui ?</option>
+            @for (c of contacts(); track c.userId) {
+              <option [value]="c.userId">{{ c.name }} · {{ c.kind === 'TEACHER' ? 'Enseignant' : 'Administration' }}</option>
+            }
+          </edu-combobox>
+          <button type="button" class="btn btn-sm" [disabled]="!newContact" (click)="startConversation()">Écrire</button>
+          <button type="button" class="btn btn-sm btn-ghost" (click)="starting.set(false)" aria-label="Annuler"><edu-icon name="close" /></button>
+        } @else {
+          <button type="button" class="btn btn-sm sm-new" (click)="starting.set(true)"><edu-icon name="plus" />Nouvelle conversation</button>
+        }
+      </div>
+      <ul class="msg-items">
+        @for (c of conversations() ?? []; track c.id) {
+          <li>
+            <button type="button" class="msg-item" [class.active]="openChat()?.id === c.id" (click)="openConversation(c)">
+              <span class="msg-avatar" aria-hidden="true">{{ initials(nameOf(c)) }}</span>
+              <span class="msg-item-text">
+                <span class="msg-item-top">
+                  <span class="msg-item-title">{{ nameOf(c) }}</span>
+                  <span class="msg-item-time">{{ listDate(c.lastMessageAt) }}</span>
+                </span>
+              </span>
+            </button>
+          </li>
+        } @empty {
+          <li class="msg-empty">{{ conversations() === null ? 'Chargement…' : 'Aucune conversation. Écrivez à un enseignant ou à l’administration.' }}</li>
+        }
+      </ul>
+    </section>
+    <section class="msg-pane" aria-label="Conversation ouverte">
+      @if (openChat(); as c) {
+        <header class="msg-pane-head">
+          <button type="button" class="msg-back" (click)="openChat.set(null)" aria-label="Retour aux conversations">
+            <edu-icon name="chevron-left" />
+          </button>
+          <span class="msg-avatar" aria-hidden="true">{{ initials(nameOf(c)) }}</span>
+          <div class="msg-pane-title"><strong>{{ nameOf(c) }}</strong></div>
+        </header>
+        <div class="msg-thread" #thread>
+          @if (messages() === null) {
+            <p class="msg-hint">Chargement…</p>
+          }
+          @for (d of days(); track d.day) {
+            <div class="msg-day"><span>{{ dayLabel(d.day) }}</span></div>
+            @for (g of d.groups; track $index) {
+              <div class="msg-group" [class.mine]="g.mine">
+                @for (m of g.items; track m.id) {
+                  <div class="bubble" [class.bubble-mine]="g.mine" [title]="m.sentAt | date: 'HH:mm'">{{ m.content }}</div>
+                }
+                <span class="msg-time">{{ g.items[g.items.length - 1].sentAt | date: 'HH:mm' }}</span>
+              </div>
+            }
+          } @empty {
+            @if (messages() !== null) {
+              <p class="msg-start">Commencez la discussion avec {{ nameOf(c) }}.</p>
+            }
+          }
+        </div>
+        <form class="msg-composer" (submit)="send($event)">
+          <label class="visually-hidden" for="sm-draft">Votre message</label>
+          <textarea id="sm-draft" rows="1" placeholder="Écrire un message…" [value]="draft()" (input)="draft.set($any($event.target).value)" (keydown)="onKey($event)"></textarea>
+          <button type="submit" class="msg-send" [disabled]="!draft().trim() || sending()" aria-label="Envoyer"><edu-icon name="send" /></button>
+        </form>
+      } @else {
+        <div class="msg-placeholder">
+          <span class="msg-placeholder-icon" aria-hidden="true"><edu-icon name="message" /></span>
+          <h2>Vos conversations</h2>
+          <p>Choisissez une conversation ou commencez-en une nouvelle.</p>
+        </div>
+      }
+    </section>
+  </div>
+}

@@ -3,40 +3,47 @@
     <div class="ax-head-text">
       <span class="ax-eyebrow">Étudiant · {{ year()?.code }}</span>
       <h1>Classes</h1>
-      <p>Les classes de l’année, leur effectif et leur enseignant principal. Ouvrez une classe pour ses étudiants, ses matières et son emploi du temps.</p>
+      <p>
+        Les classes de l’année, leur effectif et leur enseignant principal. Ouvrez une classe pour ses étudiants, ses
+        matières et son emploi du temps.
+      </p>
     </div>
     <div class="ax-head-actions">
-      <button type="button" class="ax-btn-line" (click)="exportAll()" [disabled]="busy() || pageText() === 'Aucune classe'">
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.75"><path [attr.d]="icon.download"></path></svg>
+      <button
+        type="button"
+        class="ax-btn-line"
+        (click)="exportAll()"
+        [disabled]="busy() || pageText() === 'Aucune classe'"
+      >
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.75">
+          <path [attr.d]="icon.download"></path>
+        </svg>
         Exporter
       </button>
       @if (session.can('SchoolClass', 'CREATE')) {
         <button type="button" class="ax-btn-primary" (click)="openForm(null)">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="2"><path [attr.d]="icon.plus"></path></svg>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="2">
+            <path [attr.d]="icon.plus"></path>
+          </svg>
           Nouvelle classe
         </button>
       }
     </div>
   </header>
 
-  @if (error()) {
-    <p class="ax-banner ax-banner-bad" role="alert">{{ error() }}</p>
-  }
-  @if (notice()) {
-    <p class="ax-banner ax-banner-ok" role="status">
-      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke-width="3"><path [attr.d]="icon.check"></path></svg>
-      <span>{{ notice() }}</span>
-      <button type="button" class="ax-banner-close" aria-label="Fermer" (click)="notice.set(null)">
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke-width="2"><path [attr.d]="icon.close"></path></svg>
-      </button>
-    </p>
-  }
-
   <div class="ax-kpis">
     @for (k of kpis(); track k.label) {
-      <button type="button" class="ax-kpi-btn" [attr.aria-pressed]="filter() === k.id && k.id !== 'all'" [class.on]="filter() === k.id && k.id !== 'all'" (click)="pick(k.id)">
+      <button
+        type="button"
+        class="ax-kpi-btn"
+        [attr.aria-pressed]="filter() === k.id && k.id !== 'all'"
+        [class.on]="filter() === k.id && k.id !== 'all'"
+        (click)="pick(k.id)"
+      >
         <span class="ax-kpi-top">
-          <span aria-hidden="true" class="ax-kpi-icon ax-kpi-{{ k.tone }}"><svg width="16" height="16" viewBox="0 0 24 24"><path [attr.d]="k.icon"></path></svg></span>
+          <span aria-hidden="true" class="ax-kpi-icon ax-kpi-{{ k.tone }}"
+            ><svg width="16" height="16" viewBox="0 0 24 24"><path [attr.d]="k.icon"></path></svg
+          ></span>
           <span class="ax-kpi-label">{{ k.label }}</span>
         </span>
         <span class="tnum ax-kpi-value">{{ k.value }}</span>
@@ -48,40 +55,77 @@
   <section aria-labelledby="cl-title" class="ax-table">
     <div class="ax-table-top">
       <div class="ax-title-row">
-        <span class="ax-title"><h2 id="cl-title">Classes · {{ year()?.code }}</h2></span>
+        <span class="ax-title"
+          ><h2 id="cl-title">Classes · {{ year()?.code }}</h2></span
+        >
         <span class="ax-note">Cliquez un titre de colonne pour trier.</span>
       </div>
-      <div class="ax-filters">
+      <div class="ax-filters" [class.open]="filtersOpen()">
         <label class="ax-field ax-grow">
           <span>Code, nom, niveau ou enseignant</span>
           <span class="ax-input-icon">
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path [attr.d]="icon.search"></path></svg>
-            <input type="search" placeholder="Ex. ING-4 ou GLSI" [value]="q()" (input)="search($any($event.target).value)" />
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
+              <path [attr.d]="icon.search"></path>
+            </svg>
+            <input
+              type="search"
+              placeholder="Ex. ING-4 ou GLSI"
+              [value]="q()"
+              (input)="search($any($event.target).value)"
+            />
           </span>
         </label>
+        <button
+          type="button"
+          class="ui-btn ui-btn-outline ax-filters-toggle"
+          [attr.aria-expanded]="filtersOpen()"
+          (click)="filtersOpen.set(!filtersOpen())"
+        >
+          <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 5h18l-7 8v6l-4 2v-8z"></path>
+          </svg>
+          Filtres
+        </button>
+        <edu-ui-columns class="ax-filters-cols" [columns]="columnDefs" [(visible)]="visibleCols" storageKey="classes" />
         <label class="ax-field">
           <span>Niveau</span>
-          <select class="ax-w190" [value]="levelFilter()" (change)="setFilter('level', $any($event.target).value)">
+          <edu-combobox class="ax-w190" [value]="levelFilter()" (valueChange)="setFilter('level', $event)" ariaLabel="Niveau">
             <option value="">Tous les niveaux</option>
             @for (l of levels(); track l.id) {
               <option [value]="l.id" [selected]="levelFilter() === l.id">{{ l.name.fr || l.code }}</option>
             }
-          </select>
+          </edu-combobox>
         </label>
         <label class="ax-field">
           <span>Filière</span>
-          <select class="ax-w190" [value]="programFilter()" (change)="setFilter('program', $any($event.target).value)">
+          <edu-combobox class="ax-w190" [value]="programFilter()" (valueChange)="setFilter('program', $event)" ariaLabel="Filière">
             <option value="">Toutes les filières</option>
             @for (p of programs(); track p.id) {
               <option [value]="p.id" [selected]="programFilter() === p.id">{{ p.name.fr || p.code }}</option>
             }
-          </select>
+          </edu-combobox>
         </label>
       </div>
       <div class="ax-chips-row">
         <div role="group" aria-label="État" class="ax-chips">
           @for (c of chips(); track c.id) {
-            <button type="button" class="ax-chip" [attr.aria-pressed]="filter() === c.id" [class.on]="filter() === c.id" (click)="pick(c.id)">
+            <button
+              type="button"
+              class="ax-chip"
+              [attr.aria-pressed]="filter() === c.id"
+              [class.on]="filter() === c.id"
+              (click)="pick(c.id)"
+            >
               <span aria-hidden="true" class="ax-chip-dot" [style.background]="c.dot"></span>
               {{ c.label }}
               <span class="tnum ax-chip-count">{{ c.count }}</span>
@@ -99,10 +143,26 @@
 
     @if (selection().length > 0) {
       <div role="region" aria-label="Actions groupées" class="ax-bulk">
-        <span class="tnum ax-bulk-text">{{ selection().length }} sélectionnée{{ selection().length > 1 ? 's' : '' }}</span>
+        <span class="tnum ax-bulk-text"
+          >{{ selection().length }} sélectionnée{{ selection().length > 1 ? 's' : '' }}</span
+        >
         @if (session.can('SchoolClass', 'WRITE')) {
-          <button type="button" class="ax-bulk-btn" (click)="setOpen(selOpen(), true)" [disabled]="busy() || selOpen().length === 0">Ouvrir ({{ selOpen().length }})</button>
-          <button type="button" class="ax-bulk-btn" (click)="setOpen(selClose(), false)" [disabled]="busy() || selClose().length === 0">Fermer ({{ selClose().length }})</button>
+          <button
+            type="button"
+            class="ax-bulk-btn"
+            (click)="setOpen(selOpen(), true)"
+            [disabled]="busy() || selOpen().length === 0"
+          >
+            Ouvrir ({{ selOpen().length }})
+          </button>
+          <button
+            type="button"
+            class="ax-bulk-btn"
+            (click)="setOpen(selClose(), false)"
+            [disabled]="busy() || selClose().length === 0"
+          >
+            Fermer ({{ selClose().length }})
+          </button>
         }
         <button type="button" class="ax-bulk-btn" (click)="exportSelection()">Exporter</button>
         @if (session.can('SchoolClass', 'DELETE')) {
@@ -115,13 +175,18 @@
     }
 
     <div class="ax-scroll">
-      <div class="ax-grid-wrap ax-fit">
-        <div class="ax-grid ax-heads" [style.grid-template-columns]="cols">
-          <span class="ax-check-cell"><input type="checkbox" aria-label="Sélectionner la page" [checked]="allChecked()" (change)="toggleAll()" /></span>
+      <div class="ax-grid-wrap ax-fit" [attr.data-hide]="hiddenCols()">
+        <div class="ax-grid ax-heads" [style.grid-template-columns]="cols()">
+          <span class="ax-check-cell"
+            ><input type="checkbox" aria-label="Sélectionner la page" [checked]="allChecked()" (change)="toggleAll()"
+          /></span>
           @for (h of heads; track h.key) {
             <span class="ax-head-cell align-left">
               <button type="button" class="ax-sort-btn" [class.on]="sort().key === h.sort" (click)="sortBy(h)">
-                {{ h.label }}<svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" stroke-width="2.75"><path [attr.d]="sortIcon(h)"></path></svg>
+                {{ h.label
+                }}<svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" stroke-width="2.75">
+                  <path [attr.d]="sortIcon(h)"></path>
+                </svg>
               </button>
             </span>
           }
@@ -132,16 +197,30 @@
           <div class="ax-empty"><span class="ax-empty-hint">Chargement des classes…</span></div>
         } @else if (rows().length === 0) {
           <div class="ax-empty">
-            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" stroke-width="1.5" class="ax-empty-icon"><path [attr.d]="icon.inbox"></path></svg>
-            <span class="ax-empty-title">{{ anyFilter() ? 'Aucune classe ne correspond' : 'Aucune classe pour cette année' }}</span>
-            <span class="ax-empty-hint">{{ anyFilter() ? 'Changez la recherche ou effacez les filtres.' : 'Créez les classes de l’année avec « Nouvelle classe ».' }}</span>
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" stroke-width="1.5" class="ax-empty-icon">
+              <path [attr.d]="icon.inbox"></path>
+            </svg>
+            <span class="ax-empty-title">{{
+              anyFilter() ? 'Aucune classe ne correspond' : 'Aucune classe pour cette année'
+            }}</span>
+            <span class="ax-empty-hint">{{
+              anyFilter()
+                ? 'Changez la recherche ou effacez les filtres.'
+                : 'Créez les classes de l’année avec « Nouvelle classe ».'
+            }}</span>
           </div>
         }
 
         @for (c of rows(); track c.id) {
           <div class="ax-row-wrap">
-            <div class="ax-grid ax-trow" [class.sel]="!!selected()[c.id]" [style.grid-template-columns]="cols">
-              <span class="ax-check-cell"><input type="checkbox" [attr.aria-label]="'Sélectionner ' + c.code" [checked]="!!selected()[c.id]" (change)="toggle(c)" /></span>
+            <div class="ax-grid ax-trow" [class.sel]="!!selected()[c.id]" [style.grid-template-columns]="cols()">
+              <span class="ax-check-cell"
+                ><input
+                  type="checkbox"
+                  [attr.aria-label]="'Sélectionner ' + c.code"
+                  [checked]="!!selected()[c.id]"
+                  (change)="toggle(c)"
+              /></span>
               <span class="tnum ax-num">{{ c.recordNumber }}</span>
               <span class="ax-who-text">
                 <a [routerLink]="['/classes', c.id]" [title]="c.code">{{ c.code }}</a>
@@ -153,34 +232,84 @@
               </span>
               <span class="ax-cell-text" [title]="c.program">{{ c.program || '—' }}</span>
               <span class="ax-fill" [class.full]="c.full">
-                <span class="tnum ax-cell-text">{{ c.students }}{{ c.capacity ? ' / ' + c.capacity : '' }} étudiant{{ c.students > 1 ? 's' : '' }}</span>
+                <span class="tnum ax-cell-text"
+                  >{{ c.students }}{{ c.capacity ? ' / ' + c.capacity : '' }} étudiant{{
+                    c.students > 1 ? 's' : ''
+                  }}</span
+                >
                 @if (c.capacity) {
                   <span class="ax-fill-bar" aria-hidden="true"><span [style.width.%]="fill(c)"></span></span>
                 }
               </span>
               <span class="ax-cell-text" [title]="c.teacher">{{ c.teacher || '—' }}</span>
-              <span><span class="ax-pill {{ c.open ? 'ax-pill-green' : 'ax-pill-red' }}">{{ c.open ? 'Ouverte' : 'Fermée' }}</span></span>
+              <span
+                ><span class="ax-pill {{ c.open ? 'ax-pill-green' : 'ax-pill-red' }}">{{
+                  c.open ? 'Ouverte' : 'Fermée'
+                }}</span></span
+              >
               <span class="ax-actions">
-                <a class="ax-icon-btn" title="Ouvrir la classe" [attr.aria-label]="'Ouvrir la classe ' + c.code" [routerLink]="['/classes', c.id]">
-                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.eye"></path></svg>
+                <a
+                  class="ax-icon-btn"
+                  title="Ouvrir la classe"
+                  [attr.aria-label]="'Ouvrir la classe ' + c.code"
+                  [routerLink]="['/classes', c.id]"
+                >
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9">
+                    <path [attr.d]="icon.eye"></path>
+                  </svg>
                 </a>
                 @if (session.can('SchoolClass', 'WRITE')) {
-                  <button type="button" class="ax-icon-btn" title="Modifier" [attr.aria-label]="'Modifier la classe ' + c.code" (click)="openForm(c)">
-                    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.edit"></path></svg>
+                  <button
+                    type="button"
+                    class="ax-icon-btn"
+                    title="Modifier"
+                    [attr.aria-label]="'Modifier la classe ' + c.code"
+                    (click)="openForm(c)"
+                  >
+                    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke-width="1.9">
+                      <path [attr.d]="icon.edit"></path>
+                    </svg>
                   </button>
                   @if (c.open) {
-                    <button type="button" class="ax-icon-btn row-block" title="Fermer la classe" [attr.aria-label]="'Fermer la classe ' + c.code" (click)="setOpen([c], false)" [disabled]="busy()">
-                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.lock"></path></svg>
+                    <button
+                      type="button"
+                      class="ax-icon-btn row-block"
+                      title="Fermer la classe"
+                      [attr.aria-label]="'Fermer la classe ' + c.code"
+                      (click)="setOpen([c], false)"
+                      [disabled]="busy()"
+                    >
+                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9">
+                        <path [attr.d]="icon.lock"></path>
+                      </svg>
                     </button>
                   } @else {
-                    <button type="button" class="ax-icon-btn row-approve" title="Ouvrir de nouveau" [attr.aria-label]="'Ouvrir de nouveau la classe ' + c.code" (click)="setOpen([c], true)" [disabled]="busy()">
-                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.unlock"></path></svg>
+                    <button
+                      type="button"
+                      class="ax-icon-btn row-approve"
+                      title="Ouvrir de nouveau"
+                      [attr.aria-label]="'Ouvrir de nouveau la classe ' + c.code"
+                      (click)="setOpen([c], true)"
+                      [disabled]="busy()"
+                    >
+                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9">
+                        <path [attr.d]="icon.unlock"></path>
+                      </svg>
                     </button>
                   }
                 }
                 @if (session.can('SchoolClass', 'DELETE')) {
-                  <button type="button" class="ax-icon-btn row-refuse" title="Supprimer" [attr.aria-label]="'Supprimer la classe ' + c.code" (click)="remove([c])" [disabled]="busy()">
-                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.trash"></path></svg>
+                  <button
+                    type="button"
+                    class="ax-icon-btn row-refuse"
+                    title="Supprimer"
+                    [attr.aria-label]="'Supprimer la classe ' + c.code"
+                    (click)="remove([c])"
+                    [disabled]="busy()"
+                  >
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9">
+                      <path [attr.d]="icon.trash"></path>
+                    </svg>
                   </button>
                 }
               </span>
@@ -201,17 +330,38 @@
             <option value="100">100</option>
           </select>
         </label>
-        <button type="button" class="ax-page-btn ax-page-arrow" aria-label="Page précédente" (click)="goTo(page() - 1)" [disabled]="page() <= 1">
+        <button
+          type="button"
+          class="ax-page-btn ax-page-arrow"
+          aria-label="Page précédente"
+          (click)="goTo(page() - 1)"
+          [disabled]="page() <= 1"
+        >
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path [attr.d]="icon.left"></path></svg>
         </button>
         @for (n of pages(); track $index) {
           @if (n === 0) {
             <span class="ax-page-gap" aria-hidden="true">…</span>
           } @else {
-            <button type="button" class="ax-page-btn" [class.on]="n === page()" [attr.aria-current]="n === page() ? 'page' : null" [attr.aria-label]="'Page ' + n" (click)="goTo(n)">{{ n }}</button>
+            <button
+              type="button"
+              class="ax-page-btn"
+              [class.on]="n === page()"
+              [attr.aria-current]="n === page() ? 'page' : null"
+              [attr.aria-label]="'Page ' + n"
+              (click)="goTo(n)"
+            >
+              {{ n }}
+            </button>
           }
         }
-        <button type="button" class="ax-page-btn ax-page-arrow" aria-label="Page suivante" (click)="goTo(page() + 1)" [disabled]="page() >= pageCount()">
+        <button
+          type="button"
+          class="ax-page-btn ax-page-arrow"
+          aria-label="Page suivante"
+          (click)="goTo(page() + 1)"
+          [disabled]="page() >= pageCount()"
+        >
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path [attr.d]="icon.right"></path></svg>
         </button>
       </span>
@@ -219,7 +369,12 @@
   </section>
 </div>
 
-<edu-modal [icon]="editing() ? 'edit' : 'plus'" [title]="editing() ? 'Modifier la classe ' + form.code : 'Nouvelle classe'" [open]="editing() !== null" (openChange)="!$event && editing.set(null)">
+<edu-modal
+  [icon]="editing() ? 'edit' : 'plus'"
+  [title]="editing() ? 'Modifier la classe ' + form.code : 'Nouvelle classe'"
+  [open]="editing() !== null"
+  (openChange)="!$event && editing.set(null)"
+>
   <form id="class-form" class="form" (ngSubmit)="save()">
     <div class="field">
       <label for="cl-code">Code</label>
@@ -259,6 +414,8 @@
   }
   <div modalFoot>
     <button type="button" class="btn btn-secondary" (click)="editing.set(null)">Annuler</button>
-    <button type="submit" class="btn" form="class-form" [disabled]="busy()">{{ editing() ? 'Enregistrer' : 'Créer la classe' }}</button>
+    <button type="submit" class="btn" form="class-form" [disabled]="busy()">
+      {{ editing() ? 'Enregistrer' : 'Créer la classe' }}
+    </button>
   </div>
 </edu-modal>

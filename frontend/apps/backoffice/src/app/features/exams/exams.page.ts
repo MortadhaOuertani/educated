@@ -13,10 +13,10 @@ import {
   FilterBarComponent,
   FilterField,
   FilterValues,
-  IconComponent,
   applyFilters,
   optionsOf,
   EmptyStateComponent,
+  toastSignal,
 } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
 import {
@@ -52,7 +52,6 @@ const TITLES: Record<Tab, string> = { cards: 'Bulletins', sheet: 'Saisie des not
     ComboboxComponent,
     DecimalPipe,
     FormsModule,
-    IconComponent,
     FilterBarComponent,
   ],
   templateUrl: './exams.page.html',
@@ -73,28 +72,68 @@ export class ExamsPage {
   /** One menu entry each (route data `tab`). */
   protected readonly tab = signal<Tab>(this.route.snapshot.data['tab'] ?? 'cards');
   protected readonly title = TITLES[this.tab()];
-  protected readonly notice = signal<string | null>(null);
+  protected readonly notice = toastSignal('success');
 
-  /** Grade sheet: the subject chosen and its grids side by side. */
-  protected readonly subjects = computed(() => [...new Set(this.grids().map((g) => g.subjectName))].sort());
-  protected readonly subject = signal('');
-  protected readonly sheetGrids = computed(() => {
-    const chosen = this.subjects().includes(this.subject()) ? this.subject() : this.subjects()[0];
-    return this.grids().filter((g) => g.subjectName === chosen);
-  });
+  /** The classes and semesters of the grids, for the « Classe » and « Semestre » filters. */
+  private readonly classOptions = computed(() =>
+    [...new Map(this.grids().map((g) => [g.schoolClassId ?? '', g.classCode ?? '—'])).entries()]
+      .filter(([value]) => !!value)
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  );
+  private readonly periodOptions = computed(() =>
+    (this.year.year()?.periods ?? []).map((p) => ({ value: p.id, label: p.name.fr ?? '' })),
+  );
+  protected periodLabel(id: string | undefined): string {
+    return this.periodOptions().find((p) => p.value === id)?.label ?? '—';
+  }
+
+  /**
+   * Saisie des notes: every grade of the year's grids, filtered; once a class and a subject are chosen in the filters,
+   * the sheet to enter them (the subject's grids side by side).
+   */
+  protected readonly sheetFilters = signal<FilterValues>({});
+  protected readonly sheetFields = computed<FilterField[]>(() => [
+    { key: 'schoolClassId', label: 'Classe', type: 'select', options: this.classOptions() },
+    { key: 'academicPeriodId', label: 'Semestre', type: 'select', options: this.periodOptions() },
+    {
+      key: 'subjectName',
+      label: 'Matière',
+      type: 'select',
+      options: [...new Set(this.grids().map((g) => g.subjectName))].sort().map((s) => ({ value: s, label: s })),
+    },
+    { key: 'assessmentType', label: 'Évaluation', type: 'select', options: optionsOf(ASSESSMENT_TYPE) },
+  ]);
+  private readonly sheetSource = computed(() =>
+    applyFilters(this.grids(), this.sheetFields(), { ...this.sheetFilters(), q: '' }),
+  );
+  protected readonly entering = computed(
+    () => !!this.sheetFilters()['schoolClassId']?.trim() && !!this.sheetFilters()['subjectName']?.trim(),
+  );
+  protected readonly sheetGrids = computed(() => (this.entering() ? this.sheetSource() : []));
   protected readonly sheet = computed<SheetLine[]>(() => sheetOf(this.sheetGrids()));
-  protected readonly sheetQuery = signal('');
-  protected readonly shownLines = computed(() => {
-    const q = this.sheetQuery().trim().toLowerCase();
-    return this.sheet().filter((l) => `${l.fullName} ${l.matricule}`.toLowerCase().includes(q));
-  });
+  private readonly sheetQuery = computed(() => (this.sheetFilters()['q'] ?? '').trim().toLowerCase());
+  protected readonly shownLines = computed(() =>
+    this.sheet().filter((l) => `${l.fullName} ${l.matricule}`.toLowerCase().includes(this.sheetQuery())),
+  );
+  /** Every grade of the filtered grids, one line each (the list shown before a class and a subject are chosen). */
+  protected readonly notes = computed(() =>
+    this.sheetSource()
+      .flatMap((g) => g.rows.map((r) => ({ g, r })))
+      .filter(({ r }) => `${r.fullName} ${r.matricule}`.toLowerCase().includes(this.sheetQuery())),
+  );
+  // shortcut: the list shows the first 300 grades, filters narrow it; page it when a year holds many more.
+  protected readonly shownNotes = computed(() => this.notes().slice(0, 300));
+  protected readonly reasonLabels = GRADE_REASON;
   protected readonly locked = isLocked;
   protected readonly complete = isComplete;
   protected readonly editable = computed(() => this.canEnter && this.sheetGrids().some((g) => !isLocked(g)));
   protected readonly grids = signal<Grid[]>([]);
   protected readonly cards = signal<ReportCard[]>([]);
-  protected readonly error = signal<string | null>(null);
-  protected readonly gridFields: FilterField[] = [
+  protected readonly error = toastSignal('error');
+  protected readonly gridFields = computed<FilterField[]>(() => [
+    { key: 'schoolClassId', label: 'Classe', type: 'select', options: this.classOptions() },
+    { key: 'academicPeriodId', label: 'Semestre', type: 'select', options: this.periodOptions() },
     { key: 'subjectName', label: 'Matière' },
     { key: 'assessmentType', label: 'Évaluation', type: 'select', options: optionsOf(ASSESSMENT_TYPE) },
     {
@@ -103,9 +142,9 @@ export class ExamsPage {
       type: 'select',
       options: Object.entries(GRID_STATUS).map(([value, s]) => ({ value, label: s.label })),
     },
-  ];
+  ]);
   protected readonly gridFilters = signal<FilterValues>({});
-  protected readonly shownGrids = computed(() => applyFilters(this.grids(), this.gridFields, this.gridFilters()));
+  protected readonly shownGrids = computed(() => applyFilters(this.grids(), this.gridFields(), this.gridFilters()));
   protected readonly gridCard = (g: ReturnType<typeof this.shownGrids>[number]): RecordCard => ({
     title: g.subjectName,
     subtitle: this.assessmentLabels[g.assessmentType] ?? g.assessmentType,
@@ -155,17 +194,42 @@ export class ExamsPage {
         const here = year?.periods?.some((p) => p.id === asked.get('periode'));
         this.classId = (here && asked.get('classe')) || '';
         this.periodId = (here && asked.get('periode')) || year?.periods?.[0]?.id || '';
-        this.subject.set(asked.get('matiere') ?? '');
         this.grids.set([]);
         this.cards.set([]);
-        if (this.classId) {
+        if (this.tab() !== 'cards') {
+          // Saisie and Grilles list every grid of the year; one opened from an evaluation starts filtered on it.
+          const preset: FilterValues = {};
+          if (here && asked.get('classe')) {
+            preset['schoolClassId'] = asked.get('classe') ?? '';
+            preset['academicPeriodId'] = asked.get('periode') ?? '';
+            preset['subjectName'] = asked.get('matiere') ?? '';
+          }
+          this.sheetFilters.set(preset);
+          this.loadAll();
+        } else if (this.classId) {
           this.load();
         }
       });
     });
   }
 
+  /** Every grid of the year's semesters (Saisie des notes and Grilles de notes). */
+  private loadAll(): void {
+    const ids = (this.year.year()?.periods ?? []).map((p) => p.id);
+    if (ids.length === 0) {
+      return;
+    }
+    this.api.get<Grid[]>('/examens/grade-grids', { academicPeriodIds: ids.join(',') }).subscribe({
+      next: (list) => this.grids.set(list),
+      error: (e) => this.error.set(errorMessage(e)),
+    });
+  }
+
   protected load(): void {
+    if (this.tab() !== 'cards') {
+      this.loadAll();
+      return;
+    }
     if (!this.periodId) {
       this.periodId = this.year.year()?.periods?.[0]?.id ?? '';
     }
@@ -241,7 +305,7 @@ export class ExamsPage {
   protected gridActions(g: Grid): (RowAction | null)[] {
     const enter = () =>
       void this.router.navigate(['/saisie-notes'], {
-        queryParams: { classe: this.classId, periode: this.periodId, matiere: g.subjectName },
+        queryParams: { classe: g.schoolClassId, periode: g.academicPeriodId, matiere: g.subjectName },
       });
     return this.actionsOfGrid.of(g, `les notes de ${g.subjectName}`, enter, () => this.load());
   }

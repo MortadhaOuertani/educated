@@ -35,7 +35,7 @@ public class InternshipDirectory {
         return defenses.findAllByInternship_StudentIdAndPublishedTrue(studentId).stream()
                 .map(d -> new DefenseGrade(d.getInternship().getId(), studentId,
                         d.getInternship().getAcademicYearId(), d.getInternship().getNature().getCode(), d.getGrade(),
-                        d.getMention() == null ? null : d.getMention().name()))
+                        d.getMention()))
                 .toList();
     }
 

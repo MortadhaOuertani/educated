@@ -15,7 +15,7 @@ export class App {
     { label: 'Emploi du temps', link: '/seances', icon: 'calendar', main: true },
     { label: 'Mes classes', link: '/classes', icon: 'book' },
     { label: 'Notes et surveillances', link: '/notes', icon: 'chart', main: true },
-    { label: 'Stages encadrés', link: '/stages', icon: 'briefcase' },
+    { label: 'Stages', link: '/stages', icon: 'briefcase' },
     { label: 'États de réalisation', link: '/etats', icon: 'clipboard' },
     { label: 'Mes honoraires', link: '/honoraires', icon: 'wallet' },
     { label: 'Actualités', link: '/actualites', icon: 'megaphone' },

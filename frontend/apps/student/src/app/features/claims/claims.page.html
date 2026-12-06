@@ -1,0 +1,70 @@
+<header class="st-head">
+  <div>
+    <h1>Réclamations</h1>
+    <p>Une note, une absence, un paiement qui ne va pas ? Écrivez à l’administration : la réponse arrive dans votre messagerie.</p>
+  </div>
+  <div class="st-head-actions">
+    <a class="btn btn-secondary" routerLink="/messages"><edu-icon name="inbox" />Voir les réponses</a>
+  </div>
+</header>
+
+<div class="st-grid">
+  <section class="st-panel st-panel-flush" aria-labelledby="cl-list">
+    <div class="st-panel-head">
+      <h2 id="cl-list">Mes réclamations <span class="st-count">{{ claims()?.length ?? 0 }}</span></h2>
+    </div>
+    @if (claims() === null) {
+      <div class="st-empty"><span>Chargement…</span></div>
+    } @else {
+      <ul class="st-rows">
+        @for (c of claims(); track c.id) {
+          <li class="st-row">
+            <span class="st-icon warn"><edu-icon name="flag" /></span>
+            <span class="st-row-main">
+              <strong>{{ titleOf(c) }}</strong>
+              <span>{{ c.snippet }}</span>
+            </span>
+            <span class="st-row-side">
+              <span class="badge badge-info">{{ topicOf(c) }}</span>
+              <span class="edu-muted">{{ listDate(c.date) }}</span>
+            </span>
+          </li>
+        } @empty {
+          <li class="st-empty">
+            <edu-icon name="flag" />
+            <strong>Aucune réclamation envoyée</strong>
+            <span>Tout va bien ? Tant mieux. Sinon, le formulaire est à côté.</span>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <form class="st-panel st-form" (ngSubmit)="submit()" aria-labelledby="cl-new">
+    <div class="st-panel-head"><h2 id="cl-new"><edu-icon name="plus" />Nouvelle réclamation</h2></div>
+    <div class="field">
+      <label for="cl-topic">Sujet</label>
+      <edu-combobox inputId="cl-topic" name="topic" [(ngModel)]="topic">
+        <option value="">Choisir…</option>
+        @for (t of topics; track t.value) {
+          <option [value]="t.value">{{ t.label }}</option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field">
+      <label for="cl-title">Titre</label>
+      <input id="cl-title" name="title" maxlength="150" [(ngModel)]="title" placeholder="Ex. Note de l’examen de bases de données" />
+    </div>
+    <div class="field">
+      <label for="cl-details">Expliquez le problème</label>
+      <textarea id="cl-details" name="details" rows="6" [(ngModel)]="details" placeholder="Ce qui ne va pas, la date, la matière…"></textarea>
+    </div>
+    @if (error()) {
+      <p class="edu-error" role="alert">{{ error() }}</p>
+    }
+    @if (sent(); as s) {
+      <p class="edu-success" role="status">Réclamation envoyée : « {{ s }} ».</p>
+    }
+    <button class="btn" type="submit" [disabled]="sending()"><edu-icon name="send" />Envoyer la réclamation</button>
+  </form>
+</div>

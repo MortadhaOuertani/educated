@@ -1,101 +1,129 @@
-<div class="mx-picker">
-  <div class="mx-label-row">
-    <span class="mx-label" [id]="labelId()">Destinataires</span>
-    <span class="mx-hint">{{ picker()?.helper }}</span>
-  </div>
-  <div class="mx-to" role="group" [attr.aria-labelledby]="labelId()" [class.mx-invalid]="!!error()">
-    @for (c of chips(); track c.key) {
-      <span class="mx-chip" [class]="'mx-role-' + c.role">
-        <strong>{{ c.label }}</strong>
-        @if (c.meta) {
-          <span class="mx-chip-meta">{{ c.meta }}</span>
+<div class="mx-picker rp" [class.mx-invalid]="!!error()">
+  @if (tabs().length > 1) {
+    <div class="rp-row">
+      <span class="rp-label" [id]="labelId() + '-for'">Pour</span>
+      <div class="mx-seg rp-tabs" role="tablist" [attr.aria-labelledby]="labelId() + '-for'">
+        @for (t of tabs(); track t.id) {
+          <button type="button" role="tab" [attr.aria-selected]="t.id === currentTab()?.id" [class.on]="t.id === currentTab()?.id" (click)="tab.set(t.id)">
+            {{ t.label }}
+            @if (badge(t.id); as n) {
+              <span class="mx-count">{{ n }}</span>
+            }
+          </button>
         }
-        <button type="button" class="mx-chip-x" [attr.aria-label]="'Retirer ' + c.label" (click)="remove(c.key)">
-          <edu-icon name="close" />
-        </button>
-      </span>
-    } @empty {
-      <span class="mx-muted mx-to-empty">Aucun destinataire pour l’instant</span>
-    }
-    <button type="button" class="mx-btn-soft mx-to-toggle" [attr.aria-expanded]="open()" (click)="open.set(!open())">
-      <edu-icon [name]="open() ? 'chevron-up' : 'plus'" />{{ open() ? 'Fermer' : 'Ajouter' }}
-    </button>
-  </div>
-  @if (error()) {
-    <span class="mx-error" role="alert"><edu-icon name="alert" />{{ error() }}</span>
-  }
-  @if (open() && currentTab(); as current) {
-    <div class="mx-pick-panel">
-      @if (tabs().length > 1) {
-        <div class="mx-seg" role="tablist" aria-label="Type de destinataires">
-          @for (t of tabs(); track t.id) {
-            <button
-              type="button"
-              role="tab"
-              [attr.aria-selected]="t.id === current.id"
-              [class.on]="t.id === current.id"
-              (click)="tab.set(t.id)"
-            >
-              {{ t.label }}
-              @if (badge(t.id); as n) {
-                <span class="mx-count">{{ n }}</span>
-              }
-            </button>
-          }
-        </div>
-      }
-      @for (s of current.sections; track s.title) {
-        <div class="mx-pick-section">
-          <span class="mx-overline">{{ s.title }}</span>
-          @if (s.kind === 'chips') {
-            <div class="mx-opts">
-              @for (o of s.items; track o.key) {
-                <button type="button" class="mx-opt" [class.on]="isOn(o.key)" [attr.aria-pressed]="isOn(o.key)" (click)="toggle(o.key)">
-                  @if (isOn(o.key)) {
-                    <edu-icon name="tick" />
-                  }
-                  <span>{{ o.label }}</span>
-                  <span class="mx-opt-meta">{{ optionMeta(o) }}</span>
-                </button>
-              } @empty {
-                <span class="mx-muted">Rien à choisir ici.</span>
-              }
-            </div>
-          } @else {
-            @let result = found(s);
-            <div class="mx-search-list">
-              <label class="mx-search-row">
-                <span class="mx-sr">{{ s.title }}</span>
-                <edu-icon name="search" />
-                <input
-                  type="search"
-                  [value]="query(s)"
-                  (input)="setQuery(s, $any($event.target).value)"
-                  [placeholder]="s.placeholder ?? 'Rechercher'"
-                />
-              </label>
-              @for (p of result.shown; track p.key) {
-                <button type="button" class="mx-person" [class.on]="isOn(p.key)" [attr.aria-pressed]="isOn(p.key)" (click)="toggle(p.key)">
-                  <span class="mx-box" aria-hidden="true"><edu-icon name="tick" /></span>
-                  <span class="mx-avatar" [class]="'mx-avatar mx-role-' + p.role" aria-hidden="true">{{ initials(p.label) }}</span>
-                  <span class="mx-person-text">
-                    <strong>{{ p.label }}</strong>
-                    <span>{{ p.detail }}</span>
-                  </span>
-                </button>
-              } @empty {
-                <span class="mx-more">Personne ne correspond à cette recherche.</span>
-              }
-              @if (result.more) {
-                <span class="mx-more">Et {{ result.more }} autres : précisez la recherche.</span>
-              }
-            </div>
-          }
-        </div>
-      }
+      </div>
     </div>
   }
-  <div class="mx-reach" [class.on]="!!reach()" role="status">
+
+  <div class="rp-row">
+    <label class="rp-label" [id]="labelId()" [for]="labelId() + '-q'">À</label>
+    <div class="rp-to">
+      @for (c of chips(); track c.key) {
+        <span class="mx-chip" [class]="'mx-chip mx-role-' + c.role">
+          <strong>{{ c.label }}</strong>
+          @if (c.meta) {
+            <span class="mx-chip-meta">{{ c.meta }}</span>
+          }
+          <button type="button" class="mx-chip-x" [attr.aria-label]="'Retirer ' + c.label" (click)="remove(c.key); $event.stopPropagation()">
+            <edu-icon name="close" />
+          </button>
+        </span>
+      }
+      <span class="rp-search">
+        <input
+          #search
+          type="text"
+          role="combobox"
+          autocomplete="off"
+          aria-autocomplete="list"
+          [id]="labelId() + '-q'"
+          [attr.aria-expanded]="listOpen()"
+          [attr.aria-controls]="labelId() + '-list'"
+          [attr.aria-activedescendant]="listOpen() && flat().length ? labelId() + '-o' + active() : null"
+          [value]="q()"
+          [placeholder]="chips().length ? 'Ajouter…' : searchHint()"
+          (input)="q.set($any($event.target).value); active.set(0); listOpen.set(true)"
+          (focus)="listOpen.set(true)"
+          (blur)="listOpen.set(false)"
+          (keydown)="key($event)"
+        />
+        @if (listOpen()) {
+          <ul class="edu-combobox-list rp-list" role="listbox" [id]="labelId() + '-list'" (mousedown)="$event.preventDefault()">
+            @for (g of groups(); track g.title) {
+              <li class="rp-group" role="presentation">{{ g.title }}</li>
+              @for (o of g.items; track o.option.key) {
+                <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+                <li
+                  role="option"
+                  [id]="labelId() + '-o' + o.index"
+                  [class.active]="o.index === active()"
+                  [attr.aria-selected]="isOn(o.option.key)"
+                  (mouseenter)="active.set(o.index)"
+                  (click)="pick(o.option)"
+                >
+                  <span class="mx-avatar" [class]="'mx-avatar mx-role-' + o.option.role" aria-hidden="true">
+                    @if (o.option.person) {
+                      {{ initials(o.option.label) }}
+                    } @else {
+                      <edu-icon name="users" />
+                    }
+                  </span>
+                  <span class="rp-opt-text">
+                    <span class="edu-combobox-label">{{ o.option.label }}</span>
+                    <span class="edu-combobox-hint">{{ optionMeta(o.option) }}</span>
+                  </span>
+                  @if (isOn(o.option.key)) {
+                    <edu-icon name="check" class="edu-combobox-check" />
+                  }
+                </li>
+              }
+            } @empty {
+              <li class="edu-combobox-empty" role="presentation">Personne ne correspond à « {{ q() }} »</li>
+            }
+            @if (more()) {
+              <li class="rp-more" role="presentation">Et {{ more() }} autres : précisez la recherche.</li>
+            }
+          </ul>
+        }
+      </span>
+    </div>
+  </div>
+
+  @if (groupSections().length) {
+    <div class="rp-row">
+      <span class="rp-label">Groupes</span>
+      <div class="rp-groups">
+        @for (s of groupSections(); track s.title) {
+          @if (s.items.length <= 3) {
+            @for (o of s.items; track o.key) {
+              <button type="button" class="mx-opt" [class.on]="isOn(o.key)" [attr.aria-pressed]="isOn(o.key)" (click)="toggle(o.key)">
+                @if (isOn(o.key)) {
+                  <edu-icon name="tick" />
+                }
+                <span>{{ o.label }}</span>
+                <span class="mx-opt-meta">{{ optionMeta(o) }}</span>
+              </button>
+            }
+          } @else {
+            <label class="rp-select">
+              <span class="mx-sr">{{ s.title }}</span>
+              <select (change)="addFromSelect($any($event.target))">
+                <option value="">{{ s.title }}…</option>
+                @for (o of s.items; track o.key) {
+                  <option [value]="o.key" [disabled]="isOn(o.key)">{{ o.label }} · {{ optionMeta(o) }}</option>
+                }
+              </select>
+            </label>
+          }
+        }
+      </div>
+    </div>
+  }
+
+  @if (error()) {
+    <span class="mx-error rp-error" role="alert"><edu-icon name="alert" />{{ error() }}</span>
+  }
+  <div class="mx-reach rp-reach" [class.on]="!!reach()" role="status">
     <span class="mx-reach-icon" aria-hidden="true"><edu-icon name="users" /></span>
     @if (reach(); as r) {
       <span class="mx-reach-text">
@@ -108,7 +136,7 @@
         }
       </span>
     } @else {
-      <span class="mx-reach-text">Choisissez au moins un destinataire pour voir combien de personnes {{ mode() === 'news' ? 'la verront' : 'le recevront' }}.</span>
+      <span class="mx-reach-text">{{ picker()?.helper || 'Choisissez au moins un destinataire.' }}</span>
     }
   </div>
 </div>

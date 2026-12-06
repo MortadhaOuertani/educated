@@ -337,6 +337,27 @@ public class TimetableService {
     }
 
     /**
+     * Deletes the timetable with every session it produced, past ones included (super admin only, checked by the
+     * caller). Make-ups of other timetables lose their link to these sessions; the other modules drop what they kept
+     * on them (TimetableSessionsDeleted); the timetable itself is archived like any deleted object.
+     * Returns how many sessions were removed.
+     */
+    public int deleteEverything(UUID timetableId) {
+        Timetable timetable = timetable(timetableId);
+        List<SessionOccurrence> all = sessions.findAllBySlot_Timetable_Id(timetableId);
+        List<UUID> ids = all.stream().map(SessionOccurrence::getId).toList();
+        if (!ids.isEmpty()) {
+            sessions.findAllByMakeUpOf_IdIn(ids).forEach(s -> s.setMakeUpOf(null));
+            teaching.forgetSessions(ids);
+            events.publishEvent(new tn.tekup.unitek.emploidutemps.api.TimetableSessionsDeleted(timetableId, ids));
+            sessions.deleteAll(all);
+            sessions.flush();
+        }
+        timetable.archive();
+        return ids.size();
+    }
+
+    /**
      * Takes a published timetable back to draft. Its sessions after today are removed, so that publishing it again
      * creates them anew; past and cancelled sessions stay, and so do those a teacher asked to make up.
      */

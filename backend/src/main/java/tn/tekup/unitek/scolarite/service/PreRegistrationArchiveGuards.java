@@ -25,7 +25,7 @@ final class PreRegistrationArchiveGuards {
         @Override
         public void check(Object entity) {
             PreRegistrationStatus status = ((PreRegistrationRequest) entity).getStatus();
-            if (status == PreRegistrationStatus.ACCEPTED || status == PreRegistrationStatus.CONVERTED) {
+            if (status == PreRegistrationStatus.ACCEPTED) {
                 throw new BusinessRuleException("preRegistration.decided",
                         "This request is accepted: change the student's record instead.");
             }

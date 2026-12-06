@@ -16,13 +16,6 @@
   }
 </header>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-@if (notice()) {
-  <p class="edu-success" role="status">{{ notice() }}</p>
-}
-
 <section class="list-panel" aria-label="Programme des séances">
   <edu-filter-bar [fields]="filterFields" [(values)]="filters" placeholder="Rechercher un créneau">
     <span class="filter-result">{{ shown().length }} sur {{ slots().length }}</span>
@@ -31,6 +24,7 @@
     <table class="data">
       <thead>
         <tr>
+          <th scope="col" class="num">#</th>
           <th scope="col" class="num">Ordre</th>
           <th scope="col">Code</th>
           <th scope="col">Horaire</th>
@@ -41,6 +35,7 @@
       <tbody>
         @for (s of shown(); track s.id) {
           <tr>
+            <td class="num tnum">{{ $any(s).recordNumber ?? $any(s).code ?? $index + 1 }}</td>
             <td class="num">{{ s.orderIndex }}</td>
             <td>
               <strong>{{ s.code }}</strong>
@@ -55,7 +50,7 @@
           </tr>
         } @empty {
           <tr>
-            <td colspan="5" class="list-empty"><edu-empty-state icon="clock" title="Aucun créneau" /></td>
+            <td colspan="6" class="list-empty"><edu-empty-state icon="clock" title="Aucun créneau" /></td>
           </tr>
         }
       </tbody>

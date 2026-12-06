@@ -21,4 +21,10 @@ public interface InternshipRepository extends JpaRepository<Internship, UUID>, J
     long countByAcademicYearId(UUID academicYearId);
 
     boolean existsByNature_Id(UUID natureId);
+
+    List<Internship> findAllByFollowUpTeacherIdOrderByCreatedAtDesc(UUID teacherId);
+
+    boolean existsByCampaign_Id(UUID campaignId);
+
+    long countByCampaign_Id(UUID campaignId);
 }

@@ -110,6 +110,7 @@ export interface StudyPlan {
   code: string;
   studyLevelId: string;
   semesterNumber: number;
+  academicYearId?: string | null;
   status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
   units: Unit[];
 }

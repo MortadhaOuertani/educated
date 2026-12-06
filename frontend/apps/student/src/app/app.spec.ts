@@ -11,6 +11,10 @@ import { DocumentRequestsPage } from './features/document-requests/document-requ
 import { proofProblem } from './shared/proof-file';
 import { PaymentsPage } from './features/payments/payments.page';
 import { toCalendarEvents } from './features/timetable/timetable.model';
+import { claimSubject } from './features/claims/claims.page';
+import { photoProblem, profileForm } from './features/profile/profile.page';
+import { internshipStep, weeksBetween } from './features/internship/internship.model';
+import { accountSums } from './features/payments/payments.model';
 
 function fakeSession(personType: string | null) {
   return {
@@ -206,5 +210,54 @@ describe('student portal', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Payée');
     backend.verify();
+  });
+});
+
+describe('student portal helpers', () => {
+  it('names a complaint by its topic so the staff sort them', () => {
+    expect(claimSubject('Note', '  Examen de BD ')).toBe('Réclamation · Note · Examen de BD');
+  });
+
+  it('accepts a profile photo only as a small image', () => {
+    expect(photoProblem({ type: 'image/png', size: 300_000 })).toBeNull();
+    expect(photoProblem({ type: 'application/pdf', size: 1000 })).toContain('JPG');
+    expect(photoProblem({ type: 'image/jpeg', size: 3 * 1024 * 1024 })).toContain('2 Mo');
+  });
+
+  it('sums an account with its bourse and finds the next installment', () => {
+    const i = (id: string, dueDate: string, status: 'PAID' | 'DUE' | 'OVERDUE') => ({
+      id, number: 1, dueDate, amount: 100, paidAmount: status === 'PAID' ? 100 : 0, status,
+    });
+    const sums = accountSums({
+      plans: [{ id: 'p', totalAmount: 400, paidAmount: 100, status: 'ACTIVE', scholarshipAmount: 120,
+        installments: [i('a', '2026-10-01', 'PAID'), i('c', '2027-02-01', 'DUE'), i('b', '2026-12-01', 'OVERDUE')] }],
+      payments: [],
+    });
+    expect(sums).toMatchObject({ total: 400, scholarship: 120, paid: 100, rest: 180 });
+    expect(sums.next?.id).toBe('b');
+  });
+});
+
+describe('Mon stage and Mon profil helpers', () => {
+  it('places an internship on its step, a refusal on the first', () => {
+    expect(internshipStep('PENDING_APPROVAL')).toBe(0);
+    expect(internshipStep('REFUSED')).toBe(0);
+    expect(internshipStep('AUTHORIZED_BY_SUPERVISOR')).toBe(2);
+    expect(internshipStep('AUTHORIZED_TO_DEFEND')).toBe(4);
+    expect(internshipStep('VALIDATED')).toBe(6);
+  });
+
+  it('counts the weeks of an internship, its last day included', () => {
+    expect(weeksBetween('2027-07-01', '2027-07-21')).toBe(3);
+    expect(weeksBetween('2027-07-01', '2027-07-20')).toBe(2);
+    expect(weeksBetween('', '2027-07-20')).toBe(0);
+  });
+
+  it('copies the details into a form with every field present, without the email', () => {
+    const form = profileForm({ firstName: 'Nour', lastName: null, email: 'n@x.tn', address: { line1: 'Rue 1' } as never });
+    expect(form.firstName).toBe('Nour');
+    expect(form.lastName).toBe('');
+    expect(form.address).toMatchObject({ line1: 'Rue 1', city: null });
+    expect('email' in form).toBe(false);
   });
 });

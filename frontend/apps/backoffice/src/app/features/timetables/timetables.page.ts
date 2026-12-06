@@ -13,28 +13,7 @@ import {
   shortTime,
   activeOnly,
 } from '@edu/core';
-import {
-  CalendarComponent,
-  CalendarDrop,
-  CalendarEvent,
-  CalendarRange,
-  CalendarSelection,
-  ComboOption,
-  ComboboxComponent,
-  ConfirmService,
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  IconName,
-  ModalComponent,
-  applyFilters,
-  dragSource,
-  optionsOf,
-  EmptyStateComponent,
-  RowAction,
-  RowActionsComponent,
-} from '@edu/ui';
+import { CalendarComponent, CalendarDrop, CalendarEvent, CalendarRange, CalendarSelection, ComboOption, ComboboxComponent, ConfirmService, FilterBarComponent, FilterField, FilterValues, IconComponent, IconName, ModalComponent, applyFilters, dragSource, optionsOf, EmptyStateComponent, RowAction, RowActionsComponent, toastSignal } from '@edu/ui';
 import { Observable, map, of, switchMap } from 'rxjs';
 import { CurrentYearService } from '../../core/current-year.service';
 import {
@@ -68,6 +47,7 @@ import {
   weekNumberOf,
   weeksLabel,
   weeksOf,
+  deleteEverythingMessage,
 } from './timetables.model';
 import { RHYTHM, Rhythm, droppedTimes, spreadDraft } from './spread.model';
 import { RecordActions } from '../../shared/record-actions.service';
@@ -174,8 +154,8 @@ export class TimetablesPage {
   protected readonly sessions = signal<Session[]>([]);
   /** Days without classes (public holidays, vacations), shown in red "Off" in the calendar. */
   protected readonly offDays = signal<string[]>([]);
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
 
   protected readonly periods = computed(() => this.year.year()?.periods ?? []);
   protected readonly period = computed(() => this.periods().find((p) => p.id === this.periodId()) ?? null);
@@ -1077,7 +1057,32 @@ export class TimetablesPage {
               off: !draft ? 'version archivée' : t.slots.length === 0 ? 'aucun créneau' : null,
             }
           : null,
-      this.act.remove(ref, done, draft ? null : 'dépubliez-la d’abord'),
+      // The super admin deletes any version with all its sessions; the others only a draft that never ran.
+      this.isSuperAdmin
+        ? { kind: 'delete', label: 'Supprimer avec ses séances', run: () => void this.deleteEverything(t, done) }
+        : this.act.remove(ref, done, draft ? null : 'dépubliez-la d’abord'),
     ];
+  }
+
+  protected readonly isSuperAdmin = !!this.session.me()?.administrative;
+
+  /** Super admin: deletes the version whatever its state, with every session it produced, past ones too. */
+  private async deleteEverything(t: Timetable, done: () => void): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Supprimer l’emploi du temps et ses séances',
+      message: deleteEverythingMessage(t.name),
+      confirmLabel: 'Supprimer définitivement',
+      danger: true,
+    });
+    if (!ok) {
+      return;
+    }
+    this.api.post<{ sessions: number }>(`/emploidutemps/timetables/${t.id}/delete-everything`, {}).subscribe({
+      next: (r) => {
+        this.act.say(`Emploi du temps « ${t.name} » supprimé avec ${r.sessions} séance${r.sessions > 1 ? 's' : ''}.`);
+        done();
+      },
+      error: (e) => this.error.set(errorMessage(e)),
+    });
   }
 }

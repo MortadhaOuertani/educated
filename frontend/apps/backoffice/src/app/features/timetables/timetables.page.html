@@ -107,6 +107,7 @@
                 [value]="levelId()"
                 (valueChange)="chooseLevel($event)"
                 allLabel="Tous les niveaux"
+                [suggestOnType]="true"
               />
             </div>
             <div class="tt-field">
@@ -117,6 +118,7 @@
                 [value]="classId()"
                 (valueChange)="chooseClass($event)"
                 allLabel="Toutes les classes"
+                [suggestOnType]="true"
               />
             </div>
             <div class="tt-field">
@@ -136,6 +138,7 @@
                 [value]="teacherId()"
                 (valueChange)="chooseTeacher($event)"
                 allLabel="Tous les enseignants"
+                [suggestOnType]="true"
               />
             </div>
             <div class="tt-field">
@@ -146,6 +149,7 @@
                 [value]="subjectCode()"
                 (valueChange)="chooseSubject($event)"
                 allLabel="Toutes les matières"
+                [suggestOnType]="true"
               />
             </div>
             <div class="tt-field">
@@ -156,6 +160,7 @@
                 [value]="roomId()"
                 (valueChange)="chooseRoom($event)"
                 allLabel="Toutes les salles"
+                [suggestOnType]="true"
               />
             </div>
           </div>
@@ -194,13 +199,6 @@
     </section>
   }
 </form>
-
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-@if (notice()) {
-  <p class="edu-success" role="status">{{ notice() }}</p>
-}
 
 @if (selected(); as s) {
   <section class="tt-detail" [class]="'tt-detail tt-detail-' + sessionTone(s)" aria-labelledby="selected-title">
@@ -592,6 +590,7 @@
       <table class="data">
         <thead>
           <tr>
+            <th scope="col" class="num">#</th>
             <th scope="col">Version</th>
             <th scope="col">Semestre</th>
             <th scope="col" class="num">Créneaux</th>
@@ -602,6 +601,7 @@
         <tbody>
           @for (t of shownTimetables(); track t.id) {
             <tr>
+              <td class="num tnum">{{ $any(t).recordNumber ?? $any(t).code ?? $index + 1 }}</td>
               <td>
                 <strong>{{ t.name }}</strong> <span class="edu-muted">· version {{ t.versionNumber }}</span>
               </td>
@@ -621,7 +621,7 @@
             </tr>
           } @empty {
             <tr>
-              <td colspan="5" class="list-empty">
+              <td colspan="6" class="list-empty">
                 <edu-empty-state icon="calendar" title="Aucun emploi du temps pour cette classe" />
               </td>
             </tr>
@@ -667,6 +667,7 @@
         <table class="data">
           <thead>
             <tr>
+              <th scope="col" class="num">#</th>
               <th scope="col">Jour</th>
               <th scope="col">Heure</th>
               <th scope="col">Matière</th>
@@ -679,6 +680,7 @@
           <tbody>
             @for (s of shownSlots(); track s.id) {
               <tr>
+                <td class="num tnum">{{ $any(s).recordNumber ?? $any(s).code ?? $index + 1 }}</td>
                 <td>{{ days[s.dayOfWeek] }}</td>
                 <td class="time">{{ time(s.startTime) }} – {{ time(s.endTime) }}</td>
                 <td>{{ s.subjectName }}</td>
@@ -701,7 +703,7 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="7" class="list-empty"><edu-empty-state icon="clock" title="Aucun créneau" /></td>
+                <td colspan="8" class="list-empty"><edu-empty-state icon="clock" title="Aucun créneau" /></td>
               </tr>
             }
           </tbody>
@@ -848,6 +850,7 @@
     <table class="data">
       <thead>
         <tr>
+          <th scope="col" class="num">#</th>
           <th scope="col">Matière</th>
           <th scope="col" class="num">Par semaine</th>
           <th scope="col">Rythme</th>
@@ -859,6 +862,7 @@
       <tbody>
         @for (l of spreadLines(); track l.assignmentId) {
           <tr>
+            <td class="num tnum">{{ $any(l).recordNumber ?? $any(l).code ?? $index + 1 }}</td>
             <td>
               <strong>{{ l.subject }}</strong>
               <div class="cell-person-detail">

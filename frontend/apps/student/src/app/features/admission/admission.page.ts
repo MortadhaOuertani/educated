@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService, PRE_REGISTRATION_STATUS_LABELS, errorMessage } from '@edu/core';
+import { IconComponent } from '@edu/ui';
 
 interface AdmissionDocument {
   id: string;
@@ -23,7 +24,7 @@ interface Admission {
 /** Mon dossier d'admission: after the acceptance, the student adds the pieces of the file and sees where it stands. */
 @Component({
   selector: 'edu-admission-page',
-  imports: [DatePipe, FormsModule],
+  imports: [DatePipe, FormsModule, IconComponent],
   templateUrl: './admission.page.html',
 })
 export class AdmissionPage {

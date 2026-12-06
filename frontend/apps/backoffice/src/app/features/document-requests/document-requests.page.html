@@ -9,10 +9,6 @@
   </div>
 </header>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-
 <section class="list-panel" aria-label="Liste des demandes">
   <edu-record-views
     name="demandes"
@@ -41,6 +37,7 @@
       <table class="data">
         <thead>
           <tr>
+            <th scope="col" class="num">#</th>
             <th scope="col">Apprenant</th>
             <th scope="col">Document</th>
             <th scope="col" class="hide-phone">Motif</th>
@@ -53,6 +50,7 @@
           @if (requests(); as list) {
             @for (r of shown(); track r.id) {
               <tr>
+                <td class="num tnum">{{ $any(r).recordNumber ?? $any(r).code ?? $index + 1 }}</td>
                 <td>
                   <span class="cell-person">
                     <span class="initials {{ tone(r.id) }}" aria-hidden="true">{{

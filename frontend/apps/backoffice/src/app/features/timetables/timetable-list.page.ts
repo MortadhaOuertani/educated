@@ -1,17 +1,10 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService, LocalizedText, SessionService, errorMessage } from '@edu/core';
-import {
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  applyFilters,
-  EmptyStateComponent,
-} from '@edu/ui';
+import { ConfirmService, FilterBarComponent, FilterField, FilterValues, IconComponent, applyFilters, EmptyStateComponent, toastSignal } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
 import { ArchiveService } from '../../shared/archive.service';
-import { Timetable, plannedWeeks, publishedWeeks, weeksOf } from './timetables.model';
+import { Timetable, deleteEverythingMessage, plannedWeeks, publishedWeeks, weeksOf } from './timetables.model';
 
 interface Level {
   id: string;
@@ -46,7 +39,7 @@ export class TimetableListPage {
   private readonly levels = signal<Level[]>([]);
   private readonly timetables = signal<Timetable[] | null>(null);
   protected readonly filters = signal<FilterValues>({});
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
 
   protected readonly fields = computed<FilterField[]>(() => [
     { key: 'name', label: 'Libellé emploi' },
@@ -98,6 +91,7 @@ export class TimetableListPage {
           name: main?.name ?? '',
           status: main?.status ?? 'NONE',
           draft,
+          main,
           planned: [...planned].sort((a, b) => a - b),
           published: [
             ...publishedWeeks(
@@ -133,6 +127,30 @@ export class TimetableListPage {
   protected choosePeriod(id: string): void {
     this.periodId.set(id);
     this.load();
+  }
+
+  private readonly confirm = inject(ConfirmService);
+  protected readonly notice = toastSignal('success');
+  /** The super admin deletes any timetable with all its sessions (past ones too). */
+  protected readonly isSuperAdmin = !!this.session.me()?.administrative;
+
+  protected async deleteEverything(t: Timetable): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Supprimer l’emploi du temps et ses séances',
+      message: deleteEverythingMessage(t.name),
+      confirmLabel: 'Supprimer définitivement',
+      danger: true,
+    });
+    if (!ok) {
+      return;
+    }
+    this.api.post<{ sessions: number }>(`/emploidutemps/timetables/${t.id}/delete-everything`, {}).subscribe({
+      next: (r) => {
+        this.notice.set(`Emploi du temps « ${t.name} » supprimé avec ${r.sessions} séance${r.sessions > 1 ? 's' : ''}.`);
+        this.load();
+      },
+      error: (e) => this.error.set(errorMessage(e)),
+    });
   }
 
   protected async removeDraft(row: { code: string; draft: Timetable | null }): Promise<void> {

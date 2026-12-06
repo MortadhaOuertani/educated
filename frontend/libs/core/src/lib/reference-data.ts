@@ -452,9 +452,7 @@ export const STUDY_RHYTHM_LABELS: Record<string, string> = {
 };
 
 export const PRE_REGISTRATION_STATUS_LABELS: Record<string, string> = {
-  SUBMITTED: 'Soumise',
-  UNDER_REVIEW: 'En examen',
+  SUBMITTED: 'À décider',
   ACCEPTED: 'Acceptée',
   REJECTED: 'Refusée',
-  CONVERTED: 'Inscrit',
 };

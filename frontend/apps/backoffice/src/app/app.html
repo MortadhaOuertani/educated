@@ -6,14 +6,11 @@
         class="edu-year-chip"
         popovertarget="edu-year-menu"
         aria-haspopup="true"
-        attr.aria-label="Années de travail : {{ yearCodes() }}. Changer"
-        title="Changer les années de travail"
+        attr.aria-label="Année de travail : {{ chosen.code }}. Changer"
+        title="Changer l’année de travail"
       >
-        <span class="edu-year-label">{{ year.selected().length > 1 ? 'Années' : 'Année' }}</span>
+        <span class="edu-year-label">Année</span>
         <strong>{{ chosen.code }}</strong>
-        @if (year.selected().length > 1) {
-          <span class="edu-year-more">+{{ year.selected().length - 1 }}</span>
-        }
         <edu-icon name="chevron-down" />
       </button>
       <div
@@ -33,9 +30,9 @@
               <button
                 type="button"
                 class="edu-pop-item"
-                role="menuitemcheckbox"
+                role="menuitemradio"
                 [attr.aria-checked]="year.isSelected(y.id)"
-                (click)="year.toggle(y.id)"
+                (click)="year.choose(y.id); yearMenu.hidePopover()"
               >
                 <span class="edu-year-check">
                   @if (year.isSelected(y.id)) {
@@ -51,8 +48,7 @@
           }
         </ul>
         <p class="edu-pop-section">
-          Cochez une ou plusieurs années : les semestres des états de réalisation passent de l'une à l'autre. Ne
-          change que votre vue&nbsp;; l'année en cours de l'établissement reste la même.
+          Une année à la fois. Ne change que votre vue&nbsp;; l'année en cours de l'établissement reste la même.
         </p>
       </div>
     </span>
@@ -62,7 +58,7 @@
   } @else {
     <div class="card">
       <h1>Aucun accès à l'espace de gestion</h1>
-      <p class="edu-muted">Aucun rôle ne vous donne accès à cet espace. Contactez un administrateur.</p>
+      <p class="edu-muted edu-keep">Aucun rôle ne vous donne accès à cet espace. Contactez un administrateur.</p>
     </div>
   }
 </edu-shell>

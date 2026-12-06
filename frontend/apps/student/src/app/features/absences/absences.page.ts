@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService, errorMessage, shortTime } from '@edu/core';
-import { TilesComponent } from '@edu/ui';
+import { IconComponent, TilesComponent } from '@edu/ui';
 import { proofProblem } from '../../shared/proof-file';
 import {
   ABSENCE_LEVEL,
@@ -18,7 +18,7 @@ import {
 /** Mes absences: rate per subject, absences and late arrivals, justification requests and entry tickets. */
 @Component({
   selector: 'edu-absences-page',
-  imports: [DatePipe, FormsModule, TilesComponent],
+  imports: [DatePipe, FormsModule, IconComponent, TilesComponent],
   templateUrl: './absences.page.html',
 })
 export class AbsencesPage {

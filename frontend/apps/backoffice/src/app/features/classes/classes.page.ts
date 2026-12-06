@@ -3,9 +3,9 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { ApiService, LocalizedText, SchoolClass, SessionService, errorMessage } from '@edu/core';
-import { ConfirmService, ModalComponent } from '@edu/ui';
+import { ComboboxComponent, ConfirmService, ModalComponent, toastSignal, UiColumns } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
-import { AX_ICON, downloadCsv, pageWindow, plural, today } from '../../shared/ax-list';
+import { AX_ICON, downloadCsv, pageWindow, plural, today, columnLayout } from '../../shared/ax-list';
 
 type Filter = 'all' | 'open' | 'full' | 'closed';
 
@@ -63,7 +63,7 @@ const HEADS: Head[] = [
  */
 @Component({
   selector: 'edu-classes-page',
-  imports: [FormsModule, ModalComponent, RouterLink],
+  imports: [ComboboxComponent, FormsModule, ModalComponent, RouterLink, UiColumns],
   templateUrl: './classes.page.html',
 })
 export class ClassesPage {
@@ -74,7 +74,19 @@ export class ClassesPage {
 
   protected readonly icon = AX_ICON;
   protected readonly heads = HEADS;
-  protected readonly cols = '38px 52px minmax(150px, 1.1fr) minmax(150px, 1.2fr) minmax(130px, 1fr) 150px minmax(150px, 1fr) 96px 150px';
+  /** Columns shown (« Colonnes » button) and the filters, closed until « Filtres » is clicked. */
+  protected readonly columnDefs = HEADS.map((h, i) => ({ key: h.key, label: h.label, fixed: i === 1 }));
+  protected readonly visibleCols = signal(HEADS.map((h) => h.key));
+  private readonly layout = computed(() =>
+    columnLayout(
+      '38px 52px minmax(150px, 1.1fr) minmax(150px, 1.2fr) minmax(130px, 1fr) 150px minmax(150px, 1fr) 96px 150px',
+      HEADS.map((h) => h.key),
+      this.visibleCols(),
+    ),
+  );
+  protected readonly cols = computed(() => this.layout().cols);
+  protected readonly hiddenCols = computed(() => this.layout().hide || null);
+  protected readonly filtersOpen = signal(false);
 
   protected readonly year = this.workingYear.year;
   protected readonly levels = signal<StudyLevel[]>([]);
@@ -82,8 +94,8 @@ export class ClassesPage {
   protected readonly teachers = signal<{ id: string; name: string }[]>([]);
   protected readonly classes = signal<SchoolClass[] | null>(null);
   private readonly sizes = signal<Record<string, number>>({});
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
   protected readonly busy = signal(false);
 
   protected readonly q = signal('');
@@ -152,10 +164,38 @@ export class ClassesPage {
     const students = all.reduce((n, r) => n + r.students, 0);
     const places = all.filter((r) => r.open).reduce((n, r) => n + Math.max(0, (r.capacity ?? 0) - r.students), 0);
     return [
-      { id: 'all' as Filter, label: 'Classes', value: all.length, hint: this.year()?.code ?? '', icon: AX_ICON.inbox, tone: 'blue' },
-      { id: 'all' as Filter, label: 'Étudiants inscrits', value: students, hint: `${places} place${places > 1 ? 's' : ''} libre${places > 1 ? 's' : ''}`, icon: AX_ICON.users, tone: 'green' },
-      { id: 'full' as Filter, label: 'Classes pleines', value: all.filter((r) => r.full).length, hint: 'Effectif ≥ capacité', icon: AX_ICON.clock, tone: 'amber' },
-      { id: 'closed' as Filter, label: 'Fermées', value: all.filter((r) => !r.open).length, hint: 'Plus proposées', icon: AX_ICON.lock, tone: 'red' },
+      {
+        id: 'all' as Filter,
+        label: 'Classes',
+        value: all.length,
+        hint: this.year()?.code ?? '',
+        icon: AX_ICON.inbox,
+        tone: 'blue',
+      },
+      {
+        id: 'all' as Filter,
+        label: 'Étudiants inscrits',
+        value: students,
+        hint: `${places} place${places > 1 ? 's' : ''} libre${places > 1 ? 's' : ''}`,
+        icon: AX_ICON.users,
+        tone: 'green',
+      },
+      {
+        id: 'full' as Filter,
+        label: 'Classes pleines',
+        value: all.filter((r) => r.full).length,
+        hint: 'Effectif ≥ capacité',
+        icon: AX_ICON.clock,
+        tone: 'amber',
+      },
+      {
+        id: 'closed' as Filter,
+        label: 'Fermées',
+        value: all.filter((r) => !r.open).length,
+        hint: 'Plus proposées',
+        icon: AX_ICON.lock,
+        tone: 'red',
+      },
     ];
   });
   protected readonly chips = computed(() => {
@@ -175,7 +215,9 @@ export class ClassesPage {
     const rows = this.rows();
     return rows.length > 0 && rows.every((r) => this.selected()[r.id]);
   });
-  protected readonly anyFilter = computed(() => !!(this.q() || this.levelFilter() || this.programFilter() || this.filter() !== 'all'));
+  protected readonly anyFilter = computed(
+    () => !!(this.q() || this.levelFilter() || this.programFilter() || this.filter() !== 'all'),
+  );
   protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.shown().length / this.pageSize())));
   protected readonly pages = computed(() => pageWindow(this.page(), this.pageCount()));
   protected readonly pageText = computed(() => {
@@ -198,7 +240,10 @@ export class ClassesPage {
         .subscribe((list) =>
           this.teachers.set(
             list
-              .map((t) => ({ id: t.id, name: `${(t.person.lastName ?? '').toUpperCase()} ${t.person.firstName ?? ''}`.trim() }))
+              .map((t) => ({
+                id: t.id,
+                name: `${(t.person.lastName ?? '').toUpperCase()} ${t.person.firstName ?? ''}`.trim(),
+              }))
               .sort((a, b) => a.name.localeCompare(b.name, 'fr')),
           ),
         );
@@ -318,7 +363,13 @@ export class ClassesPage {
   protected openForm(c: ClassRow | null): void {
     this.formError.set(null);
     this.form = c
-      ? { code: c.code, name: c.name ?? '', capacity: c.capacity, studyLevelId: c.studyLevelId, headTeacherId: c.headTeacherId ?? '' }
+      ? {
+          code: c.code,
+          name: c.name ?? '',
+          capacity: c.capacity,
+          studyLevelId: c.studyLevelId,
+          headTeacherId: c.headTeacherId ?? '',
+        }
       : emptyForm();
     this.editing.set(c ? c.id : '');
   }
@@ -347,7 +398,9 @@ export class ClassesPage {
       externalId: current?.externalId ?? null,
     };
     this.busy.set(true);
-    const call = id ? this.api.put(`/parametrage/school-classes/${id}`, body) : this.api.post('/parametrage/school-classes', body);
+    const call = id
+      ? this.api.put(`/parametrage/school-classes/${id}`, body)
+      : this.api.post('/parametrage/school-classes', body);
     call.subscribe({
       next: () => {
         this.busy.set(false);
@@ -368,7 +421,8 @@ export class ClassesPage {
     if (!open) {
       const ok = await this.confirm.ask({
         title: rows.length === 1 ? `Fermer la classe ${rows[0].code}` : `Fermer ${rows.length} classes`,
-        message: 'Une classe fermée n’est plus proposée pour les inscriptions et les emplois du temps. Ses étudiants restent inscrits.',
+        message:
+          'Une classe fermée n’est plus proposée pour les inscriptions et les emplois du temps. Ses étudiants restent inscrits.',
         confirmLabel: 'Fermer',
         danger: true,
       });
@@ -384,13 +438,16 @@ export class ClassesPage {
           catchError((err) => of(`${c.code} : ${errorMessage(err)}`)),
         ),
       ),
-    ).subscribe((results) => this.after(results, (n) => `${plural(n, 'classe')} ${open ? 'ouverte' : 'fermée'}${n > 1 ? 's' : ''}.`));
+    ).subscribe((results) =>
+      this.after(results, (n) => `${plural(n, 'classe')} ${open ? 'ouverte' : 'fermée'}${n > 1 ? 's' : ''}.`),
+    );
   }
 
   protected async remove(rows: ClassRow[]): Promise<void> {
     const ok = await this.confirm.ask({
       title: rows.length === 1 ? `Supprimer la classe ${rows[0].code}` : `Supprimer ${rows.length} classes`,
-      message: 'La classe ne sera plus dans les listes ; ce qui y fait référence reste consultable. Une classe qui a des étudiants est refusée.',
+      message:
+        'La classe ne sera plus dans les listes ; ce qui y fait référence reste consultable. Une classe qui a des étudiants est refusée.',
       confirmLabel: 'Supprimer',
       danger: true,
     });

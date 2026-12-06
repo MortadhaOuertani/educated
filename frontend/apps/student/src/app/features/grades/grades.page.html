@@ -1,72 +1,102 @@
-<h1>Examens et notes</h1>
-@if (error()) {
-  <p class="edu-error">{{ error() }}</p>
-}
-<h2>Calendrier des examens</h2>
-@if (exams().length === 0) {
-  <p class="edu-muted">Aucun examen publié.</p>
-}
-<table class="data">
-  <tbody>
-    @for (e of exams(); track e.id) {
-      <tr>
-        <td>{{ e.examDate | date: 'EEEE dd/MM/yyyy' }}</td>
-        <td>{{ time(e.startTime) }} – {{ time(e.endTime) }}</td>
-        <td>{{ e.subjectName }} · {{ assessmentLabels[e.assessmentType] ?? e.assessmentType }}</td>
-        <td>{{ e.roomCodes.join(', ') }}</td>
-      </tr>
-    }
-  </tbody>
-</table>
-
-<h2>Notes publiées</h2>
-@if (grades().length === 0) {
-  <p class="edu-muted">Aucune note publiée.</p>
-}
-<table class="data">
-  <tbody>
-    @for (g of grades(); track $index) {
-      <tr>
-        <td>{{ g.subjectName }}</td>
-        <td>{{ assessmentLabels[g.assessmentType] ?? g.assessmentType }}</td>
-        <td>{{ g.score !== null ? (g.score | number: '1.2-2') + ' / ' + g.maxScore : reasons[g.reason ?? ''] }}</td>
-      </tr>
-    }
-  </tbody>
-</table>
-
-<h2>Bulletins</h2>
-@for (card of reportCards(); track card.id) {
-  <div class="card">
-    <p>
-      Moyenne générale : <strong>{{ card.average | number: '1.2-2' }}</strong> · Rang : {{ card.rankInClass }} · Crédits
-      : {{ card.creditsEarned }} · {{ card.appreciation }}
-    </p>
-    <table class="data">
-      <thead>
-        <tr>
-          <th>Matière</th>
-          <th>Coefficient</th>
-          <th>Moyenne</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (s of card.subjects; track s.subjectCode) {
-          <tr>
-            <td>{{ s.subjectName }}</td>
-            <td>{{ s.coefficient }}</td>
-            <td>{{ s.average | number: '1.2-2' }}</td>
-            <td>
-              <span [class]="'badge ' + (s.validated ? 'badge-success' : 'badge-danger')">
-                {{ s.validated ? 'Validée' : 'Non validée' }}
-              </span>
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
+<header class="st-head">
+  <div>
+    <h1>Examens et notes</h1>
+    <p>Le calendrier de vos examens, vos notes dès leur publication et vos bulletins.</p>
   </div>
+</header>
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+
+<div class="st-grid">
+  <section class="st-panel st-panel-flush" aria-labelledby="gr-notes">
+    <div class="st-panel-head">
+      <h2 id="gr-notes">Notes publiées <span class="st-count">{{ grades().length }}</span></h2>
+    </div>
+    @if (grades().length === 0) {
+      <div class="st-empty"><edu-icon name="chart" /><strong>Aucune note publiée</strong><span>Elles apparaîtront ici dès leur publication.</span></div>
+    } @else {
+      <ul class="st-rows">
+        @for (g of grades(); track $index) {
+          <li class="st-row">
+            <span class="gr-score" [class.ok]="g.score !== null && g.score >= g.maxScore / 2" [class.bad]="g.score !== null && g.score < g.maxScore / 2">
+              @if (g.score !== null) {
+                <strong class="tnum">{{ g.score | number: '1.2-2' }}</strong><span>/ {{ g.maxScore }}</span>
+              } @else {
+                <span>—</span>
+              }
+            </span>
+            <span class="st-row-main">
+              <strong>{{ g.subjectName }}</strong>
+              <span>{{ assessmentLabels[g.assessmentType] ?? g.assessmentType }}{{ g.score === null ? ' · ' + (reasons[g.reason ?? ''] ?? '') : '' }}</span>
+            </span>
+            <span></span>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <section class="st-panel st-panel-flush" aria-labelledby="gr-exams">
+    <div class="st-panel-head">
+      <h2 id="gr-exams">Prochains examens</h2>
+    </div>
+    <ul class="st-rows">
+      @for (e of exams(); track e.id) {
+        <li class="st-row">
+          <span class="st-date"><strong>{{ e.examDate | date: 'd' }}</strong><span>{{ e.examDate | date: 'MMM' }}</span></span>
+          <span class="st-row-main">
+            <strong>{{ e.subjectName }}</strong>
+            <span>{{ e.examDate | date: 'EEEE' }} · {{ time(e.startTime) }}–{{ time(e.endTime) }}</span>
+            <span>{{ assessmentLabels[e.assessmentType] ?? e.assessmentType }}{{ e.roomCodes.length ? ' · ' + e.roomCodes.join(', ') : '' }}</span>
+          </span>
+          <span></span>
+        </li>
+      } @empty {
+        <li class="st-empty"><edu-icon name="calendar" /><strong>Aucun examen publié</strong></li>
+      }
+    </ul>
+  </section>
+</div>
+
+<h2 class="co-title gr-cards-title">Bulletins</h2>
+@for (card of reportCards(); track card.id) {
+  <section class="st-panel st-panel-flush gr-card" aria-label="Bulletin">
+    <dl class="gr-summary">
+      <div><dt>Moyenne générale</dt><dd class="tnum">{{ card.average | number: '1.2-2' }}<small> / 20</small></dd></div>
+      <div><dt>Rang</dt><dd class="tnum">{{ card.rankInClass ?? '—' }}</dd></div>
+      <div><dt>Crédits</dt><dd class="tnum">{{ card.creditsEarned }}</dd></div>
+      @if (card.appreciation) {
+        <div class="gr-appr"><dt>Appréciation</dt><dd>{{ card.appreciation }}</dd></div>
+      }
+    </dl>
+    <div class="st-scroll">
+      <table class="st-table">
+        <thead>
+          <tr>
+            <th scope="col">Matière</th>
+            <th scope="col" class="num">Coefficient</th>
+            <th scope="col" class="num">Moyenne</th>
+            <th scope="col">Résultat</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of card.subjects; track s.subjectCode) {
+            <tr>
+              <td>{{ s.subjectName }}</td>
+              <td class="num">{{ s.coefficient }}</td>
+              <td class="num"><strong>{{ s.average | number: '1.2-2' }}</strong></td>
+              <td>
+                <span [class]="'badge ' + (s.validated ? 'badge-success' : 'badge-danger')">{{ s.validated ? 'Validée' : 'Non validée' }}</span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
 } @empty {
-  <p class="edu-muted">Aucun bulletin publié.</p>
+  <section class="st-panel">
+    <div class="st-empty"><edu-icon name="trophy" /><strong>Aucun bulletin publié</strong><span>Votre bulletin apparaîtra à la fin du semestre.</span></div>
+  </section>
 }

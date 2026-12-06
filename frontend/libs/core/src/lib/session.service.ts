@@ -10,6 +10,8 @@ import { errorMessage } from './problem';
 
 /** Added to the address when one portal sends a person to another (see start()). */
 export const PORTAL_SWITCH_PARAM = 'portal-switch';
+/** Set while the app signs in again after the API refused a kept token, so it does so only once in a row. */
+const RESIGN_IN_KEY = 'edu.resign-in';
 
 export type SessionStatus = 'loading' | 'ready' | 'redirecting' | 'error' | 'blocked' | 'public';
 
@@ -103,9 +105,18 @@ export class SessionService {
         this.status.set('blocked');
         return;
       }
+      // A token kept by the browser that the API no longer accepts: sign in again, once (no loop if it fails anew).
+      if (error instanceof HttpErrorResponse && error.status === 401 && !sessionStorage.getItem(RESIGN_IN_KEY)) {
+        sessionStorage.setItem(RESIGN_IN_KEY, '1');
+        this.status.set('redirecting');
+        this.oauth.logOut(true);
+        this.oauth.initCodeFlow();
+        return;
+      }
       this.fail(errorMessage(error));
       return;
     }
+    sessionStorage.removeItem(RESIGN_IN_KEY);
     const me = this.me();
     const portals = me ? portalsOf(me) : [];
     if (portals.length > 0 && !portals.includes(this.config.portal)) {

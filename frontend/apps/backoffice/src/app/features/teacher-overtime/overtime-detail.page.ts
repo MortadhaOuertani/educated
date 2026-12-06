@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, Overtime, OvertimeBalance, errorMessage } from '@edu/core';
-import { IconComponent } from '@edu/ui';
+import { IconComponent, toastSignal } from '@edu/ui';
 import { balanceTone, initials } from './overtime.model';
 
 /**
@@ -23,7 +23,7 @@ export class OvertimeDetailPage {
   protected readonly teacherId = signal('');
   protected readonly overtime = signal<Overtime | null>(null);
   private readonly teachers = signal<Overtime[]>([]);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
   protected readonly tone = balanceTone;
   protected readonly initials = initials;
 

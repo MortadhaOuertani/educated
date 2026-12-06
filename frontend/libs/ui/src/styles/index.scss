@@ -45,6 +45,7 @@
 @use 'components/toast';
 @use 'components/combobox';
 @use 'components/modal';
+@use 'components/shadcn';
 
 // Patterns
 @use 'patterns/home';
@@ -54,6 +55,7 @@
 @use 'patterns/timetable';
 @use 'patterns/calendar';
 @use 'patterns/mail';
+@use 'patterns/notifications';
 
 // Utilities
 @use 'utilities/helpers';

@@ -7,7 +7,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -20,6 +22,7 @@ import tn.tekup.unitek.scolarite.service.StudentService;
 import tn.tekup.unitek.scolarite.web.ScolariteDtos.DocumentRequestDto;
 import tn.tekup.unitek.scolarite.web.ScolariteDtos.StudentDto;
 import tn.tekup.unitek.scolarite.web.ScolariteDtos.StudentProfileDto;
+import tn.tekup.unitek.shared.domain.PersonInfo;
 import tn.tekup.unitek.shared.domain.PersonType;
 import tn.tekup.unitek.shared.files.FileStorage;
 import tn.tekup.unitek.shared.security.CurrentUser;
@@ -52,6 +55,53 @@ class StudentPortalController {
         return new StudentProfileDto(StudentDto.from(students.get(studentId)),
                 enrollments.currentClassOf(studentId).orElse(null));
     }
+
+    /** « Mon profil » : the student changes their own identity, contact and address details. */
+    @PutMapping("/profile")
+    @Transactional
+    StudentProfileDto updateProfile(@org.springframework.web.bind.annotation.RequestBody PersonInfo details) {
+        UUID studentId = currentStudentId();
+        return new StudentProfileDto(StudentDto.from(students.updateOwnDetails(studentId, details)),
+                enrollments.currentClassOf(studentId).orElse(null));
+    }
+
+    record PhotoDto(String url) {
+    }
+
+    /** The student's profile photo: a short-lived link, or null when there is none. */
+    @GetMapping("/profile/photo")
+    @Transactional(readOnly = true)
+    PhotoDto photo() {
+        UUID fileId = students.get(currentStudentId()).getPerson().photoFileId();
+        return new PhotoDto(fileId == null ? null : fileStorage.imageUrl(fileId, PHOTO_LINK).orElse(null));
+    }
+
+    /** Sets the profile photo (JPG, PNG or WebP, 2 MB at most), shown in the student's space. */
+    @PutMapping(value = "/profile/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional
+    PhotoDto changePhoto(@RequestParam MultipartFile photo) {
+        UUID fileId = fileStorage.store(photo, MAX_PHOTO_BYTES, FileStorage.IMAGE_TYPES);
+        setPhoto(fileId);
+        return new PhotoDto(fileStorage.imageUrl(fileId, PHOTO_LINK).orElse(null));
+    }
+
+    @DeleteMapping("/profile/photo")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    void removePhoto() {
+        setPhoto(null);
+    }
+
+    private void setPhoto(UUID fileId) {
+        var student = students.get(currentStudentId());
+        PersonInfo p = student.getPerson();
+        student.setPerson(new PersonInfo(p.firstName(), p.lastName(), p.firstNameAr(), p.lastNameAr(), p.gender(),
+                p.birthDate(), p.birthPlace(), p.nationality(), p.nationalIdNumber(), p.passportNumber(), p.email(),
+                p.phone(), p.mobile(), p.address(), fileId));
+    }
+
+    private static final long MAX_PHOTO_BYTES = 2L * 1024 * 1024;
+    private static final java.time.Duration PHOTO_LINK = java.time.Duration.ofHours(1);
 
     @GetMapping("/document-requests")
     @Transactional(readOnly = true)

@@ -5,10 +5,6 @@
   </div>
 </header>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-
 <section class="list-panel" aria-label="Emplois du temps des classes">
   <edu-filter-bar
     [fields]="fields()"
@@ -91,7 +87,17 @@
                 >
                   <edu-icon name="calendar" />
                 </a>
-                @if (r.draft && archive.canDelete('Timetable')) {
+                @if (isSuperAdmin && r.main) {
+                  <button
+                    type="button"
+                    class="icon-btn icon-btn-danger"
+                    (click)="deleteEverything(r.main)"
+                    [attr.aria-label]="'Supprimer l’emploi du temps de ' + r.code + ' avec ses séances'"
+                    title="Supprimer avec ses séances (super admin)"
+                  >
+                    <edu-icon name="trash" />
+                  </button>
+                } @else if (r.draft && archive.canDelete('Timetable')) {
                   <button
                     type="button"
                     class="icon-btn icon-btn-danger"

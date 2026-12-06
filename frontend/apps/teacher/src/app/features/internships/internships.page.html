@@ -1,39 +1,101 @@
-<h1>Stages encadrés</h1>
+<h1>Stages</h1>
 @if (error()) {
-  <p class="edu-error">{{ error() }}</p>
+  <p class="edu-error" role="alert">{{ error() }}</p>
 }
-<table class="data">
-  <thead>
-    <tr>
-      <th>Apprenant</th>
-      <th>Sujet</th>
-      <th>Entreprise</th>
-      <th>Statut</th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-    @for (i of internships(); track i.id) {
-      <tr>
-        <td>
-          {{ i.studentName }} <span class="edu-muted">{{ i.matricule }}</span>
-        </td>
-        <td>{{ i.title }}</td>
-        <td>{{ i.companyName }}</td>
-        <td>{{ statuses[i.status] ?? i.status }}</td>
-        <td>
-          @if (i.status === 'DEFENSE_REQUESTED') {
-            <button type="button" class="btn" (click)="authorize(i)">Autoriser la soutenance</button>
-          }
-        </td>
-      </tr>
-    } @empty {
-      <tr>
-        <td class="edu-muted">Aucun stage encadré.</td>
-      </tr>
-    }
-  </tbody>
-</table>
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
+}
+
+<div class="field tst-search">
+  <label for="tst-q">Rechercher</label>
+  <input id="tst-q" type="search" placeholder="Étudiant, sujet, entreprise…" [value]="query()" (input)="query.set($any($event.target).value)" />
+</div>
+
+<section class="card" aria-labelledby="tst-pending">
+  <h2 id="tst-pending">Demandes à valider <span class="edu-muted">({{ pending().length }})</span></h2>
+  <p class="edu-muted">Les demandes que le responsable des stages vous a confiées : validez-les ou refusez-les.</p>
+  <div class="table-scroll">
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col">Étudiant</th>
+          <th scope="col">Stage</th>
+          <th scope="col">Encadrant professionnel</th>
+          <th scope="col">Période</th>
+          <th scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (i of pending(); track i.id) {
+          <tr>
+            <td>{{ i.studentName }} <span class="edu-muted">{{ i.matricule }}</span></td>
+            <td>
+              {{ i.title }}
+              <div class="edu-muted">{{ i.nature.fr }} · {{ i.companyName }}</div>
+            </td>
+            <td>
+              @if (i.supervisor; as s) {
+                {{ s.firstName }} {{ s.lastName }}
+                <div class="edu-muted">{{ s.email }} {{ s.phone }}</div>
+              } @else {
+                —
+              }
+            </td>
+            <td>{{ i.startDate | date: 'dd/MM/yy' }} → {{ i.endDate | date: 'dd/MM/yy' }}</td>
+            <td class="tst-actions">
+              <button type="button" class="btn btn-sm" (click)="approve(i)"><edu-icon name="approve" />Valider</button>
+              <button type="button" class="btn btn-sm btn-danger" (click)="startRefuse(i)"><edu-icon name="refuse" />Refuser</button>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5" class="edu-muted">Aucune demande à valider.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="tst-mine">
+  <h2 id="tst-mine">Stages encadrés <span class="edu-muted">({{ mine().length }})</span></h2>
+  <div class="table-scroll">
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col">Étudiant</th>
+          <th scope="col">Stage</th>
+          <th scope="col">Statut</th>
+          <th scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (i of mine(); track i.id) {
+          <tr>
+            <td>{{ i.studentName }} <span class="edu-muted">{{ i.matricule }}</span></td>
+            <td>
+              {{ i.title }}
+              <div class="edu-muted">{{ i.nature.fr }} · {{ i.companyName }}</div>
+            </td>
+            <td>
+              {{ statuses[i.status] ?? i.status }}
+              @if (i.status === 'APPROVED' && i.authorizationRequestedAt) {
+                <div class="edu-muted">Autorisation demandée le {{ i.authorizationRequestedAt | date: 'dd/MM' }}</div>
+              }
+            </td>
+            <td>
+              @if (i.requiresDefense && i.status === 'APPROVED') {
+                <button type="button" class="btn btn-sm" [class.btn-secondary]="!i.authorizationRequestedAt" (click)="authorize(i)">
+                  Autoriser la soutenance
+                </button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4" class="edu-muted">Aucun stage encadré.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
 
 <h2>Mes jurys</h2>
 @for (j of juries(); track j.id) {
@@ -58,3 +120,19 @@
 } @empty {
   <p class="edu-muted">Aucun jury.</p>
 }
+
+<edu-modal icon="refuse" title="Refuser la demande" [open]="!!refusing()" (openChange)="$event || refusing.set(null)">
+  @if (refusing(); as i) {
+    <p>{{ i.studentName }} · {{ i.title }}. L’étudiant verra ce motif.</p>
+    <form id="tst-refuse" (ngSubmit)="refuse()">
+      <div class="field">
+        <label for="tst-reason">Motif du refus</label>
+        <textarea id="tst-reason" name="reason" rows="3" [(ngModel)]="reason" required></textarea>
+      </div>
+    </form>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="refusing.set(null)">Annuler</button>
+    <button type="submit" class="btn btn-danger" form="tst-refuse" [disabled]="!reason.trim()">Refuser</button>
+  </div>
+</edu-modal>

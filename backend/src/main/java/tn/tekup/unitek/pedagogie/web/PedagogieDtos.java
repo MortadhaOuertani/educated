@@ -111,10 +111,11 @@ final class PedagogieDtos {
     }
 
     record StudyPlanDto(UUID id, Long recordNumber, String code, String description, UUID studyLevelId, Integer semesterNumber,
-            StudyPlanStatus status, List<UnitDto> units) {
+            UUID academicYearId, StudyPlanStatus status, List<UnitDto> units) {
         static StudyPlanDto from(StudyPlan p) {
             return new StudyPlanDto(p.getId(), p.getRecordNumber(), p.getCode(), p.getDescription(), p.getStudyLevelId(),
-                    p.getSemesterNumber(), p.getStatus(), p.getUnits().stream().map(UnitDto::from).toList());
+                    p.getSemesterNumber(), p.getAcademicYearId(), p.getStatus(),
+                    p.getUnits().stream().map(UnitDto::from).toList());
         }
     }
 
@@ -130,8 +131,13 @@ final class PedagogieDtos {
             @NotEmpty List<@Valid PlanSubjectRequest> subjects) {
     }
 
+    /** academicYearId: the year the plan is taught in (the current year when left out). */
     record StudyPlanRequest(@NotBlank @Size(max = 80) String code, String description, @NotNull UUID studyLevelId,
-            @NotNull Integer semesterNumber, @NotEmpty List<@Valid UnitRequest> units) {
+            @NotNull Integer semesterNumber, UUID academicYearId, @NotEmpty List<@Valid UnitRequest> units) {
+    }
+
+    /** Copies the study plans of one academic year into another. */
+    record CopyPlansRequest(@NotNull UUID fromYearId, @NotNull UUID toYearId) {
     }
 
     /** A teaching unit without its subjects (they are added one by one). */
@@ -141,7 +147,7 @@ final class PedagogieDtos {
 
     /** A new unit, put in the study plan of its level and semester (made if missing). */
     record NewUnitRequest(@NotNull UUID studyLevelId, @NotNull @Min(1) @Max(12) Integer semesterNumber,
-            @Valid @NotNull UnitEditRequest unit) {
+            UUID academicYearId, @Valid @NotNull UnitEditRequest unit) {
     }
 
     /** A subject of a unit with its rules; the subject itself cannot change once in the unit. */

@@ -1,0 +1,50 @@
+<section class="rd" [attr.aria-label]="title()">
+  <header class="rd-head">
+    @if (data(); as d) {
+      <span class="rd-ring" [style.--rd-pct]="pct()" aria-hidden="true"><span>{{ pct() }}%</span></span>
+      <span class="rd-title">
+        <strong>{{ title() }}</strong>
+        <span class="mx-muted">{{ d.read }} sur {{ d.total }} {{ verb() }}</span>
+      </span>
+      <div class="rd-tabs" role="group" aria-label="Afficher">
+        @for (c of chips(); track c.id) {
+          <button type="button" class="mx-pill" [class.on]="show() === c.id" [attr.aria-pressed]="show() === c.id" (click)="show.set(c.id)">
+            {{ c.label }} <span class="rd-n">{{ c.n }}</span>
+          </button>
+        }
+      </div>
+    } @else {
+      <strong>{{ title() }}</strong>
+    }
+  </header>
+  @if (error(); as e) {
+    <p class="mx-error" role="alert">{{ e }}</p>
+  } @else if (data(); as d) {
+    @if (d.total > 8) {
+      <label class="mx-search rd-search">
+        <span class="mx-sr">Rechercher un destinataire</span>
+        <input type="search" [value]="q()" (input)="q.set($any($event.target).value)" placeholder="Rechercher un nom, une classe…" />
+      </label>
+    }
+    <ul class="rd-list">
+      @for (p of shown(); track $index) {
+        <li class="rd-row">
+          <span class="mx-avatar" [class]="'mx-avatar mx-role-' + p.role" aria-hidden="true">{{ initials(p.name) }}</span>
+          <span class="rd-who">
+            <strong>{{ p.name }}</strong>
+            <span class="mx-muted">{{ p.detail || roleLabel[p.role] }}</span>
+          </span>
+          @if (p.readAt) {
+            <span class="rd-state rd-read">{{ readWord() }} · {{ when(p.readAt) }}</span>
+          } @else {
+            <span class="rd-state">{{ unreadWord() }}</span>
+          }
+        </li>
+      } @empty {
+        <li class="rd-empty">Personne ici.</li>
+      }
+    </ul>
+  } @else {
+    <p class="mx-muted">Chargement…</p>
+  }
+</section>

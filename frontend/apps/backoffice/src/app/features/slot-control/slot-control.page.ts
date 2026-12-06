@@ -3,14 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService, errorMessage, shortTime } from '@edu/core';
-import {
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  applyFilters,
-  EmptyStateComponent,
-} from '@edu/ui';
+import { FilterBarComponent, FilterField, FilterValues, IconComponent, applyFilters, EmptyStateComponent, toastSignal } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
 import { PERIOD_PRESETS, PeriodPreset, rangeOf } from '../../shared/period';
 import {
@@ -49,7 +42,7 @@ export class SlotControlPage {
   protected to = '';
   protected readonly report = signal<SlotControl | null>(null);
   protected readonly loading = signal(false);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
   protected readonly view = signal<View>('ROOM');
 
   protected readonly counts = computed(() => {

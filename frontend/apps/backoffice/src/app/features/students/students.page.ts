@@ -1,24 +1,27 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import {
   ApiService,
+  LocalizedText,
   PageResponse,
   STUDENT_STATUS,
+  SchoolClass,
   SessionService,
   Student,
   StudentStatus,
   errorMessage,
 } from '@edu/core';
-import { ConfirmService, ModalComponent } from '@edu/ui';
+import { ComboboxComponent, ConfirmService, ModalComponent, UI_SHADCN, UiBadgeTone, UiMenuItem, toastSignal } from '@edu/ui';
+import { CurrentYearService } from '../../core/current-year.service';
 import {
   StudentFormComponent,
   studentBody,
   studentDraft,
   studentDraftValid,
 } from '../../shared/student-form.component';
-import { AX_ICON, avatarOf, downloadCsv, initialsOf, pageWindow, plural, shortDate, today } from '../../shared/ax-list';
+import { downloadCsv, initialsOf, pageWindow, plural, shortDate, today } from '../../shared/ax-list';
 
 /** GET /api/administration/student-access: a student's sign-in account and whether it is blocked. */
 interface Access {
@@ -30,73 +33,176 @@ interface Access {
   blockedAt: string | null;
 }
 
-type Filter = 'all' | StudentStatus | 'BLOCKED';
-
-interface Head {
-  key: string;
-  label: string;
-  sort: string | null;
+interface ProgramOption {
+  id: string;
+  code: string;
+  name: LocalizedText;
 }
 
-const HEADS: Head[] = [
-  { key: 'num', label: 'N°', sort: 'recordNumber' },
-  { key: 'mat', label: 'Matricule', sort: 'matricule' },
-  { key: 'name', label: 'Étudiant', sort: 'lastName' },
-  { key: 'id', label: 'Pièce', sort: 'idNumber' },
-  { key: 'admission', label: 'Admission', sort: 'admissionDate' },
-  { key: 'access', label: 'Accès', sort: null },
-  { key: 'status', label: 'Statut', sort: 'status' },
-];
+interface LevelOption extends ProgramOption {
+  programId: string;
+}
 
-const STATUS_PILL: Record<StudentStatus, string> = {
-  ACTIVE: 'ax-pill-green',
-  SUSPENDED: 'ax-pill-amber',
-  EXCLUDED: 'ax-pill-red',
-  GRADUATED: 'ax-pill-blue',
-  WITHDRAWN: 'ax-pill-grey',
+/** GET /api/finances/student-balances: what each student still owes (for the « solde » search). */
+interface Balance {
+  studentId: string;
+  balance: number;
+  overdue: number;
+}
+
+type SortKey =
+  | 'num'
+  | 'matricule'
+  | 'name'
+  | 'piece'
+  | 'admission'
+  | 'access'
+  | 'status'
+  | 'mobile'
+  | 'birth'
+  | 'gender'
+  | 'nationality'
+  | 'solde';
+
+/** The search form: the list only follows it when it is sent. */
+interface Search {
+  q: string;
+  programId: string;
+  levelId: string;
+  status: '' | StudentStatus;
+  solde: '' | 'unpaid' | 'clear';
+  classId: string;
+  assigned: '' | 'true' | 'false';
+  access: '' | Line['access'];
+  gender: '' | 'MALE' | 'FEMALE';
+  phone: string;
+  email: string;
+  nationality: string;
+  bacYear: string;
+  admissionFrom: string;
+  admissionTo: string;
+  birthFrom: string;
+  birthTo: string;
+}
+
+/** The text and date criteria shown as tags, with how each one reads. */
+const TAG_LABELS: Partial<Record<keyof Search, string>> = {
+  phone: 'Tél.',
+  email: 'E-mail',
+  nationality: 'Nationalité',
+  bacYear: 'Bac',
+  admissionFrom: 'Admis depuis le',
+  admissionTo: "Admis jusqu'au",
+  birthFrom: 'Né(e) depuis le',
+  birthTo: "Né(e) jusqu'au",
 };
 
+/** One line of the table: the columns the list always had. */
+interface Line {
+  student: Student;
+  name: string;
+  email: string;
+  initials: string;
+  piece: string;
+  admission: string;
+  access: 'Actif' | 'Bloqué' | 'Sans compte';
+  accessTone: UiBadgeTone;
+  status: string;
+  tone: UiBadgeTone;
+  balance: number | null;
+  mobile: string;
+  birth: string;
+  gender: string;
+  nationality: string;
+}
+
+const GENDER: Record<string, string> = { MALE: 'Homme', FEMALE: 'Femme' };
+
+const TONE: Record<StudentStatus, UiBadgeTone> = {
+  ACTIVE: 'success',
+  SUSPENDED: 'warning',
+  EXCLUDED: 'danger',
+  GRADUATED: 'info',
+  WITHDRAWN: 'muted',
+};
+const NO_LEVEL = '00000000-0000-0000-0000-000000000000';
+
 /**
- * Étudiants, in the « États de réalisation » design: the list is paged, sorted and searched on the server; counters
- * filter by status or by blocked access. One or many students are blocked (with a reason they see) or unblocked,
- * change status, are exported to CSV or deleted; a student is created or edited in a pop-up.
+ * Étudiants, in the shadcn/ui look: a search form applied when sent, removable filter tags, bulk actions, a sortable
+ * table with a ⋯ menu per row, pages. The students matching the search are read once (100 at a time, with their
+ * balance for the « solde » choice); sort and pages then work in the browser.
  */
 @Component({
   selector: 'edu-students-page',
-  imports: [FormsModule, ModalComponent, RouterLink, StudentFormComponent],
+  imports: [ComboboxComponent, FormsModule, ModalComponent, RouterLink, StudentFormComponent, ...UI_SHADCN],
   templateUrl: './students.page.html',
+  styleUrl: './students.page.scss',
 })
 export class StudentsPage {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   private readonly confirm = inject(ConfirmService);
   protected readonly session = inject(SessionService);
+  private readonly workingYear = inject(CurrentYearService);
 
-  protected readonly icon = AX_ICON;
-  protected readonly heads = HEADS;
   protected readonly statusLabel = STUDENT_STATUS;
-  protected readonly statusPill = STATUS_PILL;
   protected readonly statuses = Object.entries(STUDENT_STATUS) as [StudentStatus, string][];
-  protected readonly initials = initialsOf;
-  protected readonly avatar = avatarOf;
-  protected readonly date = shortDate;
-  protected readonly cols = '38px 56px 110px minmax(220px, 1.6fr) 110px 110px 120px 100px 150px';
+  protected readonly years = this.workingYear.years;
+  protected readonly plural = plural;
+  /** Every column the table can show; the first seven are shown by default, the others from « Colonnes ». */
+  protected readonly heads: { key: SortKey; label: string; fixed?: boolean }[] = [
+    { key: 'num', label: 'N°' },
+    { key: 'matricule', label: 'Matricule' },
+    { key: 'name', label: 'Étudiant', fixed: true },
+    { key: 'piece', label: 'Pièce' },
+    { key: 'admission', label: 'Admission' },
+    { key: 'access', label: 'Accès' },
+    { key: 'status', label: 'Statut' },
+    { key: 'mobile', label: 'Mobile' },
+    { key: 'birth', label: 'Né(e) le' },
+    { key: 'gender', label: 'Genre' },
+    { key: 'nationality', label: 'Nationalité' },
+    { key: 'solde', label: 'Solde' },
+  ];
+  protected readonly visibleKeys = signal<string[]>([
+    'num',
+    'matricule',
+    'name',
+    'piece',
+    'admission',
+    'access',
+    'status',
+  ]);
+  protected readonly shownHeads = computed(() => this.heads.filter((h) => this.visibleKeys().includes(h.key)));
+  /** The search form's extra fields, closed until « Filtres » is clicked. */
+  protected readonly filtersOpen = signal(false);
 
-  protected readonly rows = signal<Student[] | null>(null);
-  protected readonly total = signal(0);
-  protected readonly counts = signal<Record<string, number>>({});
+  protected readonly all = signal<Student[] | null>(null);
   protected readonly access = signal<Map<string, Access>>(new Map());
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly balances = signal<Map<string, Balance>>(new Map());
+  protected readonly programs = signal<ProgramOption[]>([]);
+  protected readonly levels = signal<LevelOption[]>([]);
+  /** The classes of the year chosen in the top bar, for the « classe » choice (narrowed by filière and niveau). */
+  protected readonly classes = signal<SchoolClass[]>([]);
+  protected readonly draftLevel = signal('');
+  protected readonly classChoices = computed(() => {
+    const level = this.draftLevel();
+    const levels = new Set(this.levelChoices().map((l) => l.id));
+    return this.classes().filter((c) => (level ? c.studyLevelId === level : levels.has(c.studyLevelId)));
+  });
+  private readonly className = computed(() => new Map(this.classes().map((c) => [c.id, c.name || c.code])));
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
   protected readonly busy = signal(false);
+  protected readonly loading = signal(false);
 
-  protected readonly q = signal('');
-  protected readonly filter = signal<Filter>('all');
-  protected readonly sort = signal<{ key: string; dir: 1 | -1 }>({ key: 'lastName', dir: 1 });
+  /** The form being filled, and the search the list shows (the form once sent). */
+  protected draft: Search = this.emptySearch();
+  protected readonly applied = signal<Search>(this.emptySearch());
+  protected readonly sort = signal<{ key: SortKey; dir: 1 | -1 }>({ key: 'name', dir: 1 });
   protected readonly page = signal(1);
   protected readonly pageSize = signal(25);
   protected readonly selected = signal<Record<string, Student>>({});
-  protected readonly expanded = signal<string | null>(null);
 
   /** Pop-ups: block (reason), status, create or edit. */
   protected readonly blocking = signal<Student[] | null>(null);
@@ -111,88 +217,350 @@ export class StudentsPage {
   protected readonly draftValid = studentDraftValid;
   protected readonly createError = signal<string | null>(null);
 
-  private searchTimer: ReturnType<typeof setTimeout> | undefined;
-
-  protected readonly blockedCount = computed(() => [...this.access().values()].filter((a) => !a.active).length);
-  protected readonly kpis = computed(() => {
-    const c = this.counts();
-    return [
-      { id: 'all' as Filter, label: 'Étudiants', value: c['all'] ?? 0, hint: 'Tous les dossiers', icon: AX_ICON.users, tone: 'blue' },
-      { id: 'ACTIVE' as Filter, label: 'Actifs', value: c['ACTIVE'] ?? 0, hint: 'En cours d’études', icon: AX_ICON.check, tone: 'green' },
-      { id: 'SUSPENDED' as Filter, label: 'Suspendus', value: c['SUSPENDED'] ?? 0, hint: 'Statut suspendu', icon: AX_ICON.clock, tone: 'amber' },
-      { id: 'BLOCKED' as Filter, label: 'Accès bloqué', value: this.blockedCount(), hint: 'Ne peuvent plus se connecter', icon: AX_ICON.lock, tone: 'red' },
-    ];
+  protected readonly levelChoices = computed(() => this.levelsOf(this.draftProgram()));
+  private readonly draftProgram = signal('');
+  private readonly programName = computed(() => new Map(this.programs().map((p) => [p.id, p.name.fr || p.code])));
+  private readonly levelById = computed(() => new Map(this.levels().map((l) => [l.id, l])));
+  protected readonly yearCode = computed(() => this.workingYear.year()?.code ?? '');
+  protected readonly filterCount = computed(() => {
+    const a = this.applied();
+    return (Object.keys(a) as (keyof Search)[]).filter((k) => k !== 'q' && a[k]).length;
   });
-  protected readonly chips = computed(() => {
-    const c = this.counts();
-    return [
-      { id: 'all' as Filter, label: 'Tous', dot: '#8A93A6', count: c['all'] ?? 0 },
-      ...this.statuses.map(([s, label]) => ({
-        id: s as Filter,
-        label,
-        dot: { ACTIVE: '#1E8E5A', SUSPENDED: '#D99A1E', EXCLUDED: '#C8323C', GRADUATED: '#2C5AD6', WITHDRAWN: '#8A93A6' }[s],
-        count: c[s] ?? 0,
-      })),
-      { id: 'BLOCKED' as Filter, label: 'Accès bloqué', dot: '#B4232F', count: this.blockedCount() },
-    ];
+
+  /** Every student of the search, as table lines. */
+  private readonly lines = computed<Line[]>(() =>
+    (this.all() ?? []).map((s) => {
+      const money = this.balances().get(s.id);
+      const a = this.access().get(s.id);
+      const p = s.person;
+      return {
+        student: s,
+        name: this.name(s),
+        email: p.email ?? '',
+        initials: initialsOf(p.firstName, p.lastName),
+        piece: p.nationalIdNumber || p.passportNumber || '—',
+        admission: s.admissionDate ?? '',
+        access: !a ? 'Sans compte' : a.active ? 'Actif' : 'Bloqué',
+        accessTone: !a ? 'muted' : a.active ? 'success' : 'danger',
+        status: STUDENT_STATUS[s.status],
+        tone: TONE[s.status],
+        balance: money ? Number(money.balance) : null,
+        mobile: p.mobile ?? '',
+        birth: p.birthDate ?? '',
+        gender: p.gender ? (GENDER[p.gender] ?? '') : '',
+        nationality: p.nationality ?? '',
+      };
+    }),
+  );
+
+  /** The lines of the search after the « solde » and « accès bloqué » choices (which the server cannot apply). */
+  private readonly searched = computed(() => {
+    const a = this.applied();
+    return this.lines().filter(
+      (l) =>
+        (!a.access || l.access === a.access) &&
+        (a.solde !== 'unpaid' || (l.balance ?? 0) > 0) &&
+        (a.solde !== 'clear' || (l.balance ?? 0) <= 0),
+    );
+  });
+
+  protected readonly searchedCount = computed(() => this.searched().length);
+
+  protected readonly shown = computed(() => {
+    const { key, dir } = this.sort();
+    const value = (l: Line): string | number =>
+      key === 'num'
+        ? (l.student.recordNumber ?? 0)
+        : key === 'matricule'
+          ? l.student.matricule
+          : key === 'piece'
+            ? l.piece
+            : key === 'admission'
+              ? l.admission
+              : key === 'access'
+                ? l.access
+                : key === 'status'
+                  ? l.status
+                  : key === 'mobile'
+                    ? l.mobile
+                    : key === 'birth'
+                      ? l.birth
+                      : key === 'gender'
+                        ? l.gender
+                        : key === 'nationality'
+                          ? l.nationality
+                          : key === 'solde'
+                            ? (l.balance ?? 0)
+                            : l.name;
+    return [...this.searched()].sort((a, b) => {
+      const x = value(a);
+      const y = value(b);
+      return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'fr')) * dir;
+    });
+  });
+
+  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.shown().length / this.pageSize())));
+  protected readonly pages = computed(() => pageWindow(this.page(), this.pageCount()));
+  protected readonly pageLines = computed(() => {
+    const from = (Math.min(this.page(), this.pageCount()) - 1) * this.pageSize();
+    return this.shown().slice(from, from + this.pageSize());
+  });
+  protected readonly rangeLabel = computed(() => {
+    const n = this.shown().length;
+    if (n === 0) {
+      return 'Aucun étudiant';
+    }
+    const from = (Math.min(this.page(), this.pageCount()) - 1) * this.pageSize() + 1;
+    return `${from}–${Math.min(n, from + this.pageSize() - 1)} sur ${n}`;
+  });
+
+  /** The search sent, as tags that remove one criterion each. */
+  protected readonly tags = computed(() => {
+    const a = this.applied();
+    const tags: { key: keyof Search; label: string }[] = [];
+    if (a.q.trim()) {
+      tags.push({ key: 'q', label: `« ${a.q.trim()} »` });
+    }
+    if (a.programId) {
+      tags.push({ key: 'programId', label: this.programName().get(a.programId) ?? 'Filière' });
+    }
+    if (a.levelId) {
+      const l = this.levelById().get(a.levelId);
+      tags.push({ key: 'levelId', label: `Niveau ${l ? l.name.fr || l.code : ''}` });
+    }
+    if (a.status) {
+      tags.push({ key: 'status', label: STUDENT_STATUS[a.status] });
+    }
+    if (a.classId) {
+      tags.push({ key: 'classId', label: `Classe ${this.className().get(a.classId) ?? ''}` });
+    }
+    if (a.assigned) {
+      tags.push({ key: 'assigned', label: a.assigned === 'true' ? 'Affecté à une classe' : 'Sans classe' });
+    }
+    if (a.access) {
+      tags.push({ key: 'access', label: `Accès : ${a.access}` });
+    }
+    if (a.gender) {
+      tags.push({ key: 'gender', label: GENDER[a.gender] });
+    }
+    for (const [key, label] of Object.entries(TAG_LABELS) as [keyof Search, string][]) {
+      const value = a[key];
+      if (value) {
+        const dated = key.endsWith('From') || key.endsWith('To');
+        tags.push({ key, label: `${label} ${dated ? shortDate(value) : value}` });
+      }
+    }
+    if (a.solde) {
+      tags.push({ key: 'solde', label: a.solde === 'unpaid' ? 'Solde impayé' : 'Solde à jour' });
+    }
+    return tags;
   });
 
   protected readonly selection = computed(() => Object.values(this.selected()));
   protected readonly selBlock = computed(() => this.selection().filter((s) => this.access().get(s.id)?.active));
-  protected readonly selUnblock = computed(() => this.selection().filter((s) => this.access().get(s.id)?.active === false));
+  protected readonly selUnblock = computed(() =>
+    this.selection().filter((s) => this.access().get(s.id)?.active === false),
+  );
   protected readonly allChecked = computed(() => {
-    const rows = this.rows() ?? [];
-    return rows.length > 0 && rows.every((r) => this.selected()[r.id]);
-  });
-  protected readonly anyFilter = computed(() => !!this.q() || this.filter() !== 'all');
-  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize())));
-  protected readonly pages = computed(() => pageWindow(this.page(), this.pageCount()));
-  protected readonly pageText = computed(() => {
-    const t = this.total();
-    if (t === 0) {
-      return 'Aucun étudiant';
-    }
-    const from = (this.page() - 1) * this.pageSize() + 1;
-    return `${from}–${Math.min(t, this.page() * this.pageSize())} sur ${t}`;
+    const lines = this.pageLines();
+    return lines.length > 0 && lines.every((l) => this.selected()[l.student.id]);
   });
 
   constructor() {
+    this.workingYear.load();
+    this.api.get<ProgramOption[]>('/parametrage/programs').subscribe({ next: (p) => this.programs.set(p) });
+    this.api.get<LevelOption[]>('/parametrage/study-levels').subscribe({ next: (l) => this.levels.set(l) });
+    // Another year in the top bar: filière and niveau follow it.
+    effect(() => {
+      const year = this.workingYear.year();
+      untracked(() => {
+        this.loadClasses(year?.id);
+        const a = this.applied();
+        if (a.programId || a.levelId || a.classId || a.assigned) {
+          this.reload();
+        }
+      });
+    });
     this.reload();
   }
 
-  private params(paged: boolean): Record<string, string> {
+  private emptySearch(): Search {
+    return {
+      q: '',
+      programId: '',
+      levelId: '',
+      status: '',
+      solde: '',
+      classId: '',
+      assigned: '',
+      access: '',
+      gender: '',
+      phone: '',
+      email: '',
+      nationality: '',
+      bacYear: '',
+      admissionFrom: '',
+      admissionTo: '',
+      birthFrom: '',
+      birthTo: '',
+    };
+  }
+
+  private loadClasses(academicYearId: string | undefined): void {
+    if (!academicYearId) {
+      this.classes.set([]);
+      return;
+    }
+    this.api.get<SchoolClass[]>('/parametrage/school-classes', { academicYearId }).subscribe({
+      next: (list) => this.classes.set(list),
+      error: () => this.classes.set([]),
+    });
+  }
+
+  private levelsOf(programId: string): LevelOption[] {
+    return this.levels().filter((l) => !programId || l.programId === programId);
+  }
+
+  // ---- Search ----
+
+  protected setDraftProgram(programId: string): void {
+    this.draft.programId = programId;
+    this.draft.levelId = '';
+    this.draft.classId = '';
+    this.draftProgram.set(programId);
+    this.draftLevel.set('');
+  }
+
+  protected setDraftLevel(levelId: string): void {
+    this.draft.levelId = levelId;
+    this.draft.classId = '';
+    this.draftLevel.set(levelId);
+  }
+
+  protected submit(event: Event): void {
+    event.preventDefault();
+    const d = this.draft;
+    this.applied.set({
+      ...d,
+      q: d.q.trim(),
+      phone: d.phone.trim(),
+      email: d.email.trim(),
+      nationality: d.nationality.trim(),
+    });
+    this.page.set(1);
+    this.selected.set({});
+    this.reload();
+  }
+
+  protected resetSearch(): void {
+    this.draft = this.emptySearch();
+    this.draftProgram.set('');
+    this.draftLevel.set('');
+    this.applied.set(this.emptySearch());
+    this.page.set(1);
+    this.reload();
+  }
+
+  protected removeTag(key: keyof Search): void {
+    const cleared = { ...this.applied(), [key]: '' };
+    if (key === 'programId' || key === 'levelId') {
+      cleared.levelId = key === 'programId' ? '' : cleared.levelId;
+      cleared.classId = '';
+    }
+    this.applied.set(cleared);
+    this.draft = { ...cleared };
+    this.draftProgram.set(cleared.programId);
+    this.draftLevel.set(cleared.levelId);
+    this.page.set(1);
+    this.reload();
+  }
+
+  /** The server's part of the search: text, status, and filière/niveau through the year's enrollments. */
+  private params(): Record<string, string> {
+    const a = this.applied();
     const p: Record<string, string> = {};
-    if (this.q().trim()) {
-      p['q'] = this.q().trim();
+    if (a.q) {
+      p['q'] = a.q;
     }
-    const f = this.filter();
-    if (f !== 'all' && f !== 'BLOCKED') {
-      p['status'] = f;
+    if (a.status) {
+      p['status'] = a.status;
     }
-    const s = this.sort();
-    p['sort'] = `${s.key},${s.dir === 1 ? 'asc' : 'desc'}`;
-    if (paged) {
-      p['page'] = String(this.page() - 1);
-      p['size'] = String(this.pageSize());
+    // Criteria the list endpoint matches itself: text contains, a date is a range.
+    const direct: [keyof Search, string][] = [
+      ['phone', 'phone'],
+      ['email', 'email'],
+      ['nationality', 'nationality'],
+      ['gender', 'gender'],
+      ['bacYear', 'baccalaureateYear'],
+      ['admissionFrom', 'admissionDateFrom'],
+      ['admissionTo', 'admissionDateTo'],
+      ['birthFrom', 'birthDateFrom'],
+      ['birthTo', 'birthDateTo'],
+    ];
+    for (const [key, param] of direct) {
+      if (a[key]) {
+        p[param] = a[key];
+      }
+    }
+    if (a.classId) {
+      p['classId'] = a.classId;
+    } else if (a.assigned) {
+      p['assigned'] = a.assigned;
+    }
+    const levelIds = a.levelId ? [a.levelId] : a.programId ? this.levelsOf(a.programId).map((l) => l.id) : [];
+    if (a.programId && levelIds.length === 0) {
+      levelIds.push(NO_LEVEL);
+    }
+    if (levelIds.length > 0) {
+      p['levelIds'] = levelIds.join(',');
+    }
+    if (levelIds.length > 0 || a.classId || a.assigned) {
+      p['yearId'] = this.yearId();
     }
     return p;
   }
 
+  /** Filière and niveau look at the enrollments of the year chosen in the top bar. */
+  private yearId(): string {
+    return this.workingYear.year()?.id || '';
+  }
+
   protected reload(): void {
     this.loadAccess();
-    this.loadCounts();
-    if (this.filter() === 'BLOCKED') {
-      this.loadBlocked();
-      return;
-    }
-    this.api.get<PageResponse<Student>>('/scolarite/students', this.params(true)).subscribe({
-      next: (r) => {
-        this.rows.set(r.content);
-        this.total.set(r.totalElements);
-        this.error.set(null);
+    this.loading.set(true);
+    const params = this.params();
+    const page = (n: number) =>
+      this.api.get<PageResponse<Student>>('/scolarite/students', { ...params, page: n, size: 100 });
+    page(0).subscribe({
+      next: (first) => {
+        const rest = Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, i) => page(i + 1));
+        (rest.length ? forkJoin(rest) : of([])).subscribe({
+          next: (more) => {
+            this.all.set([...first.content, ...more.flatMap((r) => r.content)]);
+            this.loading.set(false);
+          },
+          error: (e) => this.failed(e),
+        });
       },
-      error: (e) => this.error.set(errorMessage(e)),
+      error: (e) => this.failed(e),
     });
+    this.loadYearData();
+  }
+
+  private failed(e: unknown): void {
+    this.loading.set(false);
+    this.all.set([]);
+    this.error.set(errorMessage(e));
+  }
+
+  /** Every student's balance, in one call, for the « solde » choice of the search. */
+  private loadYearData(): void {
+    if (this.session.can('StudentFeePlan', 'READ')) {
+      this.api.get<Balance[]>('/finances/student-balances').subscribe({
+        next: (list) => this.balances.set(new Map(list.map((b) => [b.studentId, b]))),
+        error: () => this.balances.set(new Map()),
+      });
+    }
   }
 
   private loadAccess(): void {
@@ -202,99 +570,30 @@ export class StudentsPage {
     });
   }
 
-  /** How many students in each status (one small count request per status). */
-  private loadCounts(): void {
-    const keys = ['all', ...this.statuses.map(([s]) => s)];
-    forkJoin(
-      keys.map((k) =>
-        this.api
-          .get<PageResponse<Student>>('/scolarite/students', k === 'all' ? { page: 0, size: 1 } : { status: k, page: 0, size: 1 })
-          .pipe(
-            map((r) => r.totalElements),
-            catchError(() => of(0)),
-          ),
-      ),
-    ).subscribe((values) => this.counts.set(Object.fromEntries(keys.map((k, i) => [k, values[i]]))));
-  }
+  // ---- Table ----
 
-  /** The blocked students: few, fetched one by one from the access list. */
-  private loadBlocked(): void {
-    const ids = [...this.access().values()].filter((a) => !a.active).map((a) => a.studentId);
-    const wait = this.access().size === 0;
-    if (wait) {
-      this.api.get<Access[]>('/administration/student-access').subscribe((list) => {
-        this.access.set(new Map(list.map((a) => [a.studentId, a])));
-        this.fetchStudents(list.filter((a) => !a.active).map((a) => a.studentId));
-      });
-      return;
-    }
-    this.fetchStudents(ids);
-  }
-
-  private fetchStudents(ids: string[]): void {
-    const q = this.q().trim().toLowerCase();
-    const shown = ids.slice(0, 200);
-    if (shown.length === 0) {
-      this.rows.set([]);
-      this.total.set(0);
-      return;
-    }
-    forkJoin(shown.map((id) => this.api.get<Student>(`/scolarite/students/${id}`).pipe(catchError(() => of(null))))).subscribe(
-      (list) => {
-        const rows = list
-          .filter((s): s is Student => !!s)
-          .filter((s) => !q || `${s.matricule} ${s.person.lastName} ${s.person.firstName} ${s.person.email}`.toLowerCase().includes(q));
-        this.rows.set(rows);
-        this.total.set(rows.length);
-      },
-    );
-  }
-
-  protected search(value: string): void {
-    this.q.set(value);
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => {
-      this.page.set(1);
-      this.reload();
-    }, 300);
-  }
-
-  protected pick(filter: Filter): void {
-    this.filter.set(this.filter() === filter && filter !== 'all' ? 'all' : filter);
-    this.page.set(1);
-    this.reload();
-  }
-
-  protected clearFilters(): void {
-    this.q.set('');
-    this.filter.set('all');
-    this.page.set(1);
-    this.reload();
-  }
-
-  protected sortBy(h: Head): void {
-    if (!h.sort) {
-      return;
-    }
+  protected sortBy(key: SortKey): void {
     const s = this.sort();
-    this.sort.set({ key: h.sort, dir: s.key === h.sort ? (s.dir === 1 ? -1 : 1) : 1 });
-    this.reload();
+    this.sort.set({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : 1 });
   }
 
-  protected sortIcon(h: Head): string {
+  protected ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' {
     const s = this.sort();
-    return s.key !== h.sort ? 'm7 15 5 5 5-5M7 9l5-5 5 5' : s.dir === 1 ? 'm7 14 5-5 5 5' : 'm7 10 5 5 5-5';
+    return s.key !== key ? 'none' : s.dir === 1 ? 'ascending' : 'descending';
+  }
+
+  protected arrow(key: SortKey): string {
+    const s = this.sort();
+    return s.key !== key ? '↕' : s.dir === 1 ? '↑' : '↓';
   }
 
   protected goTo(page: number): void {
     this.page.set(Math.min(Math.max(1, page), this.pageCount()));
-    this.reload();
   }
 
   protected setPageSize(size: string): void {
     this.pageSize.set(Number(size));
     this.page.set(1);
-    this.reload();
   }
 
   protected toggle(s: Student): void {
@@ -310,21 +609,42 @@ export class StudentsPage {
   }
 
   protected toggleAll(): void {
-    const rows = this.rows() ?? [];
+    const lines = this.pageLines();
     const all = this.allChecked();
     this.selected.update((sel) => {
       const next = { ...sel };
-      rows.forEach((r) => (all ? delete next[r.id] : (next[r.id] = r)));
+      lines.forEach((l) => (all ? delete next[l.student.id] : (next[l.student.id] = l.student)));
       return next;
     });
   }
 
-  protected name(s: Student): string {
-    return `${(s.person.lastName ?? '').toUpperCase()} ${s.person.firstName ?? ''}`.trim();
+  protected readonly date = shortDate;
+
+  protected money(n: number): string {
+    return `${n.toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} DT`;
   }
 
-  protected idNumber(s: Student): string {
-    return s.person.nationalIdNumber || s.person.passportNumber || '—';
+  /** The ⋯ menu of a row: the actions the person may take. */
+  protected menu(l: Line): UiMenuItem[] {
+    const s = l.student;
+    const write = this.session.can('Student', 'WRITE');
+    const a = this.access().get(s.id);
+    const items: (UiMenuItem | null)[] = [
+      { label: 'Voir le dossier', run: () => void this.router.navigate(['/apprenants', s.id]) },
+      write ? { label: 'Modifier', run: () => this.startCreate(s) } : null,
+      write ? { label: 'Envoyer les accès', run: () => void this.sendAccess([s]) } : null,
+      write ? { label: 'Changer le statut', run: () => this.openStatus([s]) } : null,
+      write && a?.active ? { label: 'Bloquer l’accès…', run: () => this.openBlock([s]) } : null,
+      write && a && !a.active ? { label: 'Débloquer l’accès', run: () => void this.unblock([s]) } : null,
+      this.session.can('Student', 'DELETE')
+        ? { label: 'Supprimer…', run: () => void this.remove([s]), danger: true, separated: true }
+        : null,
+    ];
+    return items.filter((i): i is UiMenuItem => !!i);
+  }
+
+  protected name(s: Student): string {
+    return `${s.person.firstName ?? ''} ${(s.person.lastName ?? '').toUpperCase()}`.trim();
   }
 
   // ---- Access ----
@@ -352,7 +672,9 @@ export class StudentsPage {
     const one = students.length === 1;
     const ok = await this.confirm.ask({
       title: one ? `Débloquer ${this.name(students[0])}` : `Débloquer ${students.length} étudiants`,
-      message: one ? 'L’étudiant pourra de nouveau se connecter à son espace.' : 'Ces étudiants pourront de nouveau se connecter.',
+      message: one
+        ? 'L’étudiant pourra de nouveau se connecter à son espace.'
+        : 'Ces étudiants pourront de nouveau se connecter.',
       confirmLabel: 'Débloquer',
     });
     if (ok) {
@@ -392,9 +714,11 @@ export class StudentsPage {
   protected async sendAccess(students: Student[]): Promise<void> {
     const one = students.length === 1;
     const ok = await this.confirm.ask({
-      title: one ? `Envoyer les accès de ${this.name(students[0])}` : `Envoyer les accès de ${students.length} étudiants`,
+      title: one
+        ? `Envoyer les accès de ${this.name(students[0])}`
+        : `Envoyer les accès de ${students.length} étudiants`,
       message:
-        'Chaque étudiant reçoit par email son identifiant et un mot de passe provisoire. Il choisira un nouveau mot de passe à la connexion ; l’ancien ne fonctionnera plus.',
+        'Chaque étudiant reçoit par email son identifiant et un mot de passe provisoire. Il choisira un nouveau mot de passe à la connexion ; l’ancien ne fonctionnera plus. Un étudiant sans compte en reçoit un, avec son matricule comme identifiant.',
       confirmLabel: 'Envoyer les accès',
     });
     if (!ok) {
@@ -402,19 +726,28 @@ export class StudentsPage {
     }
     this.busy.set(true);
     this.api
-      .post<{ sent: number; withoutAccount: string[]; withoutEmail: string[]; blocked: string[]; failed: string[] }>(
-        '/administration/student-access/send',
-        { studentIds: students.map((s) => s.id) },
-      )
+      .post<{
+        sent: number;
+        created: number;
+        withoutAccount: string[];
+        withoutEmail: string[];
+        blocked: string[];
+        taken: string[];
+        failed: string[];
+      }>('/administration/student-access/send', { studentIds: students.map((s) => s.id) })
       .subscribe({
         next: (r) => {
           this.busy.set(false);
           this.selected.set({});
           const parts = [`${plural(r.sent, 'email')} envoyé${r.sent > 1 ? 's' : ''}.`];
+          if (r.created > 0) {
+            parts.push(`${plural(r.created, 'compte')} créé${r.created > 1 ? 's' : ''}.`);
+          }
           const skipped: [string[], string][] = [
-            [r.withoutAccount, 'sans compte de connexion'],
+            [r.withoutAccount, 'introuvable'],
             [r.withoutEmail, 'sans adresse email'],
             [r.blocked, 'à l’accès bloqué'],
+            [r.taken, 'dont l’email ou le matricule est déjà utilisé par un autre compte'],
             [r.failed, 'en échec (réessayez)'],
           ];
           for (const [ids, why] of skipped) {
@@ -423,6 +756,9 @@ export class StudentsPage {
             }
           }
           (r.sent === 0 ? this.error : this.notice).set(parts.join(' '));
+          if (r.created > 0) {
+            this.loadAccess();
+          }
         },
         error: (e) => {
           this.busy.set(false);
@@ -517,7 +853,9 @@ export class StudentsPage {
       const done = results.filter(Boolean).length;
       this.notice.set(`${plural(done, 'étudiant')} supprimé${done > 1 ? 's' : ''}.`);
       if (done < results.length) {
-        this.error.set(`${results.length - done} étudiant(s) ont un historique et n’ont pas été supprimés : changez leur statut.`);
+        this.error.set(
+          `${results.length - done} étudiant(s) ont un historique et n’ont pas été supprimés : changez leur statut.`,
+        );
       }
       this.reload();
     });
@@ -527,37 +865,32 @@ export class StudentsPage {
     this.csv(this.selection(), `etudiants-selection-${today()}.csv`);
   }
 
-  /** Every student matching the search and filter, fetched 100 at a time. */
+  /** The students of the search, as shown (every page). */
   protected exportAll(): void {
-    if (this.filter() === 'BLOCKED') {
-      this.csv(this.rows() ?? [], `etudiants-bloques-${today()}.csv`);
-      return;
-    }
-    this.busy.set(true);
-    const all: Student[] = [];
-    const next = (page: number) =>
-      this.api.get<PageResponse<Student>>('/scolarite/students', { ...this.params(false), page, size: 100 }).subscribe({
-        next: (r) => {
-          all.push(...r.content);
-          if (page + 1 < r.totalPages) {
-            next(page + 1);
-          } else {
-            this.busy.set(false);
-            this.csv(all, `etudiants-${today()}.csv`);
-          }
-        },
-        error: (e) => {
-          this.busy.set(false);
-          this.error.set(errorMessage(e));
-        },
-      });
-    next(0);
+    this.csv(
+      this.shown().map((l) => l.student),
+      `etudiants-${today()}.csv`,
+    );
   }
 
   private csv(rows: Student[], file: string): void {
     downloadCsv(
       file,
-      ['N°', 'Matricule', 'Nom', 'Prénom', 'Email', 'Mobile', 'CIN', 'Passeport', 'Né(e) le', 'Admission', 'Statut', 'Accès', 'Motif du blocage'],
+      [
+        'N°',
+        'Matricule',
+        'Nom',
+        'Prénom',
+        'Email',
+        'Mobile',
+        'CIN',
+        'Passeport',
+        'Né(e) le',
+        'Admission',
+        'Statut',
+        'Accès',
+        'Motif du blocage',
+      ],
       rows.map((s) => {
         const a = this.access().get(s.id);
         return [

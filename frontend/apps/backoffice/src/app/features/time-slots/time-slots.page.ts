@@ -1,18 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService, SessionService, errorMessage, shortTime } from '@edu/core';
-import {
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  ModalComponent,
-  applyFilters,
-  optionsOf,
-  RowAction,
-  RowActionsComponent,
-  EmptyStateComponent,
-} from '@edu/ui';
+import { FilterBarComponent, FilterField, FilterValues, IconComponent, ModalComponent, applyFilters, optionsOf, RowAction, RowActionsComponent, EmptyStateComponent, toastSignal } from '@edu/ui';
 import { SLOT_TYPE, TimeSlotForm, TimeSlotRow, emptySlot, formOf, slotProblem } from './time-slots.model';
 import { RecordActions } from '../../shared/record-actions.service';
 
@@ -46,8 +35,8 @@ export class TimeSlotsPage {
   ];
   protected readonly filters = signal<FilterValues>({});
   protected readonly shown = computed(() => applyFilters(this.slots(), this.filterFields, this.filters()));
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
 
   protected form: TimeSlotForm = emptySlot();
   protected newSlot: TimeSlotForm = emptySlot();

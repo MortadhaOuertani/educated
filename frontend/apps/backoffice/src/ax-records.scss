@@ -158,7 +158,7 @@
 
 .pm-step {
   display: grid;
-  grid-template-columns: 2rem 6rem minmax(9rem, 1fr) minmax(9rem, 1fr) 2.25rem;
+  grid-template-columns: 2rem minmax(12rem, 1fr) 7rem 2.25rem;
   align-items: end;
   gap: var(--edu-space-2);
 
@@ -166,6 +166,15 @@
     padding-block-end: 0.55rem;
     color: var(--edu-muted);
     font-weight: 600;
+  }
+}
+
+.pp-day {
+  display: flex;
+  gap: 6px;
+
+  input {
+    width: 4.5rem;
   }
 }
 
@@ -183,11 +192,7 @@
   }
 
   .pm-step {
-    grid-template-columns: 1.5rem 1fr 2.25rem;
-
-    .pm-step-when {
-      grid-column: 2 / -1;
-    }
+    grid-template-columns: 1.5rem 1fr 5.5rem 2.25rem;
   }
 }
 
@@ -229,4 +234,41 @@
   &.full .ax-fill-bar > span {
     background: var(--ax-amber, #d99a1e);
   }
+}
+
+// Étudiants: « Plus de filtres » opens a grid of filters on the record's fields.
+.ax .ax-more-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  border: 1px solid var(--ax-input);
+  border-radius: 10px;
+  background: var(--ax-surface);
+
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.ax .ax-more-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  gap: 12px;
+  margin-top: 14px;
+
+  .ax-field input,
+  .ax-field select {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+.ax .ax-more-note {
+  grid-column: 1 / -1;
+  margin: 0;
 }

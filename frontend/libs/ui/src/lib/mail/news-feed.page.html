@@ -2,7 +2,7 @@
   <header class="mx-head">
     <div class="mx-head-text">
       <h1>Actualités</h1>
-      <p>Les informations de l’administration et des enseignants, pendant leur période d’affichage.</p>
+      <p>Les informations publiées par l’établissement, pendant leur période d’affichage.</p>
     </div>
     @if (canWrite) {
       <a class="mx-btn-primary" routerLink="/actualites/nouvelle"><edu-icon name="plus" />Nouvelle actualité</a>
@@ -28,7 +28,7 @@
         </span>
         <h2>{{ d.title }}</h2>
         <span class="mx-muted mx-inline"><edu-icon name="clock" />{{ until(d) }}</span>
-        <p class="mx-body">{{ d.body }}</p>
+        <div class="mx-body mx-rich" [innerHTML]="html(d.body)"></div>
         @if (video(); as src) {
           <div class="mx-yt">
             <iframe
@@ -50,18 +50,11 @@
       </div>
     </article>
   } @else {
-    <div class="mx-pills" role="group" aria-label="Filtrer par auteur">
-      @for (c of chips(); track c.id) {
-        <button type="button" class="mx-pill" [class.on]="filter() === c.id" [attr.aria-pressed]="filter() === c.id" (click)="filter.set(c.id)">
-          {{ c.label }}
-        </button>
-      }
-    </div>
     @if (items() === null) {
       <p class="mx-muted">Chargement…</p>
     } @else {
       <ul class="mx-news-grid">
-        @for (n of shown(); track n.id) {
+        @for (n of items(); track n.id) {
           <li>
             <button type="button" class="mx-news-card" (click)="read(n)">
               <span class="mx-news-img" aria-hidden="true">

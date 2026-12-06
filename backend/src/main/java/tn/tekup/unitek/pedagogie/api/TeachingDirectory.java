@@ -31,9 +31,15 @@ public class TeachingDirectory {
     private final TeachingAssignmentRepository assignments;
     private final StudyPlanSubjectRepository studyPlanSubjects;
     private final MakeUpRequestRepository makeUps;
+    private final tn.tekup.unitek.pedagogie.domain.CourseJournalEntryRepository journal;
+    private final tn.tekup.unitek.pedagogie.domain.HomeworkRepository homework;
 
     TeachingDirectory(TeacherRepository teachers, TeachingAssignmentRepository assignments,
-            StudyPlanSubjectRepository studyPlanSubjects, MakeUpRequestRepository makeUps) {
+            StudyPlanSubjectRepository studyPlanSubjects, MakeUpRequestRepository makeUps,
+            tn.tekup.unitek.pedagogie.domain.CourseJournalEntryRepository journal,
+            tn.tekup.unitek.pedagogie.domain.HomeworkRepository homework) {
+        this.journal = journal;
+        this.homework = homework;
         this.teachers = teachers;
         this.assignments = assignments;
         this.studyPlanSubjects = studyPlanSubjects;
@@ -71,6 +77,20 @@ public class TeachingDirectory {
     }
 
     /** Which of these sessions a teacher asked to make up. */
+    /**
+     * Sessions deleted with their timetable (super admin): their course journal, homework and make-up requests go
+     * too. Runs inside the caller's transaction.
+     */
+    public void forgetSessions(Collection<UUID> sessionIds) {
+        if (sessionIds.isEmpty()) {
+            return;
+        }
+        journal.deleteAllBySessionOccurrenceIdIn(sessionIds);
+        homework.deleteAllBySessionOccurrenceIdIn(sessionIds);
+        makeUps.deleteAll(makeUps.findAllByOriginalOccurrenceIdIn(sessionIds));
+        makeUps.deleteAll(makeUps.findAllByMakeUpOccurrenceIdIn(sessionIds));
+    }
+
     public Set<UUID> sessionsWithMakeUp(Collection<UUID> sessionIds) {
         return makeUps.findAllByOriginalOccurrenceIdIn(sessionIds).stream().map(MakeUpRequest::getOriginalOccurrenceId)
                 .collect(Collectors.toSet());

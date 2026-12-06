@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -13,12 +14,15 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tn.tekup.unitek.administration.domain.Role;
+import tn.tekup.unitek.administration.domain.RoleRepository;
 import tn.tekup.unitek.administration.domain.UserAccount;
 import tn.tekup.unitek.administration.domain.UserAccountRepository;
 import tn.tekup.unitek.administration.domain.UserRoleRepository;
 import tn.tekup.unitek.shared.audit.AuditLogger;
 import tn.tekup.unitek.shared.mail.Mailer;
 import tn.tekup.unitek.shared.security.EstablishmentDirectory;
+import tn.tekup.unitek.shared.security.StudentContacts;
 import tn.tekup.unitek.shared.domain.PersonType;
 import tn.tekup.unitek.shared.security.CurrentUserProvider;
 import tn.tekup.unitek.shared.tenant.TenantContext;
@@ -41,10 +45,16 @@ public class StudentAccess {
     public record AccessResult(int changed, List<UUID> withoutAccount) {
     }
 
-    /** What a sending did: emails sent, and the students left out (no account, no email, blocked, failed). */
-    public record SendResult(int sent, List<UUID> withoutAccount, List<UUID> withoutEmail, List<UUID> blocked,
-            List<UUID> failed) {
+    /**
+     * What a sending did: emails sent (of which accounts created for students who had none), and the students left
+     * out (no email, blocked, failed). withoutAccount: students not found, so no account could be made. taken: no
+     * account made because another account already has this email or identifier (Keycloak wants them unique).
+     */
+    public record SendResult(int sent, int created, List<UUID> withoutAccount, List<UUID> withoutEmail,
+            List<UUID> blocked, List<UUID> taken, List<UUID> failed) {
     }
+
+    private static final String STUDENT_ROLE = "Étudiant";
 
     private static final Logger log = LoggerFactory.getLogger(StudentAccess.class);
 
@@ -55,11 +65,13 @@ public class StudentAccess {
     private final RoleAdministration administration;
     private final Mailer mailer;
     private final EstablishmentDirectory establishments;
+    private final StudentContacts students;
+    private final RoleRepository roles;
     private final String portalUrl;
 
     StudentAccess(UserAccountRepository accounts, UserRoleRepository userRoles, CurrentUserProvider currentUser,
             AuditLogger audit, RoleAdministration administration, Mailer mailer,
-            EstablishmentDirectory establishments,
+            EstablishmentDirectory establishments, StudentContacts students, RoleRepository roles,
             @Value("${unitek.portal.student-url:http://localhost:4200}") String portalUrl) {
         this.accounts = accounts;
         this.userRoles = userRoles;
@@ -68,6 +80,8 @@ public class StudentAccess {
         this.administration = administration;
         this.mailer = mailer;
         this.establishments = establishments;
+        this.students = students;
+        this.roles = roles;
         this.portalUrl = portalUrl;
     }
 
@@ -110,20 +124,23 @@ public class StudentAccess {
 
     /**
      * Emails each student their identifier and a new temporary password; the student chooses their own password at
-     * the next sign-in. The old password stops working. One student's failure (Keycloak, mail) does not stop the rest:
-     * no transaction here, each password reset commits on its own.
+     * the next sign-in. The old password stops working. A student without a sign-in account gets one first, made from
+     * their record (identifier: the matricule). One student's failure (Keycloak, mail) does not stop the rest: no
+     * transaction here, each account change commits on its own.
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public SendResult sendAccess(Collection<UUID> studentIds) {
         Set<UUID> ids = Set.copyOf(studentIds);
         List<UserAccount> found = accounts.findAllByPersonTypeAndPersonIdIn(PersonType.STUDENT, ids);
         Set<UUID> withAccount = found.stream().map(UserAccount::getPersonId).collect(Collectors.toSet());
-        List<UUID> withoutAccount = ids.stream().filter(id -> !withAccount.contains(id)).toList();
+        List<UUID> withoutAccount = new ArrayList<>();
         List<UUID> withoutEmail = new ArrayList<>();
         List<UUID> blocked = new ArrayList<>();
+        List<UUID> taken = new ArrayList<>();
         List<UUID> failed = new ArrayList<>();
         String school = TenantContext.currentEstablishment().flatMap(establishments::nameOf).orElse("");
         int sent = 0;
+        int created = 0;
         for (UserAccount account : found) {
             if (!account.isActive()) {
                 blocked.add(account.getPersonId());
@@ -132,19 +149,7 @@ public class StudentAccess {
             } else {
                 try {
                     String password = administration.resetPassword(account.getId());
-                    mailer.send(account.getEmail(), "Vos accès à l'espace étudiant " + school, """
-                            Bonjour,
-
-                            Voici vos accès à l'espace étudiant %s.
-
-                            Adresse : %s
-                            Identifiant : %s
-                            Mot de passe provisoire : %s
-
-                            À la connexion, vous choisirez un nouveau mot de passe. L'ancien ne fonctionne plus.
-
-                            %s
-                            """.formatted(school, portalUrl, account.getUsername(), password, school));
+                    mail(account.getEmail(), account.getUsername(), password, school);
                     audit.record("administration", "STUDENT_ACCESS_SENT", "UserAccount", account.getId(), null);
                     sent++;
                 } catch (RuntimeException e) {
@@ -153,7 +158,56 @@ public class StudentAccess {
                 }
             }
         }
-        return new SendResult(sent, withoutAccount, withoutEmail, blocked, failed);
+        for (UUID id : ids) {
+            if (withAccount.contains(id)) {
+                continue;
+            }
+            var contact = students.contactOf(id);
+            if (contact.isEmpty()) {
+                withoutAccount.add(id);
+            } else if (contact.get().email() == null || contact.get().email().isBlank()) {
+                withoutEmail.add(id);
+            } else {
+                var c = contact.get();
+                String username = c.matricule().toLowerCase(Locale.ROOT);
+                try {
+                    UUID role = roles.findByName(STUDENT_ROLE).map(Role::getId).orElse(null);
+                    var user = administration.createUser(username, c.email(), c.firstName(), c.lastName(),
+                            PersonType.STUDENT, id, role);
+                    mail(c.email(), username, user.temporaryPassword(), school);
+                    audit.record("administration", "STUDENT_ACCESS_SENT", "UserAccount", user.account().getId(),
+                            null);
+                    sent++;
+                    created++;
+                } catch (BusinessRuleException e) {
+                    if (!"user.exists".equals(e.getCode())) {
+                        throw e;
+                    }
+                    log.warn("Account of {} not created: {}", username, e.getMessage());
+                    taken.add(id);
+                } catch (RuntimeException e) {
+                    log.warn("Account of {} not created: {}", username, e.getMessage());
+                    failed.add(id);
+                }
+            }
+        }
+        return new SendResult(sent, created, withoutAccount, withoutEmail, blocked, taken, failed);
+    }
+
+    private void mail(String to, String username, String password, String school) {
+        mailer.send(to, "Vos accès à l'espace étudiant " + school, """
+                Bonjour,
+
+                Voici vos accès à l'espace étudiant %s.
+
+                Adresse : %s
+                Identifiant : %s
+                Mot de passe provisoire : %s
+
+                À la connexion, vous choisirez un nouveau mot de passe. L'ancien ne fonctionne plus.
+
+                %s
+                """.formatted(school, portalUrl, username, password, school));
     }
 
     private AccessResult change(Collection<UUID> studentIds, java.util.function.Consumer<UserAccount> action) {

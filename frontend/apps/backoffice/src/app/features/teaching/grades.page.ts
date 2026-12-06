@@ -2,19 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService, SessionService, errorMessage } from '@edu/core';
-import {
-  RowAction,
-  RowActionsComponent,
-  RecordActionsDirective,
-  RecordViewsComponent,
-  RecordCard,
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  ModalComponent,
-  applyFilters,
-} from '@edu/ui';
+import { RowAction, RowActionsComponent, RecordActionsDirective, RecordViewsComponent, RecordCard, FilterBarComponent, FilterField, FilterValues, IconComponent, ModalComponent, applyFilters, toastSignal } from '@edu/ui';
 import { RecordActions } from '../../shared/record-actions.service';
 import { Teacher, TeacherGrade } from './teaching.model';
 import { money } from '../../shared/record-text';
@@ -45,8 +33,8 @@ export class GradesPage {
   protected readonly grades = signal<TeacherGrade[] | null>(null);
   private readonly teachers = signal<Teacher[]>([]);
   protected readonly filters = signal<FilterValues>({});
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
   protected readonly fields: FilterField[] = [
     { key: 'code', label: 'Code' },
     { key: 'label.fr', label: 'Grade' },

@@ -1,6 +1,8 @@
 package tn.tekup.unitek.stages.web;
 
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -8,6 +10,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -23,7 +26,13 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.multipart.MultipartFile;
+import tn.tekup.unitek.shared.files.FileStorage;
+import tn.tekup.unitek.stages.domain.Internship;
+import tn.tekup.unitek.stages.domain.InternshipDocumentType;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,12 +48,17 @@ import tn.tekup.unitek.stages.domain.JuryRole;
 import tn.tekup.unitek.stages.service.DefenseService;
 import tn.tekup.unitek.stages.service.DefenseService.MemberData;
 import tn.tekup.unitek.stages.service.DefenseService.SessionData;
+import tn.tekup.unitek.stages.service.InternshipService.CampaignData;
+import tn.tekup.unitek.stages.service.InternshipService.InternshipData;
+import tn.tekup.unitek.stages.service.InternshipService.SupervisorData;
+import tn.tekup.unitek.stages.web.StagesViews.CampaignDto;
 import tn.tekup.unitek.stages.service.InternshipService;
 import tn.tekup.unitek.stages.service.InternshipService.CompanyData;
 import tn.tekup.unitek.stages.web.StagesViews.CompanyDto;
 import tn.tekup.unitek.stages.web.StagesViews.DefenseDto;
 import tn.tekup.unitek.stages.web.StagesViews.InternshipDto;
 import tn.tekup.unitek.stages.web.StagesViews.JuryDto;
+import tn.tekup.unitek.stages.web.StagesViews.MentionDto;
 import tn.tekup.unitek.stages.web.StagesViews.NatureDto;
 import tn.tekup.unitek.stages.web.StagesViews.SessionDto;
 
@@ -58,7 +72,27 @@ class StagesController {
             boolean partner) {
     }
 
-    record ApproveRequest(@NotNull UUID academicSupervisorId) {
+    /** The academic supervisor; left out, the one the student chose (or the teacher the request was handed to). */
+    record ApproveRequest(UUID academicSupervisorId) {
+    }
+
+    record CampaignRequest(@NotBlank String name, @NotNull UUID academicYearId, @Min(1) int yearNumber,
+            @NotNull UUID natureId, @NotNull LocalDate opensOn, @NotNull LocalDate closesOn) {
+    }
+
+    record AssignRequest(@NotEmpty List<UUID> internshipIds, @NotEmpty List<UUID> teacherIds) {
+    }
+
+    record StatusRequest(@NotNull InternshipStatus status, String comment) {
+    }
+
+    record InternshipRequest(UUID natureId, UUID companyId, CompanyData newCompany, SupervisorData supervisor,
+            @NotBlank String title, String objectives, @NotNull LocalDate startDate, @NotNull LocalDate endDate,
+            UUID academicSupervisorId) {
+        InternshipData data() {
+            return new InternshipData(natureId, companyId, newCompany, supervisor, title, objectives, startDate,
+                    endDate, academicSupervisorId);
+        }
     }
 
     record RefuseRequest(@NotBlank String reason) {
@@ -79,11 +113,23 @@ class StagesController {
             @NotNull LocalTime endTime) {
     }
 
-    record GradeRequest(@NotNull BigDecimal grade) {
+    /** The mention is one of the establishment's mentions; left out, the grade's mention is used. */
+    record GradeRequest(@NotNull BigDecimal grade, UUID mentionId) {
+    }
+
+    record MentionRequest(@NotBlank @Size(max = 80) String label, @DecimalMin("0") @DecimalMax("20") BigDecimal minGrade) {
     }
 
     record NatureRequest(@NotBlank @Size(max = 40) String code, @NotBlank String label, boolean requiresDefense,
-            @Min(1) Integer minWeeks) {
+            @Min(1) Integer minWeeks, Boolean requiresReport, Boolean requiresCertificate) {
+
+        boolean report() {
+            return requiresReport != null ? requiresReport : requiresDefense;
+        }
+
+        boolean certificate() {
+            return requiresCertificate == null || requiresCertificate;
+        }
     }
 
     private final InternshipService internships;
@@ -95,6 +141,7 @@ class StagesController {
     private final InternshipRepository internshipRepository;
     private final DefenseSessionRepository sessionRepository;
     private final JuryRepository juryRepository;
+    private final FileStorage fileStorage;
 
     // What each list can be filtered and sorted on (query key -> entity field); q searches the listed fields.
     private static final ListQuery.Shape NATURES = new ListQuery.Shape(
@@ -107,6 +154,8 @@ class StagesController {
             List.of("name", "sector", "taxNumber", "email", "service"), Sort.by("name"));
     private static final ListQuery.Shape INTERNSHIPS = new ListQuery.Shape(
             Map.ofEntries(Map.entry("recordNumber", "recordNumber"), Map.entry("status", "status"),
+                    Map.entry("campaignId", "campaign.id"), Map.entry("followUpTeacherId", "followUpTeacherId"),
+                    Map.entry("companyId", "company.id"),
                     Map.entry("natureId", "nature.id"), Map.entry("studentId", "studentId"),
                     Map.entry("academicYearId", "academicYearId"),
                     Map.entry("academicSupervisorId", "academicSupervisorId"),
@@ -125,7 +174,8 @@ class StagesController {
     StagesController(InternshipService internships, DefenseService defenses, StagesViews views,
             InternshipNatureRepository natureRepository, CompanyRepository companyRepository,
             InternshipRepository internshipRepository, DefenseSessionRepository sessionRepository,
-            JuryRepository juryRepository) {
+            JuryRepository juryRepository, FileStorage fileStorage) {
+        this.fileStorage = fileStorage;
         this.natureRepository = natureRepository;
         this.companyRepository = companyRepository;
         this.internshipRepository = internshipRepository;
@@ -141,14 +191,14 @@ class StagesController {
     @PreAuthorize("@perm.can('InternshipNature', 'CREATE')")
     NatureDto createNature(@Valid @RequestBody NatureRequest r) {
         return NatureDto.from(internships.saveNature(null, r.code().trim(), r.label().trim(), r.requiresDefense(),
-                r.minWeeks()));
+                r.minWeeks(), r.report(), r.certificate()));
     }
 
     @PutMapping("/natures/{id}")
     @PreAuthorize("@perm.can('InternshipNature', 'WRITE')")
     NatureDto updateNature(@PathVariable UUID id, @Valid @RequestBody NatureRequest r) {
         return NatureDto.from(internships.saveNature(id, r.code().trim(), r.label().trim(), r.requiresDefense(),
-                r.minWeeks()));
+                r.minWeeks(), r.report(), r.certificate()));
     }
 
     @GetMapping("/natures")
@@ -196,6 +246,40 @@ class StagesController {
         return views.internship(internships.internship(id), false);
     }
 
+    /** Validates an approved internship without defense; its required documents must be uploaded. */
+    @PostMapping("/internships/{id}/validate")
+    @PreAuthorize("@perm.can('Internship', 'WRITE')")
+    @Transactional
+    InternshipDto validate(@PathVariable UUID id) {
+        return views.internship(internships.validate(id), false);
+    }
+
+    /** The office uploads (or replaces) the report, the certificate or another document for the student. */
+    @PostMapping(value = "/internships/{id}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@perm.can('Internship', 'WRITE')")
+    @Transactional
+    InternshipDto addDocument(@PathVariable UUID id, @RequestParam InternshipDocumentType documentType,
+            @RequestParam MultipartFile file) {
+        Internship internship = internships.internship(id);
+        UUID fileId = fileStorage.store(file, FileStorage.MAX_MESSAGE_ATTACHMENT_BYTES, FileStorage.DOCUMENT_TYPES);
+        return views.internship(internships.addDocument(internship, documentType, fileId), false);
+    }
+
+    @DeleteMapping("/internships/{id}/documents/{documentId}")
+    @PreAuthorize("@perm.can('Internship', 'WRITE')")
+    @Transactional
+    InternshipDto removeDocument(@PathVariable UUID id, @PathVariable UUID documentId) {
+        return views.internship(internships.removeDocument(id, documentId), false);
+    }
+
+    /** A short-lived link to open a document. */
+    @GetMapping("/internships/{id}/documents/{documentId}/link")
+    @PreAuthorize("@perm.can('Internship', 'READ')")
+    Map<String, String> documentLink(@PathVariable UUID id, @PathVariable UUID documentId) {
+        return Map.of("url", fileStorage.downloadUrl(internships.documentFile(id, documentId), Duration.ofMinutes(10)));
+    }
+
     @PostMapping("/internships/{id}/approve")
     @PreAuthorize("@perm.can('Internship', 'WRITE')")
     @Transactional
@@ -215,6 +299,68 @@ class StagesController {
     @Transactional
     InternshipDto authorizeDefense(@PathVariable UUID id) {
         return views.internship(internships.authorizeDefense(id), false);
+    }
+
+    // ---- Request sessions (campagnes de demandes de stage)
+
+    @GetMapping("/campaigns")
+    @PreAuthorize("@perm.can('Internship', 'READ')")
+    @Transactional(readOnly = true)
+    List<CampaignDto> campaigns() {
+        return internships.campaigns().stream()
+                .map(c -> views.campaign(c, internshipRepository.countByCampaign_Id(c.getId()))).toList();
+    }
+
+    @PostMapping("/campaigns")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@perm.can('Internship', 'CREATE')")
+    @Transactional
+    CampaignDto createCampaign(@Valid @RequestBody CampaignRequest r) {
+        return views.campaign(internships.saveCampaign(null, campaignData(r)), 0);
+    }
+
+    @PutMapping("/campaigns/{id}")
+    @PreAuthorize("@perm.can('Internship', 'WRITE')")
+    @Transactional
+    CampaignDto updateCampaign(@PathVariable UUID id, @Valid @RequestBody CampaignRequest r) {
+        return views.campaign(internships.saveCampaign(id, campaignData(r)), internshipRepository.countByCampaign_Id(id));
+    }
+
+    private static CampaignData campaignData(CampaignRequest r) {
+        return new CampaignData(r.name(), r.academicYearId(), r.yearNumber(), r.natureId(), r.opensOn(), r.closesOn());
+    }
+
+    // ---- Changes, hand-out to teachers, status
+
+    @PutMapping("/internships/{id}")
+    @PreAuthorize("@perm.can('Internship', 'WRITE')")
+    @Transactional
+    InternshipDto updateInternship(@PathVariable UUID id, @Valid @RequestBody InternshipRequest r) {
+        return views.internship(internships.updateByOffice(id, r.data()), false);
+    }
+
+    /** Hands the requests to one teacher, or shares them out between several (in turn). */
+    @PostMapping("/internships/assign")
+    @PreAuthorize("@perm.can('Internship', 'WRITE')")
+    @Transactional
+    List<InternshipDto> assign(@Valid @RequestBody AssignRequest r) {
+        return internships.assign(r.internshipIds(), r.teacherIds()).stream()
+                .map(i -> views.internship(i, false)).toList();
+    }
+
+    @PostMapping("/internships/{id}/unassign")
+    @PreAuthorize("@perm.can('Internship', 'WRITE')")
+    @Transactional
+    InternshipDto unassign(@PathVariable UUID id) {
+        return views.internship(internships.unassign(id), false);
+    }
+
+    /** Sets any status (a correction by the office), kept in the history. */
+    @PostMapping("/internships/{id}/status")
+    @PreAuthorize("@perm.can('Internship', 'WRITE')")
+    @Transactional
+    InternshipDto changeStatus(@PathVariable UUID id, @Valid @RequestBody StatusRequest r) {
+        return views.internship(internships.forceStatus(id, r.status(), r.comment()), false);
     }
 
     @GetMapping("/defense-sessions")
@@ -286,7 +432,29 @@ class StagesController {
     @PreAuthorize("@perm.can('Defense', 'WRITE')")
     @Transactional
     DefenseDto grade(@PathVariable UUID id, @Valid @RequestBody GradeRequest r) {
-        return views.defense(defenses.recordGrade(id, r.grade()), false);
+        return views.defense(defenses.recordGrade(id, r.grade(), r.mentionId()), false);
+    }
+
+    @GetMapping("/mentions")
+    @PreAuthorize("@perm.can('Defense', 'READ')")
+    @Transactional(readOnly = true)
+    List<MentionDto> mentions() {
+        return defenses.mentions().stream().map(MentionDto::from).toList();
+    }
+
+    @PostMapping("/mentions")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@perm.can('Defense', 'WRITE')")
+    @Transactional
+    MentionDto createMention(@Valid @RequestBody MentionRequest r) {
+        return MentionDto.from(defenses.saveMention(null, r.label().trim(), r.minGrade()));
+    }
+
+    @PutMapping("/mentions/{id}")
+    @PreAuthorize("@perm.can('Defense', 'WRITE')")
+    @Transactional
+    MentionDto updateMention(@PathVariable UUID id, @Valid @RequestBody MentionRequest r) {
+        return MentionDto.from(defenses.saveMention(id, r.label().trim(), r.minGrade()));
     }
 
     @PostMapping("/defenses/{id}/publish")

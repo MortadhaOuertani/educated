@@ -1,231 +1,249 @@
-<section class="welcome">
+<section class="hm-hello">
   <div>
-    <p>Bonjour,</p>
-    <h1 class="welcome-name">
-      {{ profile()?.student.person.firstName ?? session.displayName() }}
-      {{ profile()?.student.person.lastName ?? '' }}
-    </h1>
-    <p class="welcome-detail">
-      {{ today | date: 'EEEE d MMMM' }}
+    <p class="hm-date">{{ today | date: 'EEEE d MMMM y' }}</p>
+    <h1>{{ greeting() }}, {{ firstName() }}</h1>
+    <p class="hm-sub edu-keep">
       @if (profile()?.currentClass; as c) {
-        · {{ c.code }}
+        <span class="hm-chip"><edu-icon name="users" />{{ c.code }}</span>
       }
-      ·
-      @if (todayCount() === 0) {
-        pas de cours aujourd'hui.
-      } @else {
-        {{ todayCount() }} séance(s) aujourd'hui.
+      @if (sessions() !== null) {
+        <span class="hm-chip">
+          <edu-icon name="calendar" />
+          @if (todaySessions().length === 0) {
+            Pas de cours aujourd’hui
+          } @else {
+            {{ todaySessions().length }} séance{{ todaySessions().length > 1 ? 's' : '' }} aujourd’hui
+          }
+        </span>
       }
     </p>
   </div>
-  <edu-welcome-art />
 </section>
 
 @if (error()) {
   <p class="edu-error" role="alert">{{ error() }}</p>
 }
 
-<div class="stat-row">
-  <a class="stat-card" routerLink="/notes">
-    <span class="icon-box tone-blue"><edu-icon name="trend" /></span>
-    <span class="stat-text">
-      <span class="stat-label">Moyenne</span>
-      @if (average() !== null) {
-        <span class="stat-value">{{ average() | number: '1.2-2' }}</span>
-        <span class="stat-hint" [class.edu-muted]="!reportCard()?.rankInClass">
-          {{ reportCard()?.rankInClass ? 'Rang ' + reportCard()?.rankInClass : 'Dernier bulletin' }}
+<div class="hm-grid">
+  <!-- 2. Today's sessions -->
+  <section class="hm-card hm-today" aria-labelledby="hm-today-title">
+    <header class="hm-head">
+      <h2 id="hm-today-title">Séances d’aujourd’hui</h2>
+      <a routerLink="/emploi-du-temps">Emploi du temps <edu-icon name="chevron-right" /></a>
+    </header>
+    @if (sessions() === null) {
+      <p class="hm-muted">Chargement…</p>
+    } @else {
+      <ol class="hm-sessions">
+        @for (s of todaySessions(); track s.id) {
+          <li class="hm-session" [class.now]="isNow(s)" [class.cancelled]="s.status === 'CANCELLED'">
+            <span class="hm-time tnum">{{ time(s.startTime) }}<span>{{ time(s.endTime) }}</span></span>
+            <span class="hm-session-text">
+              <strong>{{ s.subjectName ?? 'Séance' }}</strong>
+              <span class="hm-muted">
+                {{ s.teacherName ?? 'Enseignant à venir' }}
+                @if (s.roomCode) {
+                  · Salle {{ s.roomCode }}
+                }
+              </span>
+              @if (s.status === 'CANCELLED') {
+                <span class="hm-tag hm-tag-bad">Annulée{{ s.cancellationReason ? ' · ' + s.cancellationReason : '' }}</span>
+              } @else if (isNow(s)) {
+                <span class="hm-tag">Prochaine séance</span>
+              }
+            </span>
+          </li>
+        } @empty {
+          <li class="hm-empty">
+            <edu-icon name="sun" />
+            <span><strong>Aucune séance aujourd’hui</strong><span class="hm-muted">Profitez-en pour avancer vos révisions.</span></span>
+          </li>
+        }
+      </ol>
+    }
+  </section>
+
+  <!-- 6. Absences -->
+  <section class="hm-card hm-absence" aria-labelledby="hm-abs-title">
+    <header class="hm-head">
+      <h2 id="hm-abs-title">Taux d’absences</h2>
+      <a routerLink="/absences">Détail <edu-icon name="chevron-right" /></a>
+    </header>
+    @if (statistics() === null) {
+      <p class="hm-muted">Chargement…</p>
+    } @else {
+      <div class="hm-ring-row">
+        <span
+          class="hm-ring"
+          [class.warn]="absence().worst === 'AT_RISK'"
+          [class.bad]="absence().worst === 'CRITICAL'"
+          [style.--pct]="ringPct()"
+          role="img"
+          [attr.aria-label]="absence().rate + ' % d’absences non justifiées'"
+        >
+          <span class="tnum">{{ absence().rate | number: '1.0-1' }}<small>%</small></span>
         </span>
-      } @else {
-        <span class="stat-value">–</span>
-        <span class="stat-hint edu-muted">Pas encore de bulletin</span>
-      }
-    </span>
-  </a>
-
-  <a class="stat-card" routerLink="/absences">
-    <span class="icon-box tone-red"><edu-icon name="check" /></span>
-    <span class="stat-text">
-      <span class="stat-label">Absences</span>
-      <span class="stat-value">{{ attendance().absences }}</span>
-      @if (attendance().worst === 'CRITICAL') {
-        <span class="stat-hint edu-error">Seuil dépassé</span>
-      } @else if (attendance().worst === 'AT_RISK') {
-        <span class="stat-hint">Plus de 10 % dans une matière</span>
-      } @else {
-        <span class="stat-hint edu-muted">Sur {{ attendance().sessions }} séances</span>
-      }
-    </span>
-  </a>
-
-  @if (installments(); as list) {
-    <a class="stat-card" routerLink="/paiements">
-      <span class="icon-box tone-amber"><edu-icon name="wallet" /></span>
-      <span class="stat-text">
-        <span class="stat-label">Impayés</span>
-        <span class="stat-value">{{ late() }}</span>
-        <span class="stat-hint edu-muted">Échéances sur {{ list.length }}</span>
-      </span>
-    </a>
-  }
-
-  <a class="stat-card" routerLink="/demandes">
-    <span class="icon-box tone-violet"><edu-icon name="file" /></span>
-    <span class="stat-text">
-      <span class="stat-label">Demandes</span>
-      <span class="stat-value">{{ openRequests() }}</span>
-      <span class="stat-hint edu-muted">En cours</span>
-    </span>
-  </a>
-</div>
-
-<div class="panel-grid">
-  <section class="panel" aria-labelledby="grades-title">
-    <div class="panel-head">
-      <h2 id="grades-title">Dernières notes</h2>
-      <a routerLink="/notes">Voir toutes les notes</a>
-    </div>
-    @if (latestGrades().length === 0) {
-      <div class="panel-body">
-        <edu-empty-state title="Aucune note publiée pour le moment." />
-      </div>
-    } @else {
-      <table class="data">
-        <thead>
-          <tr>
-            <th scope="col">Matière</th>
-            <th scope="col" class="hide-phone">Épreuve</th>
-            <th scope="col">Mention</th>
-            <th scope="col" class="num">Note</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (g of latestGrades(); track $index) {
-            <tr>
-              <td>{{ g.subjectName }}</td>
-              <td class="hide-phone">{{ assessmentLabels[g.assessmentType] ?? g.assessmentType }}</td>
-              <td>
-                @if (g.score !== null) {
-                  <span [class]="'badge ' + mention(g.score, g.maxScore).tone">{{
-                    mention(g.score, g.maxScore).label
-                  }}</span>
-                } @else {
-                  <span class="edu-muted">Pas de note</span>
-                }
-              </td>
-              <td class="num">
-                @if (g.score !== null) {
-                  {{ g.score | number: '1.2-2' }}/{{ g.maxScore }}
-                } @else {
-                  –
-                }
-              </td>
-            </tr>
+        <div class="hm-ring-text">
+          <strong class="tnum">{{ absence().absences }} absence{{ absence().absences > 1 ? 's' : '' }} non justifiée{{ absence().absences > 1 ? 's' : '' }}</strong>
+          <span class="hm-muted">sur {{ absence().sessions }} séance{{ absence().sessions > 1 ? 's' : '' }} déjà faites</span>
+          @if (absence().worst === 'CRITICAL') {
+            <span class="hm-tag hm-tag-bad">Seuil dépassé dans une matière</span>
+          } @else if (absence().worst === 'AT_RISK') {
+            <span class="hm-tag hm-tag-warn">Attention : plus de 10 % dans une matière</span>
+          } @else {
+            <span class="hm-tag hm-tag-ok">Assiduité correcte</span>
           }
-        </tbody>
-      </table>
-    }
-  </section>
-
-  <section class="panel" aria-labelledby="news-title">
-    <div class="panel-head">
-      <h2 id="news-title">Annonces</h2>
-      <a routerLink="/notifications">Toutes les annonces</a>
-    </div>
-    @for (n of news(); track n.id) {
-      <div class="panel-item">
-        <span class="icon-box is-small tone-blue"><edu-icon name="megaphone" /></span>
-        <div>
-          <p class="panel-item-title">{{ n.title }}</p>
-          <p class="panel-item-date">{{ n.publishedAt | date: 'dd/MM/yyyy' }}</p>
         </div>
       </div>
-    } @empty {
-      <div class="panel-body">
-        <edu-empty-state title="Aucune annonce pour le moment." />
-      </div>
+      <a class="hm-link-btn" routerLink="/absences"><edu-icon name="upload" />Justifier une absence</a>
     }
   </section>
-</div>
 
-<div class="panel-grid is-thirds">
-  <section class="panel" aria-labelledby="coming-title">
-    <div class="panel-head">
-      <h2 id="coming-title">Prochains cours</h2>
-      <a routerLink="/emploi-du-temps">Emploi du temps</a>
-    </div>
-    @if (loading()) {
-      <p class="panel-body edu-muted">Chargement…</p>
+  <!-- 3. News -->
+  <section class="hm-card hm-news" aria-labelledby="hm-news-title">
+    <header class="hm-head">
+      <h2 id="hm-news-title">Actualités</h2>
+      <a routerLink="/actualites">Toutes <edu-icon name="chevron-right" /></a>
+    </header>
+    @if (news() === null) {
+      <p class="hm-muted">Chargement…</p>
     } @else {
-      @for (s of coming(); track s.id) {
-        <div class="panel-item">
-          <span class="icon-box is-small" [class]="s.status === 'CANCELLED' ? 'tone-red' : 'tone-violet'">
-            <edu-icon name="calendar" />
+      <ul class="hm-news-list">
+        @for (n of news(); track n.id) {
+          <li>
+            <a class="hm-news-item" routerLink="/actualites">
+              @if (n.coverUrl) {
+                <img [src]="n.coverUrl" alt="" />
+              } @else {
+                <span class="hm-news-mark" aria-hidden="true"><edu-icon name="megaphone" /></span>
+              }
+              <span class="hm-news-text">
+                <strong>{{ n.title }}</strong>
+                <span class="hm-muted">{{ snippet(n) }}</span>
+                <span class="hm-meta">{{ n.authorName }} · {{ n.startDate ?? n.publishedAt | date: 'd MMM' }}</span>
+              </span>
+            </a>
+          </li>
+        } @empty {
+          <li class="hm-empty"><edu-icon name="megaphone" /><span class="hm-muted">Aucune actualité pour le moment.</span></li>
+        }
+      </ul>
+    }
+  </section>
+
+  <!-- 4. Frequent documents -->
+  <section class="hm-card hm-docs" aria-labelledby="hm-docs-title">
+    <header class="hm-head">
+      <h2 id="hm-docs-title">Documents fréquents</h2>
+      <a routerLink="/demandes">Mes demandes <edu-icon name="chevron-right" /></a>
+    </header>
+    <div class="hm-doc-grid">
+      @for (d of frequentDocuments(); track d.id) {
+        <a class="hm-doc" routerLink="/demandes" [queryParams]="{ type: d.id }">
+          <span class="hm-doc-mark" aria-hidden="true"><edu-icon name="file" /></span>
+          <span class="hm-doc-text">
+            <strong>{{ d.label.fr ?? d.code }}</strong>
+            <span class="hm-muted">{{ d.times ? 'Demandé ' + d.times + ' fois' : 'Demander' }}</span>
           </span>
-          <div>
-            <p class="panel-item-title">{{ s.subjectName }}</p>
-            <p class="panel-item-detail">
-              {{ s.date | date: 'EEE d MMM' }} · {{ time(s.startTime) }} – {{ time(s.endTime) }} ·
-              {{ s.roomCode ?? 'salle à définir' }}
-            </p>
-            @if (s.status === 'CANCELLED') {
-              <p class="edu-error">Annulée{{ s.cancellationReason ? ' : ' + s.cancellationReason : '' }}</p>
-            }
-          </div>
-        </div>
+        </a>
       } @empty {
-        <div class="panel-body">
-          <edu-empty-state title="Pas de cours dans les 7 prochains jours." />
-        </div>
+        <p class="hm-muted">Les documents apparaîtront ici.</p>
       }
+    </div>
+  </section>
+
+  <!-- Published grades -->
+  <section class="hm-card hm-grades" aria-labelledby="hm-grades-title">
+    <header class="hm-head">
+      <h2 id="hm-grades-title">Notes publiées</h2>
+      @if (grades()?.length) {
+        <a routerLink="/notes">Toutes mes notes <edu-icon name="chevron-right" /></a>
+      }
+    </header>
+    @if (grades(); as list) {
+      <ul class="hm-grade-list">
+        @for (g of list.slice(0, 6); track $index) {
+          <li>
+            <span
+              class="hm-grade-score"
+              [class.ok]="g.score !== null && g.score >= g.maxScore / 2"
+              [class.bad]="g.score !== null && g.score < g.maxScore / 2"
+            >
+              @if (g.score !== null) {
+                <strong class="tnum">{{ g.score | number: '1.2-2' }}</strong><span>/ {{ g.maxScore }}</span>
+              } @else {
+                <span>—</span>
+              }
+            </span>
+            <span class="hm-grade-text">
+              <strong>{{ g.subjectName }}</strong>
+              <span class="hm-muted">
+                {{ assessmentLabels[g.assessmentType] ?? g.assessmentType
+                }}{{ g.score === null ? ' · ' + (gradeReasons[g.reason ?? ''] ?? '') : '' }}
+              </span>
+            </span>
+          </li>
+        } @empty {
+          <li class="hm-empty">
+            <edu-icon name="chart" />
+            <span class="hm-muted">Aucune note publiée pour le moment.</span>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="hm-muted">Chargement…</p>
     }
   </section>
 
-  <section class="panel" aria-labelledby="exam-title">
-    <div class="panel-head">
-      <h2 id="exam-title">Prochain examen</h2>
-      <a routerLink="/notes">Calendrier</a>
-    </div>
-    @if (exam(); as e) {
-      <div class="panel-item">
-        <span class="icon-box tone-red"><edu-icon name="clipboard" /></span>
-        <div>
-          <p class="panel-item-title">{{ e.subjectName }}</p>
-          <p class="panel-item-detail">{{ e.examDate | date: 'EEEE d MMMM' }} à {{ time(e.startTime) }}</p>
-          @if (e.roomCodes.length > 0) {
-            <p class="panel-item-detail">Salle {{ e.roomCodes.join(', ') }}</p>
+  <!-- 5. Academic calendar -->
+  <section class="hm-card hm-calendar" aria-labelledby="hm-cal-title">
+    <header class="hm-head">
+      <h2 id="hm-cal-title">Calendrier académique {{ calendar()?.yearCode ?? '' }}</h2>
+      <span class="hm-legend" aria-hidden="true">
+        <span class="k-SEMESTER">Semestre</span><span class="k-EXAMS">Examens</span><span class="k-VACATION">Vacances</span
+        ><span class="k-PUBLIC_HOLIDAY">Jour férié</span><span class="k-OTHER">Fête</span>
+      </span>
+    </header>
+    @if (calendar() === null) {
+      <p class="hm-muted">Chargement…</p>
+    } @else if (bars().length === 0) {
+      <p class="hm-muted">Le calendrier de l’année n’est pas encore publié.</p>
+    } @else {
+      <div class="hm-year" aria-hidden="true">
+        <div class="hm-track">
+          @for (b of bars(); track $index) {
+            <span
+              [class]="'hm-bar k-' + b.kind"
+              [class.hm-dot]="b.kind === 'PUBLIC_HOLIDAY' || b.kind === 'OTHER'"
+              [style.left.%]="b.left"
+              [style.width.%]="b.width"
+              [title]="b.label + ' · ' + range(b)"
+            ></span>
+          }
+          @if (todayLeft() !== null) {
+            <span class="hm-today-mark" [style.left.%]="todayLeft()"><span>Aujourd’hui</span></span>
+          }
+        </div>
+        <div class="hm-months">
+          @for (m of months(); track $index) {
+            <span [style.left.%]="m.left">{{ m.label }}</span>
           }
         </div>
       </div>
-    } @else {
-      <div class="panel-body">
-        <edu-empty-state title="Aucun examen publié pour le moment." />
-      </div>
+      <ul class="hm-events">
+        @for (e of upcoming(); track $index) {
+          <li [class.current]="isCurrent(e)">
+            <span [class]="'hm-kind k-' + e.kind">{{ kinds[e.kind] }}</span>
+            <strong>{{ e.label }}</strong>
+            <span class="hm-muted tnum">{{ range(e) }}</span>
+            @if (isCurrent(e)) {
+              <span class="hm-tag">En cours</span>
+            }
+          </li>
+        } @empty {
+          <li class="hm-muted">Plus d’évènement cette année.</li>
+        }
+      </ul>
     }
-  </section>
-
-  <section class="panel" aria-labelledby="quick-title">
-    <div class="panel-head">
-      <h2 id="quick-title">Accès rapide</h2>
-    </div>
-    <nav class="quick-grid" aria-labelledby="quick-title">
-      <a routerLink="/notes"
-        ><span class="icon-box tone-blue"><edu-icon name="chart" /></span>Mes notes</a
-      >
-      <a routerLink="/cours"
-        ><span class="icon-box tone-green"><edu-icon name="book" /></span>Mes cours</a
-      >
-      <a routerLink="/emploi-du-temps"
-        ><span class="icon-box tone-violet"><edu-icon name="calendar" /></span>Emploi du temps</a
-      >
-      <a routerLink="/demandes"
-        ><span class="icon-box tone-amber"><edu-icon name="file" /></span>Attestation</a
-      >
-      <a routerLink="/absences"
-        ><span class="icon-box tone-cyan"><edu-icon name="upload" /></span>Justifier une absence</a
-      >
-      <a routerLink="/messages"
-        ><span class="icon-box tone-red"><edu-icon name="message" /></span>Messages</a
-      >
-    </nav>
   </section>
 </div>

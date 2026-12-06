@@ -1,8 +1,20 @@
 package tn.tekup.unitek.scolarite.web;
 
+import tn.tekup.unitek.scolarite.domain.Student;
+import tn.tekup.unitek.scolarite.domain.EnrollmentStatus;
+import tn.tekup.unitek.scolarite.domain.Enrollment;
+import tn.tekup.unitek.scolarite.domain.ClassAssignment;
+import org.springframework.data.jpa.domain.Specification;
+import java.util.Locale;
+import java.util.Arrays;
+import java.util.ArrayList;
+import jakarta.persistence.criteria.Subquery;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.Map;
 import tn.tekup.unitek.scolarite.domain.EnrollmentRepository;
@@ -64,7 +76,8 @@ class StudentController {
                     Map.entry("lastName", "person.lastName"), Map.entry("firstName", "person.firstName"),
                     Map.entry("email", "person.email"), Map.entry("status", "status"),
                     Map.entry("admissionDate", "admissionDate"), Map.entry("idNumber", "person.nationalIdNumber"),
-                    Map.entry("baccalaureateYear", "baccalaureateYear")),
+                    Map.entry("baccalaureateYear", "baccalaureateYear"), Map.entry("gender", "person.gender"),
+                    Map.entry("birthDate", "person.birthDate"), Map.entry("nationality", "person.nationality")),
             List.of("matricule", "person.lastName", "person.firstName", "person.email", "person.nationalIdNumber",
                     "person.passportNumber"),
             Sort.by("person.lastName", "person.firstName"));
@@ -93,7 +106,64 @@ class StudentController {
     @PreAuthorize("@perm.can('Student', 'READ')")
     @Transactional(readOnly = true)
     Object search(@RequestParam Map<String, String> params) {
-        return ListQuery.paged(params).answer(studentRepository, STUDENTS, StudentDto::from);
+        return ListQuery.paged(params).answer(studentRepository, STUDENTS, StudentDto::from, studentFilters(params));
+    }
+
+    /**
+     * The filters on a student's schooling, through their enrollments: yearId, levelIds (comma-separated: one level,
+     * or every level of a programme), classId (in this class now), assigned (true: in a class now, false: enrolled
+     * but in no class); and phone (phone or mobile contains). A sub-query, so a student shows once.
+     */
+    private static Specification<Student> studentFilters(Map<String, String> params) {
+        String yearId = blankToNull(params.get("yearId"));
+        String levelIds = blankToNull(params.get("levelIds"));
+        String classId = blankToNull(params.get("classId"));
+        String assigned = blankToNull(params.get("assigned"));
+        String phone = blankToNull(params.get("phone"));
+        return (root, query, cb) -> {
+            List<Predicate> all = new ArrayList<>();
+            if (yearId != null || levelIds != null || classId != null || assigned != null) {
+                Subquery<UUID> enrolled = query.subquery(UUID.class);
+                Root<Enrollment> e = enrolled.from(Enrollment.class);
+                List<Predicate> on = new ArrayList<>();
+                on.add(cb.equal(e.get("student"), root));
+                on.add(e.get("status").in(EnrollmentStatus.PENDING, EnrollmentStatus.ENROLLED));
+                if (yearId != null) {
+                    on.add(cb.equal(e.get("academicYearId"), UUID.fromString(yearId)));
+                }
+                if (levelIds != null) {
+                    on.add(e.get("studyLevelId").in(Arrays.stream(levelIds.split(",")).map(String::trim)
+                            .filter(id -> !id.isEmpty()).map(UUID::fromString).toList()));
+                }
+                if (classId != null || assigned != null) {
+                    Subquery<UUID> placed = enrolled.subquery(UUID.class);
+                    Root<ClassAssignment> a = placed.from(ClassAssignment.class);
+                    List<Predicate> in = new ArrayList<>(List.of(cb.equal(a.get("enrollment"), e),
+                            cb.isNull(a.get("endDate"))));
+                    if (classId != null) {
+                        in.add(cb.equal(a.get("schoolClassId"), UUID.fromString(classId)));
+                    }
+                    placed.select(a.get("id")).where(in.toArray(Predicate[]::new));
+                    on.add(classId != null || Boolean.parseBoolean(assigned) ? cb.exists(placed)
+                            : cb.not(cb.exists(placed)));
+                }
+                enrolled.select(e.get("id")).where(on.toArray(Predicate[]::new));
+                all.add(cb.exists(enrolled));
+            }
+            if (phone != null) {
+                String like = "%" + phone.replace(" ", "").toLowerCase(Locale.ROOT) + "%";
+                all.add(cb.or(
+                        cb.like(cb.function("replace", String.class, root.get("person").get("phone"), cb.literal(" "),
+                                cb.literal("")), like),
+                        cb.like(cb.function("replace", String.class, root.get("person").get("mobile"), cb.literal(" "),
+                                cb.literal("")), like)));
+            }
+            return cb.and(all.toArray(Predicate[]::new));
+        };
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     @GetMapping("/students/{id}")
@@ -190,6 +260,18 @@ class StudentController {
     @Transactional
     EnrollmentDto changeClass(@PathVariable UUID enrollmentId, @Valid @RequestBody ChangeClassRequest r) {
         return EnrollmentDto.from(enrollments.changeClass(enrollmentId, r.schoolClassId(), r.date()));
+    }
+
+    record GroupsRequest(@NotNull Map<UUID, String> groups) {
+    }
+
+    /** Puts students of a class into groups: enrollment id → group code (empty: no group). */
+    @PutMapping("/school-classes/{classId}/groups")
+    @PreAuthorize("@perm.can('ClassAssignment', 'CREATE')")
+    @Transactional
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void setGroups(@PathVariable UUID classId, @Valid @RequestBody GroupsRequest r) {
+        enrollments.setGroups(classId, r.groups());
     }
 
     @GetMapping("/students/{id}/sanctions")

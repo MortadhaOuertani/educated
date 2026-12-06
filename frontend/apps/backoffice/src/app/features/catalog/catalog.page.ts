@@ -1,19 +1,7 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ASSESSMENT_TYPE, ApiService, SESSION_TYPE, SessionService, errorMessage, activeOnly } from '@edu/core';
-import {
-  ComboboxComponent,
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  ModalComponent,
-  applyFilters,
-  optionsOf,
-  RowAction,
-  RowActionsComponent,
-  EmptyStateComponent,
-} from '@edu/ui';
+import { ComboboxComponent, FilterBarComponent, FilterField, FilterValues, IconComponent, ModalComponent, applyFilters, optionsOf, RowAction, RowActionsComponent, EmptyStateComponent, toastSignal } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
 import {
   Assignment,
@@ -76,8 +64,8 @@ export class CatalogPage {
   protected readonly levels = signal<LevelOption[]>([]);
   protected readonly teachers = signal<TeacherOption[]>([]);
   protected readonly assignments = signal<Assignment[]>([]);
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
 
   protected readonly dialog = signal<Dialog | null>(null);
   /** The plan shown in the "Plan d'étude" pop-up. */
@@ -193,11 +181,14 @@ export class CatalogPage {
         untracked(() => this.selectClass(''));
       }
     });
+    // Each academic year has its own study plans: they follow the year chosen in the top bar.
+    effect(() => {
+      if (this.year.year() && this.canPlans) {
+        untracked(() => this.loadPlans());
+      }
+    });
     if (this.canSubjects) {
       this.loadSubjects();
-    }
-    if (this.canPlans) {
-      this.loadPlans();
     }
     if (this.session.can('StudyLevel', 'READ')) {
       this.api.get<LevelOption[]>('/parametrage/study-levels').subscribe({
@@ -276,6 +267,7 @@ export class CatalogPage {
       code: p.code.trim(),
       studyLevelId: p.studyLevelId,
       semesterNumber: p.semesterNumber,
+      academicYearId: this.year.year()?.id,
       units: [
         {
           code: p.unitCode.trim(),
@@ -409,7 +401,11 @@ export class CatalogPage {
   }
 
   private loadPlans(): void {
-    this.api.get<StudyPlan[]>('/pedagogie/study-plans').subscribe({
+    const academicYearId = this.year.year()?.id;
+    if (!academicYearId) {
+      return;
+    }
+    this.api.get<StudyPlan[]>('/pedagogie/study-plans', { academicYearId }).subscribe({
       next: (list) => this.plans.set(list),
       error: (e) => this.error.set(errorMessage(e)),
     });

@@ -12,5 +12,11 @@ public interface StudyPlanRepository extends JpaRepository<StudyPlan, UUID>, Jpa
 
     List<StudyPlan> findAllByOrderByCode();
 
-    Optional<StudyPlan> findFirstByStudyLevelIdAndSemesterNumberOrderByCode(UUID studyLevelId, Integer semesterNumber);
+    Optional<StudyPlan> findFirstByStudyLevelIdAndSemesterNumberAndAcademicYearIdOrderByCode(UUID studyLevelId,
+            Integer semesterNumber, UUID academicYearId);
+
+    List<StudyPlan> findAllByAcademicYearId(UUID academicYearId);
+
+    boolean existsByStudyLevelIdAndSemesterNumberAndAcademicYearId(UUID studyLevelId, Integer semesterNumber,
+            UUID academicYearId);
 }

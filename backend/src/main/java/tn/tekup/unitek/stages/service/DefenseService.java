@@ -23,7 +23,8 @@ import tn.tekup.unitek.stages.domain.Jury;
 import tn.tekup.unitek.stages.domain.JuryMember;
 import tn.tekup.unitek.stages.domain.JuryRepository;
 import tn.tekup.unitek.stages.domain.JuryRole;
-import tn.tekup.unitek.stages.domain.Mention;
+import tn.tekup.unitek.stages.domain.DefenseMention;
+import tn.tekup.unitek.stages.domain.DefenseMentionRepository;
 
 /** Defense sessions, juries, the planning of defenses, their grades and publication. */
 @Service
@@ -45,9 +46,11 @@ public class DefenseService {
     private final DefenseRepository defenses;
     private final InternshipService internships;
     private final ParametrageDirectory parametrage;
+    private final DefenseMentionRepository mentions;
 
     public DefenseService(DefenseSessionRepository sessions, JuryRepository juries, DefenseRepository defenses,
-            InternshipService internships, ParametrageDirectory parametrage) {
+            InternshipService internships, ParametrageDirectory parametrage, DefenseMentionRepository mentions) {
+        this.mentions = mentions;
         this.sessions = sessions;
         this.juries = juries;
         this.defenses = defenses;
@@ -95,7 +98,10 @@ public class DefenseService {
         return juries.findAllWithMember(teacherId);
     }
 
-    /** A jury has exactly one president and meets on one day of the session. */
+    /**
+     * A jury has as many members as the office sets (usually three: president, reporter, member), exactly one
+     * president, no teacher twice, and meets on one day of the session.
+     */
     public Jury createJury(UUID sessionId, String code, LocalDate juryDate, UUID roomId, List<MemberData> members) {
         return juries.save(applyJury(new Jury(), sessionId, code, juryDate, roomId, members));
     }
@@ -122,6 +128,14 @@ public class DefenseService {
         long presidents = members.stream().filter(m -> m.role() == JuryRole.PRESIDENT).count();
         if (presidents != 1) {
             throw new BusinessRuleException("jury.president", "A jury needs exactly one president.");
+        }
+        if (members.size() < 2) {
+            throw new BusinessRuleException("jury.size", "A jury has two members at least.");
+        }
+        long teachers = members.stream().map(MemberData::teacherId).filter(java.util.Objects::nonNull).count();
+        long distinct = members.stream().map(MemberData::teacherId).filter(java.util.Objects::nonNull).distinct().count();
+        if (teachers != distinct) {
+            throw new BusinessRuleException("jury.twice", "A teacher sits once in a jury.");
         }
         jury.setDefenseSession(session);
         jury.setCode(code);
@@ -202,8 +216,11 @@ public class DefenseService {
         return defense;
     }
 
-    /** Records the grade (out of 20) after the defense; the mention follows from the grade. */
-    public Defense recordGrade(UUID defenseId, BigDecimal grade) {
+    /**
+     * Records the grade (out of 20) after the defense, with the mention chosen; without one, the mention whose minimum
+     * the grade reaches.
+     */
+    public Defense recordGrade(UUID defenseId, BigDecimal grade, UUID mentionId) {
         Defense defense = defense(defenseId);
         if (defense.isPublished()) {
             throw new BusinessRuleException("defense.published", "A published grade cannot be changed.");
@@ -212,7 +229,9 @@ public class DefenseService {
             throw new BusinessRuleException("defense.grade", "The grade must be between 0 and 20.");
         }
         defense.setGrade(grade);
-        defense.setMention(mentionFor(grade));
+        defense.setMention(mentionId != null
+                ? mentions.findById(mentionId).orElseThrow(() -> new NotFoundException("DefenseMention", mentionId)).getLabel()
+                : mentionFor(grade));
         if (defense.getStatus() != DefenseStatus.HELD) {
             defense.setStatus(DefenseStatus.HELD);
             internships.move(defense.getInternship(), InternshipStatus.DEFENDED, null);
@@ -253,21 +272,28 @@ public class DefenseService {
         return defense;
     }
 
-    /** Tunisian mentions: 10 Passable, 12 Assez bien, 14 Bien, 16 Très bien, 18 Excellent. */
-    static Mention mentionFor(BigDecimal grade) {
-        if (grade.compareTo(BigDecimal.valueOf(18)) >= 0) {
-            return Mention.EXCELLENT;
-        }
-        if (grade.compareTo(BigDecimal.valueOf(16)) >= 0) {
-            return Mention.VERY_GOOD;
-        }
-        if (grade.compareTo(BigDecimal.valueOf(14)) >= 0) {
-            return Mention.GOOD;
-        }
-        if (grade.compareTo(BigDecimal.valueOf(12)) >= 0) {
-            return Mention.FAIRLY_GOOD;
-        }
-        return grade.compareTo(TEN) >= 0 ? Mention.PASS : null;
+    /** The mention suggested by a grade: the one with the highest minimum the grade reaches (none below them all). */
+    String mentionFor(BigDecimal grade) {
+        return mentions.findAllByOrderByMinGradeDescLabelAsc().stream()
+                .filter(m -> m.getMinGrade() != null && grade.compareTo(m.getMinGrade()) >= 0)
+                .findFirst().map(DefenseMention::getLabel).orElse(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DefenseMention> mentions() {
+        return mentions.findAllByOrderByMinGradeDescLabelAsc();
+    }
+
+    /** Creates (id null) or changes a mention; two mentions cannot have the same wording. */
+    public DefenseMention saveMention(UUID id, String label, BigDecimal minGrade) {
+        mentions.findByLabelIgnoreCase(label).filter(other -> !other.getId().equals(id)).ifPresent(other -> {
+            throw new BusinessRuleException("defenseMention.label", "Another mention has this name.");
+        });
+        DefenseMention mention = id == null ? new DefenseMention()
+                : mentions.findById(id).orElseThrow(() -> new NotFoundException("DefenseMention", id));
+        mention.setLabel(label);
+        mention.setMinGrade(minGrade);
+        return mentions.save(mention);
     }
 
     private Defense defense(UUID id) {

@@ -4,11 +4,10 @@
     <div class="mx-head-text">
       <a class="mx-back" routerLink="/messages"><edu-icon name="chevron-left" />Messagerie</a>
       <h1>Nouveau message</h1>
-      <p>Choisissez un ou plusieurs groupes : chaque personne ne reçoit le message qu’une fois.</p>
     </div>
   </header>
 
-  <div class="mx-narrow">
+  <div class="mx-wide">
     @if (sentTo()) {
       <section class="mx-card mx-done" aria-live="polite">
         <span class="mx-done-icon" aria-hidden="true"><edu-icon name="tick" /></span>
@@ -41,14 +40,14 @@
 
         <div class="mx-field">
           <label for="mx-body">Message</label>
-          <textarea
-            id="mx-body"
-            rows="8"
-            [class.mx-invalid]="!!bodyError()"
-            [value]="body()"
-            (input)="body.set($any($event.target).value)"
+          <edu-rich-text
+            inputId="mx-body"
+            label="Message"
             placeholder="Écrivez votre message…"
-          ></textarea>
+            [invalid]="!!bodyError()"
+            [value]="body()"
+            (valueChange)="body.set($event)"
+          />
           @if (bodyError()) {
             <span class="mx-error" role="alert">{{ bodyError() }}</span>
           }

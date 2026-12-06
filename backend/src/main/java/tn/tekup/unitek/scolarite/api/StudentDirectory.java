@@ -1,5 +1,7 @@
 package tn.tekup.unitek.scolarite.api;
 
+import tn.tekup.unitek.shared.security.StudentContacts;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,7 +14,7 @@ import tn.tekup.unitek.scolarite.domain.StudentRepository;
 /** Read-only lookups other modules use (class rosters, student names). */
 @Service
 @Transactional(readOnly = true)
-public class StudentDirectory {
+public class StudentDirectory implements StudentContacts {
 
     private final StudentRepository students;
     private final ClassAssignmentRepository assignments;
@@ -48,6 +50,13 @@ public class StudentDirectory {
                 .map(a -> new EnrollmentInfo(a.getEnrollment().getId(), studentId,
                         a.getEnrollment().getAcademicYearId(), a.getEnrollment().getStudyLevelId(),
                         a.getSchoolClassId()));
+    }
+
+    @Override
+    public Optional<StudentContact> contactOf(UUID id) {
+        return students.findById(id).filter(s -> s.getPerson() != null)
+                .map(s -> new StudentContact(s.getMatricule(), s.getPerson().email(), s.getPerson().firstName(),
+                        s.getPerson().lastName()));
     }
 
     private static StudentInfo toInfo(Student s) {

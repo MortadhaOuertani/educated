@@ -1,128 +1,124 @@
-<h1>Mes absences</h1>
-<p class="lead">
-  Seuls les appels confirmés par l'enseignant comptent. À risque à partir de 10 %, critique à partir de 25 %.
-</p>
+<header class="st-head">
+  <div>
+    <h1>Mes absences</h1>
+    <p>Seuls les appels confirmés par l’enseignant comptent. À risque à partir de 10 %, critique à partir de 25 %.</p>
+  </div>
+</header>
 @if (error()) {
   <p class="edu-error" role="alert">{{ error() }}</p>
 }
-<h2>Par matière</h2>
-@if (statistics().length === 0) {
-  <p class="edu-muted">Aucun appel confirmé pour le moment.</p>
-} @else {
-  <table class="data">
-    <thead>
-      <tr>
-        <th scope="col">Matière</th>
-        <th scope="col">Séances</th>
-        <th scope="col" class="num">Taux</th>
-        <th scope="col"><span class="visually-hidden">Niveau</span></th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (s of statistics(); track s.teachingAssignmentId) {
-        <tr>
-          <td>{{ s.subjectName }}</td>
-          <td>
-            <edu-tiles
-              [tiles]="tilesOf(s)"
-              [summary]="s.unjustifiedAbsences + ' absence(s) non justifiée(s) sur ' + s.sessions + ' séances'"
-            />
-            <span class="edu-muted">{{ s.unjustifiedAbsences }} sur {{ s.sessions }}</span>
-          </td>
-          <td class="num">{{ s.absencePercent }} %</td>
-          <td>
-            <span [class]="'badge ' + levels[s.level].badge">{{ levels[s.level].label }}</span>
-          </td>
-        </tr>
+
+<div class="st-grid">
+  <div class="st-stack">
+    <section class="st-panel st-panel-flush" aria-labelledby="ab-subjects">
+      <div class="st-panel-head"><h2 id="ab-subjects">Par matière</h2></div>
+      @if (statistics().length === 0) {
+        <div class="st-empty"><edu-icon name="check" /><strong>Aucun appel confirmé pour le moment</strong></div>
+      } @else {
+        <ul class="st-rows">
+          @for (s of statistics(); track s.teachingAssignmentId) {
+            <li class="st-row ab-subject">
+              <span class="st-row-main">
+                <strong>{{ s.subjectName }}</strong>
+                <span>{{ s.unjustifiedAbsences }} absence{{ s.unjustifiedAbsences > 1 ? 's' : '' }} non justifiée{{ s.unjustifiedAbsences > 1 ? 's' : '' }} sur {{ s.sessions }} séances</span>
+                <edu-tiles
+                  [tiles]="tilesOf(s)"
+                  [summary]="s.unjustifiedAbsences + ' absence(s) non justifiée(s) sur ' + s.sessions + ' séances'"
+                />
+              </span>
+              <span class="st-row-side">
+                <strong class="ab-rate tnum">{{ s.absencePercent }} %</strong>
+                <span [class]="'badge ' + levels[s.level].badge">{{ levels[s.level].label }}</span>
+              </span>
+            </li>
+          }
+        </ul>
       }
-    </tbody>
-  </table>
-  <ul class="tiles-legend" aria-hidden="true">
-    <li><span class="tile tile-bad"></span> Absence non justifiée</li>
-    <li><span class="tile tile-ok"></span> Séance suivie ou justifiée</li>
-  </ul>
-}
+    </section>
 
-<h2>Absences et retards</h2>
-@if (absences().length === 0) {
-  <p class="edu-muted">Aucune absence.</p>
-}
-<table class="data">
-  <tbody>
-    @for (a of absences(); track a.recordId) {
-      <tr>
-        <td>{{ a.date | date: 'dd/MM/yyyy' }} {{ time(a.startTime) }}</td>
-        <td>{{ a.subjectName }}</td>
-        <td>{{ a.status === 'LATE' ? 'Retard (' + (a.lateMinutes ?? 0) + ' min)' : 'Absence' }}</td>
-        <td>
-          <span [class]="'badge ' + (a.justified ? 'badge-success' : 'badge-warning')">
-            {{ a.justified ? 'Justifiée' : 'Non justifiée' }}
-          </span>
-        </td>
-      </tr>
+    <section class="st-panel st-panel-flush" aria-labelledby="ab-list">
+      <div class="st-panel-head">
+        <h2 id="ab-list">Absences et retards <span class="st-count">{{ absences().length }}</span></h2>
+      </div>
+      <ul class="st-rows">
+        @for (a of absences(); track a.recordId) {
+          <li class="st-row">
+            <span class="st-date"><strong>{{ a.date | date: 'd' }}</strong><span>{{ a.date | date: 'MMM' }}</span></span>
+            <span class="st-row-main">
+              <strong>{{ a.subjectName }}</strong>
+              <span>{{ time(a.startTime) }} · {{ a.status === 'LATE' ? 'Retard de ' + (a.lateMinutes ?? 0) + ' min' : 'Absence' }}</span>
+            </span>
+            <span class="st-row-side">
+              <span [class]="'badge ' + (a.justified ? 'badge-success' : 'badge-warning')">{{ a.justified ? 'Justifiée' : 'Non justifiée' }}</span>
+            </span>
+          </li>
+        } @empty {
+          <li class="st-empty"><edu-icon name="check" /><strong>Aucune absence</strong><span>Continuez ainsi.</span></li>
+        }
+      </ul>
+    </section>
+
+    @if (tickets().length) {
+      <section class="st-panel st-panel-flush" aria-labelledby="ab-tickets">
+        <div class="st-panel-head"><h2 id="ab-tickets">Mes billets d’entrée</h2></div>
+        <ul class="st-rows">
+          @for (t of tickets(); track t.id) {
+            <li class="st-row">
+              <span class="st-icon"><edu-icon name="unlock" /></span>
+              <span class="st-row-main">
+                <strong>{{ ticketReasons[t.reason] ?? t.reason }}</strong>
+                <span>Valable le {{ t.validForDate | date: 'EEEE d MMM' }}{{ t.note ? ' · ' + t.note : '' }}</span>
+              </span>
+              <span></span>
+            </li>
+          }
+        </ul>
+      </section>
     }
-  </tbody>
-</table>
-
-<form class="card" (ngSubmit)="submit()">
-  <h2>Justifier une absence</h2>
-  <div class="form">
-    <div class="field">
-      <label for="from">Du</label>
-      <input id="from" name="from" type="datetime-local" [(ngModel)]="from" required />
-    </div>
-    <div class="field">
-      <label for="to">Au</label>
-      <input id="to" name="to" type="datetime-local" [(ngModel)]="to" required />
-    </div>
-    <div class="field">
-      <label for="reason">Motif</label>
-      <input id="reason" name="reason" [(ngModel)]="reason" required />
-    </div>
-    <div class="field">
-      <label for="proof">Justificatif (PDF/JPG/PNG, 5 Mo)</label>
-      <input id="proof" type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="pickProof($event)" />
-    </div>
-    <button class="btn" type="submit" [disabled]="!from || !to || !reason || sending()">Envoyer</button>
   </div>
-  @if (formError()) {
-    <p class="edu-error">{{ formError() }}</p>
-  }
-</form>
 
-<h2>Mes demandes</h2>
-<table class="data">
-  <tbody>
-    @for (r of requests(); track r.id) {
-      <tr>
-        <td>{{ r.fromDateTime | date: 'dd/MM/yyyy HH:mm' }} → {{ r.toDateTime | date: 'dd/MM/yyyy HH:mm' }}</td>
-        <td>{{ r.reason }}</td>
-        <td>{{ requestStatus[r.status] }}</td>
-      </tr>
-    }
-  </tbody>
-</table>
-
-<h2>Mes billets d'entrée</h2>
-@if (tickets().length === 0) {
-  <p class="edu-muted">Aucun billet d'entrée.</p>
-} @else {
-  <table class="data">
-    <thead>
-      <tr>
-        <th scope="col">Valable le</th>
-        <th scope="col">Motif</th>
-        <th scope="col">Note</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (t of tickets(); track t.id) {
-        <tr>
-          <td>{{ t.validForDate | date: 'EEEE d MMM' }}</td>
-          <td>{{ ticketReasons[t.reason] ?? t.reason }}</td>
-          <td>{{ t.note ?? '—' }}</td>
-        </tr>
+  <div class="st-stack">
+    <form class="st-panel st-form" (ngSubmit)="submit()" aria-labelledby="ab-new">
+      <div class="st-panel-head"><h2 id="ab-new"><edu-icon name="upload" />Justifier une absence</h2></div>
+      <div class="field">
+        <label for="from">Du</label>
+        <input id="from" name="from" type="datetime-local" [(ngModel)]="from" required />
+      </div>
+      <div class="field">
+        <label for="to">Au</label>
+        <input id="to" name="to" type="datetime-local" [(ngModel)]="to" required />
+      </div>
+      <div class="field">
+        <label for="reason">Motif</label>
+        <input id="reason" name="reason" [(ngModel)]="reason" placeholder="Ex. : certificat médical" required />
+      </div>
+      <label class="st-file" for="proof">
+        <edu-icon name="paperclip" />
+        <span><strong>Justificatif</strong><br />PDF, JPG ou PNG · 5 Mo</span>
+        <input id="proof" type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="pickProof($event)" />
+      </label>
+      @if (formError()) {
+        <p class="edu-error">{{ formError() }}</p>
       }
-    </tbody>
-  </table>
-}
+      <button class="btn" type="submit" [disabled]="!from || !to || !reason || sending()"><edu-icon name="send" />Envoyer la justification</button>
+    </form>
+
+    <section class="st-panel st-panel-flush" aria-labelledby="ab-requests">
+      <div class="st-panel-head"><h2 id="ab-requests">Mes justifications</h2></div>
+      <ul class="st-rows">
+        @for (r of requests(); track r.id) {
+          <li class="st-row">
+            <span class="st-icon"><edu-icon name="file" /></span>
+            <span class="st-row-main">
+              <strong>{{ r.reason }}</strong>
+              <span>{{ r.fromDateTime | date: 'd MMM HH:mm' }} → {{ r.toDateTime | date: 'd MMM HH:mm' }}</span>
+            </span>
+            <span class="st-row-side"><span class="badge badge-info">{{ requestStatus[r.status] }}</span></span>
+          </li>
+        } @empty {
+          <li class="st-empty"><span>Aucune justification envoyée.</span></li>
+        }
+      </ul>
+    </section>
+  </div>
+</div>

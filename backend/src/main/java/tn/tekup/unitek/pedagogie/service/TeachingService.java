@@ -188,6 +188,11 @@ public class TeachingService {
             throw new BusinessRuleException("assignment.level",
                     "This subject is not in a study plan of the class's level.");
         }
+        UUID planYear = planSubject.getTeachingUnit().getStudyPlan().getAcademicYearId();
+        if (planYear != null && !planYear.equals(schoolClass.academicYearId())) {
+            throw new BusinessRuleException("assignment.year",
+                    "This subject is in the study plan of another academic year.");
+        }
         if (assignments.existsByStudyPlanSubject_IdAndSchoolClassIdAndSessionType(studyPlanSubjectId, schoolClassId,
                 sessionType)) {
             throw new BusinessRuleException("assignment.duplicate",

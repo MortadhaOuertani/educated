@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tn.tekup.unitek.finances.domain.PaymentMode;
 import tn.tekup.unitek.finances.domain.PaymentModeStep;
+import tn.tekup.unitek.finances.domain.PaymentPeriod;
+import tn.tekup.unitek.finances.service.PaymentModeService.PeriodData;
 import tn.tekup.unitek.finances.service.PaymentModeService;
 import tn.tekup.unitek.finances.service.PaymentModeService.StepData;
 
@@ -38,10 +40,27 @@ class PaymentModeController {
     }
 
     record StepDto(int position, BigDecimal percent, Integer dueMonth, Integer dueDay, boolean afterGraduation,
-            Integer monthsAfterGraduation) {
+            Integer monthsAfterGraduation, UUID periodId, String periodLabel) {
         static StepDto from(PaymentModeStep s) {
+            PaymentPeriod p = s.getPeriod();
             return new StepDto(s.getPosition(), s.getPercent(), s.getDueMonth(), s.getDueDay(), s.isAfterGraduation(),
-                    s.getMonthsAfterGraduation());
+                    s.getMonthsAfterGraduation(), p == null ? null : p.getId(), p == null ? null : p.getLabel());
+        }
+    }
+
+    record PeriodDto(UUID id, Long recordNumber, String label, boolean afterStudies, Integer startMonth,
+            Integer startDay, Integer endMonth, Integer endDay, Integer startMonthsAfter, Integer endMonthsAfter) {
+        static PeriodDto from(PaymentPeriod p) {
+            return new PeriodDto(p.getId(), p.getRecordNumber(), p.getLabel(), p.isAfterStudies(), p.getStartMonth(),
+                    p.getStartDay(), p.getEndMonth(), p.getEndDay(), p.getStartMonthsAfter(), p.getEndMonthsAfter());
+        }
+    }
+
+    record PeriodRequest(@Size(max = 120) String label, boolean afterStudies, Integer startMonth, Integer startDay,
+            Integer endMonth, Integer endDay, Integer startMonthsAfter, Integer endMonthsAfter) {
+        PeriodData data() {
+            return new PeriodData(label, afterStudies, startMonth, startDay, endMonth, endDay, startMonthsAfter,
+                    endMonthsAfter);
         }
     }
 
@@ -56,10 +75,9 @@ class PaymentModeController {
         }
     }
 
-    record StepRequest(@NotNull BigDecimal percent, Integer dueMonth, Integer dueDay, boolean afterGraduation,
-            Integer monthsAfterGraduation) {
+    record StepRequest(UUID periodId, @NotNull BigDecimal percent) {
         StepData data() {
-            return new StepData(percent, dueMonth, dueDay, afterGraduation, monthsAfterGraduation);
+            return new StepData(periodId, percent);
         }
     }
 
@@ -73,11 +91,34 @@ class PaymentModeController {
     record ChangeModeRequest(@NotNull UUID paymentModeId) {
     }
 
+    record ScholarshipRequest(@NotNull java.math.BigDecimal percent) {
+    }
+
     @GetMapping("/payment-modes")
     @PreAuthorize("@perm.can('PaymentMode', 'READ') or @perm.can('PreRegistrationRequest', 'WRITE')")
     @Transactional(readOnly = true)
     List<PaymentModeDto> list() {
         return service.all().stream().map(PaymentModeDto::from).toList();
+    }
+
+    @GetMapping("/payment-periods")
+    @PreAuthorize("@perm.can('PaymentMode', 'READ')")
+    @Transactional(readOnly = true)
+    List<PeriodDto> periods() {
+        return service.periods().stream().map(PeriodDto::from).toList();
+    }
+
+    @PostMapping("/payment-periods")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@perm.can('PaymentMode', 'CREATE')")
+    PeriodDto createPeriod(@Valid @RequestBody PeriodRequest r) {
+        return PeriodDto.from(service.savePeriod(null, r.data()));
+    }
+
+    @PutMapping("/payment-periods/{id}")
+    @PreAuthorize("@perm.can('PaymentMode', 'WRITE')")
+    PeriodDto updatePeriod(@PathVariable UUID id, @Valid @RequestBody PeriodRequest r) {
+        return PeriodDto.from(service.savePeriod(id, r.data()));
     }
 
     @PostMapping("/payment-modes")
@@ -99,5 +140,13 @@ class PaymentModeController {
     @Transactional
     FinanceViews.FeePlanDto changeMode(@PathVariable UUID planId, @Valid @RequestBody ChangeModeRequest r) {
         return views.plan(service.changeMode(planId, r.paymentModeId()));
+    }
+
+    /** Bourse: a share of the year's fees granted by the administration; the rest to pay is split again. */
+    @PutMapping("/fee-plans/{planId}/scholarship")
+    @PreAuthorize("@perm.can('StudentFeePlan', 'WRITE')")
+    @Transactional
+    FinanceViews.FeePlanDto scholarship(@PathVariable UUID planId, @Valid @RequestBody ScholarshipRequest r) {
+        return views.plan(service.grantScholarship(planId, r.percent()));
     }
 }

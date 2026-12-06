@@ -2,20 +2,7 @@ import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService, SessionService, addDays, errorMessage, isoDate } from '@edu/core';
-import {
-  RowAction,
-  RowActionsComponent,
-  RecordActionsDirective,
-  RecordViewsComponent,
-  RecordCard,
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  ModalComponent,
-  applyFilters,
-  optionsOf,
-} from '@edu/ui';
+import { RowAction, RowActionsComponent, RecordActionsDirective, RecordViewsComponent, RecordCard, FilterBarComponent, FilterField, FilterValues, IconComponent, ModalComponent, applyFilters, optionsOf, toastSignal } from '@edu/ui';
 import { AUDIENCES } from '../../shared/audiences';
 
 const MEALS: Record<string, string> = { BREAKFAST: 'Petit-déjeuner', LUNCH: 'Déjeuner', DINNER: 'Dîner' };
@@ -50,7 +37,7 @@ export class CampusPage {
   protected readonly canSurveys = this.session.can('Survey', 'READ');
   protected readonly menus = signal<Menu[]>([]);
   protected readonly surveys = signal<Survey[]>([]);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
 
   protected readonly meals = MEALS;
   protected readonly audienceLabels = AUDIENCE_LABELS;

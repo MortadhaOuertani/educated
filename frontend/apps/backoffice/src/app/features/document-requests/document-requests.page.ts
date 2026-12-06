@@ -13,21 +13,7 @@ import {
   LiveService,
 } from '@edu/core';
 import { FormsModule } from '@angular/forms';
-import {
-  RowAction,
-  RowActionsComponent,
-  RecordActionsDirective,
-  RecordViewsComponent,
-  RecordCard,
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  ModalComponent,
-  applyFilters,
-  initialsOf,
-  optionsOf,
-  toneOf,
-} from '@edu/ui';
+import { RowAction, RowActionsComponent, RecordActionsDirective, RecordViewsComponent, RecordCard, FilterBarComponent, FilterField, FilterValues, ModalComponent, applyFilters, initialsOf, optionsOf, toneOf, toastSignal } from '@edu/ui';
 import { nextStatuses, ACTION_LABELS } from './document-requests.model';
 import { dayTime, toneOfBadge } from '../../shared/record-text';
 import { RecordActions } from '../../shared/record-actions.service';
@@ -99,7 +85,7 @@ export class DocumentRequestsPage {
   /** Null while loading, so the table shows grey rows. */
   protected readonly requests = signal<DocumentRequest[] | null>(null);
   protected readonly emptyLabel = signal(TABS[0].empty);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
   protected status = 'SUBMITTED';
 
   constructor() {

@@ -23,13 +23,6 @@
   }
 </header>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-@if (notice()) {
-  <p class="edu-success" role="status">{{ notice() }}</p>
-}
-
 @if (!calendar) {
   <section class="list-panel" aria-label="Sessions d'examens">
     <edu-record-views
@@ -47,6 +40,7 @@
         <table class="data">
           <thead>
             <tr>
+              <th scope="col" class="num">#</th>
               <th scope="col">Session</th>
               <th scope="col">Type</th>
               <th scope="col">Dates</th>
@@ -57,6 +51,7 @@
           <tbody>
             @for (s of shownSessions(); track s.id) {
               <tr [class.row-selected]="selected()?.id === s.id">
+                <td class="num tnum">{{ $any(s).recordNumber ?? $any(s).code ?? $index + 1 }}</td>
                 <td>
                   <strong>{{ s.name }}</strong>
                 </td>
@@ -111,6 +106,7 @@
         <table class="data">
           <thead>
             <tr>
+              <th scope="col" class="num">#</th>
               <th scope="col">Date</th>
               <th scope="col">Épreuve</th>
               <th scope="col">Classes</th>
@@ -122,6 +118,7 @@
           <tbody>
             @for (e of shownExams(); track e.id) {
               <tr>
+                <td class="num tnum">{{ $any(e).recordNumber ?? $any(e).code ?? $index + 1 }}</td>
                 <td>
                   <span class="cell-person-text">
                     <span>{{ e.examDate | date: 'EEEE d MMM' }}</span>

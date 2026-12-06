@@ -14,6 +14,7 @@ import {
   SchoolClass,
   SessionService,
   Student,
+  INTERNSHIP_STATUS,
   STUDENT_STATUS,
 } from '@edu/core';
 import {
@@ -28,8 +29,21 @@ import {
   RowAction,
   RowActionsComponent,
   EmptyStateComponent,
+  toastSignal,
+  UI_SHADCN,
 } from '@edu/ui';
-import { Kinship, RISK_LEVEL, SANCTION_TYPE, Sanction, StudentAbsences } from './student-detail.model';
+import {
+  FEE_TYPE,
+  INSTALLMENT_STATUS,
+  Kinship,
+  PAYMENT_METHOD,
+  RISK_LEVEL,
+  SANCTION_TYPE,
+  Sanction,
+  StudentAbsences,
+  StudentAccount,
+  StudentInternship,
+} from './student-detail.model';
 import { RecordActions } from '../../shared/record-actions.service';
 import { CurrentYearService } from '../../core/current-year.service';
 import {
@@ -40,9 +54,47 @@ import {
   studentDraftValid,
 } from '../../shared/student-form.component';
 
-type Dialog = 'identity' | 'status' | 'sanction' | 'guardian' | 'enroll' | 'classChange';
+type Dialog =
+  | 'identity'
+  | 'status'
+  | 'sanction'
+  | 'guardian'
+  | 'enroll'
+  | 'classChange'
+  | 'validate'
+  | 'mode'
+  | 'scholarship'
+  | 'pay';
+
+type AccountPlan = StudentAccount['plans'][number];
+
+/** A payment mode (GET /finances/payment-modes). */
+interface PaymentModeOption {
+  id: string;
+  code: string;
+  label: string;
+  active: boolean;
+  percentThisYear: number;
+}
+
+/** The fees of one enrollment (GET /finances/students/{id}/account). */
+interface FeePlanOfEnrollment {
+  id: string;
+  enrollmentId: string | null;
+  paymentModeId: string | null;
+}
 /** The parts of the file, one shown at a time from the side menu. */
-type Section = 'info' | 'attendance' | 'absences' | 'sanctions' | 'guardians' | 'enrollments' | 'requests';
+type Section =
+  | 'overview'
+  | 'info'
+  | 'enrollments'
+  | 'payments'
+  | 'attendance'
+  | 'absences'
+  | 'internship'
+  | 'sanctions'
+  | 'guardians'
+  | 'requests';
 const GENDER: Record<string, string> = { MALE: 'Homme', FEMALE: 'Femme' };
 const STATUS_TONE: Record<Student['status'], string> = {
   ACTIVE: 'badge-success',
@@ -66,7 +118,11 @@ const YES_NO = [
   { value: 'false', label: 'Non' },
 ];
 
-/** One student's file: status, guardians, enrollments and class changes, absences, sanctions, document requests. */
+/**
+ * One student's whole file, in the shadcn look: a head with the actions, four key figures (schooling, balance,
+ * attendance, internship), then one part at a time from the side menu: overview, identity and contact, enrollments,
+ * payments, attendance and absences, internship, sanctions, guardians, document requests.
+ */
 @Component({
   selector: 'edu-student-detail-page',
   imports: [
@@ -80,8 +136,10 @@ const YES_NO = [
     ModalComponent,
     FilterBarComponent,
     StudentFormComponent,
+    ...UI_SHADCN,
   ],
   templateUrl: './student-detail.page.html',
+  styleUrl: './student-detail.page.scss',
 })
 export class StudentDetailPage implements OnInit {
   protected readonly enrollmentStatus = ENROLLMENT_STATUS;
@@ -113,11 +171,56 @@ export class StudentDetailPage implements OnInit {
   protected readonly absences = signal<StudentAbsences | null>(null);
   protected readonly sanctionTypes = SANCTION_TYPE;
   protected readonly riskLevels = RISK_LEVEL;
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
   protected readonly actionError = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly notice = toastSignal('success');
 
   protected readonly dialog = signal<Dialog | null>(null);
+  protected readonly account = signal<StudentAccount | null>(null);
+  protected readonly internships = signal<StudentInternship[] | null>(null);
+  protected readonly feeTypes = FEE_TYPE;
+  protected readonly paymentMethods = PAYMENT_METHOD;
+  protected readonly installmentStatus = INSTALLMENT_STATUS;
+  protected readonly internshipStatus = INTERNSHIP_STATUS;
+
+  /** Key figures of the head. */
+  protected readonly owed = computed(() => {
+    const plans = (this.account()?.plans ?? []).filter((p) => p.status === 'ACTIVE');
+    const today = new Date().toISOString().slice(0, 10);
+    let due = 0;
+    let late = 0;
+    for (const p of plans) {
+      for (const i of p.installments) {
+        const rest = Number(i.amount) - Number(i.paidAmount);
+        if (i.status !== 'PAID' && rest > 0) {
+          due += rest;
+          if (i.dueDate && i.dueDate < today) {
+            late += rest;
+          }
+        }
+      }
+    }
+    return { due, late, paid: (this.account()?.payments ?? []).reduce((n, x) => n + Number(x.amount), 0) };
+  });
+  protected readonly attendanceRate = computed(() => {
+    const stats = this.absences()?.statistics ?? [];
+    const sessions = stats.reduce((n, s) => n + s.sessions, 0);
+    const absent = stats.reduce((n, s) => n + s.unjustifiedAbsences, 0);
+    return sessions > 0 ? Math.round(((sessions - absent) / sessions) * 1000) / 10 : null;
+  });
+  /** The enrollment that counts now: the newest one not cancelled. */
+  protected readonly currentEnrollment = computed(
+    () =>
+      [...this.enrollments()]
+        .filter((e) => e.status !== 'CANCELLED')
+        .sort((a, b) => b.enrollmentDate.localeCompare(a.enrollmentDate))[0] ?? null,
+  );
+  protected readonly currentClass = computed(() => {
+    const e = this.currentEnrollment();
+    const open = e?.assignments.find((a) => !a.endDate);
+    return open ? this.classCode(open.schoolClassId) : null;
+  });
+  protected readonly lastInternship = computed(() => (this.internships() ?? [])[0] ?? null);
   protected readonly genders = GENDER;
   protected readonly statusTone = STATUS_TONE;
 
@@ -125,28 +228,33 @@ export class StudentDetailPage implements OnInit {
   protected readonly sections = computed(() => {
     const a = this.absences();
     const all: { key: Section; label: string; count: number | null; shown: boolean }[] = [
-      { key: 'info', label: 'Informations', count: null, shown: true },
+      { key: 'overview', label: 'Aperçu', count: null, shown: true },
+      { key: 'info', label: 'Identité et contact', count: null, shown: true },
+      { key: 'enrollments', label: 'Inscriptions', count: this.enrollments().length, shown: true },
       {
-        key: 'attendance',
-        label: 'Assiduité par matière',
-
-        count: a?.statistics.length ?? null,
-        shown: !!a,
+        key: 'payments',
+        label: 'Paiements',
+        count: this.account()?.payments.length ?? null,
+        shown: this.session.can('StudentFeePlan', 'READ'),
       },
+      { key: 'attendance', label: 'Assiduité par matière', count: a?.statistics.length ?? null, shown: !!a },
       { key: 'absences', label: 'Absences et retards', count: a?.absences.length ?? null, shown: !!a },
+      {
+        key: 'internship',
+        label: 'Stage',
+        count: this.internships()?.length ?? null,
+        shown: this.session.can('Internship', 'READ'),
+      },
       {
         key: 'sanctions',
         label: 'Sanctions',
-
         count: this.sanctions().length,
         shown: this.session.can('Sanction', 'READ'),
       },
       { key: 'guardians', label: 'Responsables', count: this.guardians().length, shown: true },
-      { key: 'enrollments', label: 'Inscriptions', count: this.enrollments().length, shown: true },
       {
         key: 'requests',
         label: 'Demandes de documents',
-
         count: this.requests().length,
         shown: this.session.can('DocumentRequest', 'READ'),
       },
@@ -155,7 +263,7 @@ export class StudentDetailPage implements OnInit {
   });
   protected readonly shownSection = computed<Section>(() => {
     const asked = this.section();
-    return this.sections().find((s) => s.key === asked)?.key ?? 'info';
+    return this.sections().find((s) => s.key === asked)?.key ?? 'overview';
   });
 
   protected readonly statFields: FilterField[] = [
@@ -242,6 +350,19 @@ export class StudentDetailPage implements OnInit {
   };
   protected classChange = { enrollmentId: '', schoolClassId: '', date: new Date().toISOString().slice(0, 10) };
 
+  /** Payment and class, set after the candidate was accepted (or changed later). */
+  protected readonly modes = signal<PaymentModeOption[]>([]);
+  protected readonly feePlans = signal<FeePlanOfEnrollment[]>([]);
+  protected readonly levelNames = signal<Map<string, string>>(new Map());
+  /** The classes of the year and level of the enrollment being validated. */
+  protected readonly validateClasses = signal<{ id: string; code: string; name: string | null }[]>([]);
+  protected validation = { enrollmentId: '', schoolClassId: '', date: new Date().toISOString().slice(0, 10) };
+  protected modeChange = { planId: '', paymentModeId: '' };
+  /** Bourse being set, and a payment being recorded. */
+  protected scholarship = { planId: '', percent: 0 };
+  protected payment = { amount: null as number | null, method: 'CASH', reference: '' };
+  protected readonly paymentMethodChoices = Object.entries(PAYMENT_METHOD);
+
   protected editedGuardian: GuardianLink | null = null;
   protected guardian = {
     lastName: '',
@@ -271,6 +392,12 @@ export class StudentDetailPage implements OnInit {
     }
     this.loadGuardians();
     this.loadEnrollments();
+    if (this.session.can('Internship', 'READ')) {
+      this.api.get<StudentInternship[]>('/stages/internships', { studentId: this.id() }).subscribe({
+        next: (list) => this.internships.set(list),
+        error: () => this.internships.set([]),
+      });
+    }
     if (this.session.can('DocumentRequest', 'READ')) {
       this.api.get<DocumentRequest[]>(`/scolarite/students/${this.id()}/document-requests`).subscribe({
         next: (requests) => this.requests.set(requests),
@@ -564,7 +691,173 @@ export class StudentDetailPage implements OnInit {
       this.api.get<Enrollment[]>(`/scolarite/students/${this.id()}/enrollments`).subscribe({
         next: (enrollments) => this.enrollments.set(enrollments),
       });
+      if (this.levelNames().size === 0) {
+        this.api
+          .get<{ id: string; code: string; name: { fr?: string | null } }[]>('/parametrage/study-levels')
+          .subscribe({
+            next: (levels) => this.levelNames.set(new Map(levels.map((l) => [l.id, l.name?.fr || l.code]))),
+            error: () => undefined,
+          });
+      }
     }
+    if (this.session.can('StudentFeePlan', 'READ')) {
+      this.api.get<StudentAccount>(`/finances/students/${this.id()}/account`).subscribe({
+        next: (account) => {
+          this.account.set(account);
+          this.feePlans.set(account.plans);
+        },
+        error: () => this.feePlans.set([]),
+      });
+      if (this.modes().length === 0) {
+        this.api.get<PaymentModeOption[]>('/finances/payment-modes').subscribe({
+          next: (modes) => this.modes.set(modes),
+          error: () => undefined,
+        });
+      }
+    }
+  }
+
+  protected money(n: number | null | undefined): string {
+    return `${Number(n ?? 0).toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} DT`;
+  }
+
+  protected initials(s: Student): string {
+    return ((s.person.firstName?.[0] ?? '') + (s.person.lastName?.[0] ?? '')).toUpperCase() || '?';
+  }
+
+  protected statusBadge(status: Student['status']): 'success' | 'warning' | 'danger' | 'info' | 'muted' {
+    return (
+      { ACTIVE: 'success', SUSPENDED: 'warning', EXCLUDED: 'danger', GRADUATED: 'info', WITHDRAWN: 'muted' } as const
+    )[status];
+  }
+
+  protected levelName(id: string): string {
+    return this.levelNames().get(id) ?? '—';
+  }
+
+  protected yearCode(id: string): string {
+    return this.years().find((y) => y.id === id)?.code ?? '';
+  }
+
+  protected planOf(e: Enrollment): FeePlanOfEnrollment | undefined {
+    return this.feePlans().find((p) => p.enrollmentId === e.id);
+  }
+
+  protected modeName(e: Enrollment): string {
+    const plan = this.planOf(e);
+    if (!plan) {
+      return this.session.can('StudentFeePlan', 'READ') ? 'Pas de frais' : '';
+    }
+    const mode = this.modes().find((m) => m.id === plan.paymentModeId);
+    return mode ? `${mode.code} · ${mode.label}` : 'Mode à choisir';
+  }
+
+  protected readonly activeModes = computed(() => this.modes().filter((m) => m.active));
+
+  /** A pending enrollment gets its class (of its year and level): the student is then enrolled. */
+  protected startValidate(e: Enrollment): void {
+    this.validation = { enrollmentId: e.id, schoolClassId: '', date: new Date().toISOString().slice(0, 10) };
+    this.validateClasses.set([]);
+    this.api
+      .get<{ id: string; code: string; name: string | null; studyLevelId: string }[]>('/parametrage/school-classes', {
+        academicYearId: e.academicYearId,
+      })
+      .subscribe({
+        next: (classes) => this.validateClasses.set(classes.filter((c) => c.studyLevelId === e.studyLevelId)),
+        error: (err) => this.actionError.set(errorMessage(err)),
+      });
+    this.dialog.set('validate');
+  }
+
+  protected validate(): void {
+    const v = this.validation;
+    this.api
+      .post(`/scolarite/enrollments/${v.enrollmentId}/validate`, { schoolClassId: v.schoolClassId, date: v.date })
+      .subscribe({
+        next: () => {
+          this.done('Inscription validée : l’étudiant est dans sa classe.');
+          this.loadEnrollments();
+        },
+        error: (e) => this.actionError.set(errorMessage(e)),
+      });
+  }
+
+  protected startMode(e: Enrollment): void {
+    const plan = this.planOf(e);
+    if (!plan) {
+      return;
+    }
+    this.modeChange = { planId: plan.id, paymentModeId: plan.paymentModeId ?? this.activeModes()[0]?.id ?? '' };
+    this.dialog.set('mode');
+  }
+
+  /** What the student still owes on a plan: the total less the bourse, less what was paid. */
+  protected restOf(plan: AccountPlan): number {
+    return Math.max(0, plan.totalAmount - (plan.scholarshipAmount ?? 0) - plan.paidAmount);
+  }
+
+  protected planModeName(plan: AccountPlan): string {
+    const mode = this.modes().find((m) => m.id === plan.paymentModeId);
+    return mode ? `${mode.code} · ${mode.label}` : 'À choisir';
+  }
+
+  protected startPlanMode(plan: AccountPlan): void {
+    this.modeChange = { planId: plan.id, paymentModeId: plan.paymentModeId ?? this.activeModes()[0]?.id ?? '' };
+    this.dialog.set('mode');
+  }
+
+  protected startScholarship(plan: AccountPlan): void {
+    this.scholarship = { planId: plan.id, percent: Number(plan.scholarshipPercent ?? 0) };
+    this.dialog.set('scholarship');
+  }
+
+  protected saveScholarship(): void {
+    const s = this.scholarship;
+    this.api.put(`/finances/fee-plans/${s.planId}/scholarship`, { percent: s.percent }).subscribe({
+      next: () => {
+        this.done(
+          s.percent > 0
+            ? `Bourse de ${s.percent} % enregistrée : le reste à payer est découpé à nouveau.`
+            : 'Bourse retirée.',
+        );
+        this.loadEnrollments();
+      },
+      error: (e) => this.actionError.set(errorMessage(e)),
+    });
+  }
+
+  protected startPay(): void {
+    this.payment = { amount: null, method: 'CASH', reference: '' };
+    this.dialog.set('pay');
+  }
+
+  protected savePay(): void {
+    const p = this.payment;
+    this.api
+      .post('/finances/payments', {
+        studentId: this.id(),
+        amount: p.amount,
+        method: p.method,
+        reference: p.reference.trim() || null,
+      })
+      .subscribe({
+        next: () => {
+          this.done(`Paiement de ${this.money(p.amount)} enregistré : il règle les premières tranches dues.`);
+          this.loadEnrollments();
+        },
+        error: (e) => this.actionError.set(errorMessage(e)),
+      });
+  }
+
+  protected saveMode(): void {
+    const m = this.modeChange;
+    this.api.put(`/finances/fee-plans/${m.planId}/payment-mode`, { paymentModeId: m.paymentModeId }).subscribe({
+      next: () => {
+        this.done('Mode de paiement enregistré : le reste à payer est découpé selon ce mode.');
+        this.loadEnrollments();
+      },
+      error: (e) => this.actionError.set(errorMessage(e)),
+    });
   }
 
   protected sanctionActions(s: Sanction): (RowAction | null)[] {
@@ -576,7 +869,13 @@ export class StudentDetailPage implements OnInit {
     const ref = { type: 'Enrollment', id: e.id, what: 'cette inscription' };
     const done = () => this.loadEnrollments();
     return [
-      this.session.can('ClassAssignment', 'CREATE')
+      e.status === 'PENDING' && this.session.can('Enrollment', 'WRITE')
+        ? { kind: 'approve', label: 'Choisir la classe (valider l’inscription)', run: () => this.startValidate(e) }
+        : null,
+      this.session.can('StudentFeePlan', 'WRITE') && this.planOf(e) && e.status !== 'CANCELLED'
+        ? { kind: 'pay', label: 'Mode de paiement', run: () => this.startMode(e) }
+        : null,
+      this.session.can('ClassAssignment', 'CREATE') && e.status !== 'PENDING'
         ? {
             kind: 'move',
             run: () => this.startClassChange(e),

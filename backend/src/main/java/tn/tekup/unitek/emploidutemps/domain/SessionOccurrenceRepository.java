@@ -34,4 +34,6 @@ public interface SessionOccurrenceRepository extends JpaRepository<SessionOccurr
 
     /** The sessions that replace one of these. */
     List<SessionOccurrence> findAllByMakeUpOf_IdIn(java.util.Collection<UUID> sessionIds);
+
+    List<SessionOccurrence> findAllBySlot_Timetable_Id(UUID timetableId);
 }

@@ -4,13 +4,6 @@
   </div>
 </header>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-@if (notice()) {
-  <p class="edu-success" role="status">{{ notice() }}</p>
-}
-
 <section class="list-panel" aria-label="Plans d'étude et affectations">
   <div class="tabs" role="tablist">
     @if (canPlans) {
@@ -173,6 +166,7 @@
         <table class="data">
           <thead>
             <tr>
+              <th scope="col" class="num">#</th>
               <th scope="col">Unité</th>
               <th scope="col">Matière</th>
               <th scope="col" class="num">Coef.</th>
@@ -190,6 +184,7 @@
             @for (unit of plan.units; track unit.id) {
               @for (s of unit.subjects; track s.id; let first = $first) {
                 <tr>
+                  <td class="num tnum">{{ $any(unit).recordNumber ?? $any(unit).code ?? $index + 1 }}</td>
                   <td>
                     @if (first) {
                       <strong>{{ unit.code }}</strong> {{ unit.name.fr }}

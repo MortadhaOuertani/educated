@@ -1,17 +1,20 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { TilesComponent } from '@edu/ui';
-import { Component, inject, signal } from '@angular/core';
+import { IconComponent } from '@edu/ui';
+import { Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { ApiService, FeatureToggle, errorMessage } from '@edu/core';
-import { Account, INSTALLMENT_STATUS, installmentTiles, PAYMENT_METHOD } from './payments.model';
+import { Account, INSTALLMENT_STATUS, accountSums, PAYMENT_METHOD } from './payments.model';
 
-/** The Paiements section can be switched off by the establishment; when on, it shows fees and receipts. */
+/**
+ * Finances of the student, two pages of one component (route data `view`): « Mes échéances » (what is due and
+ * when) and « Historique des paiements » (receipts). The section can be switched off by the establishment.
+ */
 @Component({
   selector: 'edu-payments-page',
-  imports: [DatePipe, DecimalPipe, TilesComponent],
+  imports: [DatePipe, DecimalPipe, IconComponent],
   templateUrl: './payments.page.html',
 })
 export class PaymentsPage {
-  protected readonly tilesOf = installmentTiles;
   protected readonly methods = PAYMENT_METHOD;
   private readonly api = inject(ApiService);
 
@@ -19,6 +22,11 @@ export class PaymentsPage {
   protected readonly disabledMessage = signal<string | null>(null);
   protected readonly account = signal<Account | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly view: 'installments' | 'history' = inject(ActivatedRoute).snapshot.data['view'] ?? 'installments';
+  protected readonly sums = computed(() => {
+    const a = this.account();
+    return a ? accountSums(a) : null;
+  });
 
   constructor() {
     this.api.get<FeatureToggle[]>('/parametrage/feature-toggles', { portal: 'STUDENT' }).subscribe({

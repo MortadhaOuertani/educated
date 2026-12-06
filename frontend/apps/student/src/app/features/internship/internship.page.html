@@ -1,84 +1,233 @@
-<h1>Mon stage</h1>
-@if (error()) {
-  <p class="edu-error">{{ error() }}</p>
-}
-@for (i of internships(); track i.id) {
-  <div class="card">
-    <h2>{{ i.title }}</h2>
-    <p>
-      {{ i.nature.fr }} · {{ i.companyName }} · du {{ i.startDate | date: 'dd/MM/yyyy' }} au
-      {{ i.endDate | date: 'dd/MM/yyyy' }} ·
-      <span class="edu-muted">{{ i.referenceNumber }}</span>
-    </p>
-    <p>
-      <span class="badge badge-info">{{ statuses[i.status] ?? i.status }}</span>
-    </p>
-    @if (i.refusalReason) {
-      <p class="edu-error">{{ i.refusalReason }}</p>
-    }
-    @if (i.academicSupervisorName) {
-      <p>Encadrant académique : {{ i.academicSupervisorName }}</p>
-    }
-    @if (i.defense) {
-      <p>
-        Soutenance le {{ i.defense.date | date: 'dd/MM/yyyy' }}
-        @if (i.defense.grade !== null) {
-          · Note : <strong>{{ i.defense.grade }}</strong> / 20
-        }
-      </p>
-    }
-    <p class="edu-muted">Documents : {{ documentList(i) }}</p>
-    <div class="actions">
-      <label for="report-{{ i.id }}">Déposer le rapport (PDF)</label>
-      <input id="report-{{ i.id }}" type="file" accept=".pdf" (change)="upload(i, $event)" />
-      @if (i.status === 'APPROVED') {
-        <select [(ngModel)]="sessionId" [name]="'session-' + i.id" aria-label="Session de soutenance">
-          <option value="">Session de soutenance…</option>
-          @for (s of options()?.defenseSessions ?? []; track s.id) {
-            <option [value]="s.id">{{ s.name }}</option>
-          }
-        </select>
-        <button type="button" class="btn" [disabled]="!sessionId" (click)="requestDefense(i)">
-          Demander la soutenance
-        </button>
-      }
-    </div>
+<header class="st-head">
+  <div>
+    <h1>Mon stage</h1>
+    <p>Déposez votre demande pendant la session de votre niveau, suivez sa validation et, pour un PFE, votre soutenance.</p>
   </div>
+</header>
+@if (error()) {
+  <p class="edu-error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="edu-success" role="status">{{ notice() }}</p>
 }
 
-<form class="card" (ngSubmit)="declare()">
-  <h2>Déclarer un stage</h2>
-  <div class="form">
-    <div class="field">
-      <label for="nature">Type de stage</label>
-      <select id="nature" name="nature" [(ngModel)]="natureId" required>
-        <option value="">Choisir…</option>
-        @for (n of options()?.natures ?? []; track n.id) {
-          <option [value]="n.id">{{ n.label.fr }}</option>
+<div class="st-grid">
+  <div class="st-stack">
+    @for (i of internships(); track i.id) {
+      <article class="st-panel is-card" [attr.aria-label]="i.title">
+        <div class="is-top">
+          <span class="st-icon" [class.bad]="i.status === 'REFUSED'" [class.ok]="i.status === 'VALIDATED'"><edu-icon name="briefcase" /></span>
+          <div class="st-row-main">
+            <strong class="is-title">{{ i.title }}</strong>
+            <span>{{ i.companyName }} · {{ i.nature.fr }} · {{ i.referenceNumber }}</span>
+          </div>
+          <span class="badge" [class.badge-danger]="i.status === 'REFUSED'" [class.badge-success]="i.status === 'VALIDATED' || i.status === 'APPROVED'" [class.badge-info]="i.status !== 'REFUSED' && i.status !== 'VALIDATED' && i.status !== 'APPROVED'">
+            {{ statuses[i.status] ?? i.status }}
+          </span>
+        </div>
+
+        @if (i.status !== 'REFUSED') {
+          <ol class="is-steps" [style.--steps]="stepsOf(i.requiresDefense).length" aria-label="Avancement du stage">
+            @for (step of stepsOf(i.requiresDefense); track step; let n = $index) {
+              <li [class.done]="n <= stepOf(i.status)" [class.current]="n === stepOf(i.status)" [attr.aria-current]="n === stepOf(i.status) ? 'step' : null">
+                <span class="is-dot" aria-hidden="true">@if (n < stepOf(i.status)) { <edu-icon name="check" /> } @else { {{ n + 1 }} }</span>
+                <span class="is-step">{{ step }}</span>
+              </li>
+            }
+          </ol>
+        } @else if (i.refusalReason) {
+          <p class="edu-error">Motif du refus : {{ i.refusalReason }}</p>
         }
-      </select>
-    </div>
-    <div class="field">
-      <label for="company">Entreprise</label>
-      <input id="company" name="company" [(ngModel)]="companyName" required />
-    </div>
-    <div class="field">
-      <label for="title">Sujet</label>
-      <input id="title" name="title" [(ngModel)]="title" required />
-    </div>
-    <div class="field">
-      <label for="start">Début</label>
-      <input id="start" name="start" type="date" [(ngModel)]="startDate" required />
-    </div>
-    <div class="field">
-      <label for="end">Fin</label>
-      <input id="end" name="end" type="date" [(ngModel)]="endDate" required />
-    </div>
-    <button class="btn" type="submit" [disabled]="!natureId || !companyName || !title || !startDate || !endDate">
-      Déclarer
-    </button>
+
+        <dl class="is-facts">
+          <div><dt>Période</dt><dd>{{ i.startDate | date: 'd MMM y' }} → {{ i.endDate | date: 'd MMM y' }}</dd></div>
+          <div>
+            <dt>Encadrant professionnel</dt>
+            <dd>
+              @if (i.supervisor; as s) {
+                {{ s.firstName }} {{ s.lastName }}
+                @if (s.email || s.phone) {
+                  <span class="is-sub">{{ s.email }} {{ s.phone }}</span>
+                }
+              } @else {
+                —
+              }
+            </dd>
+          </div>
+          <div><dt>Encadrant académique</dt><dd>{{ i.academicSupervisorName ?? 'Pas encore désigné' }}</dd></div>
+          @if (i.requiresDefense) {
+            <div>
+              <dt>Soutenance</dt>
+              <dd>
+                @if (i.defense) {
+                  {{ i.defense.date | date: 'd MMM y' }}
+                  @if (i.defense.grade !== null) {
+                    · <strong>{{ i.defense.grade }}</strong> / 20{{ i.defense.mention ? ' · ' + i.defense.mention : '' }}
+                  }
+                } @else {
+                  Pas encore planifiée
+                }
+              </dd>
+            </div>
+          }
+          @if (i.campaignName) {
+            <div><dt>Session</dt><dd>{{ i.campaignName }}</dd></div>
+          }
+        </dl>
+
+        @if (documentsOf(i); as docs) {
+          @if (docs.length) {
+            <ul class="is-docs" aria-label="Documents à déposer">
+              @for (doc of docs; track doc.type) {
+                <li [class.done]="doc.uploaded">
+                  <edu-icon [name]="doc.uploaded ? 'check' : 'file'" />
+                  <span class="is-doc-name">{{ doc.label }}</span>
+                  <span class="is-sub">{{ doc.uploaded ? 'Déposé' : 'À déposer' }}</span>
+                  @if (canUpload(i)) {
+                    <label class="btn btn-secondary btn-sm" [for]="'doc-' + doc.type + '-' + i.id">
+                      <edu-icon name="upload" />{{ doc.uploaded ? 'Remplacer' : 'Déposer' }}
+                      <input
+                        class="visually-hidden"
+                        [id]="'doc-' + doc.type + '-' + i.id"
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        (change)="upload(i, doc.type, $event)"
+                      />
+                    </label>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        }
+
+        <div class="is-actions">
+          @if (i.status === 'PENDING_APPROVAL') {
+            <button type="button" class="btn btn-secondary btn-sm" (click)="edit(i)"><edu-icon name="edit" />Modifier ma demande</button>
+            <span class="edu-muted is-sub">Modifiable tant qu’elle n’est pas validée.</span>
+          }
+          @if (i.requiresDefense && i.status === 'APPROVED') {
+            <button type="button" class="btn btn-sm" (click)="askAuthorization(i)">
+              <edu-icon name="send" />{{ i.authorizationRequestedAt ? 'Relancer mon encadrant' : 'Demander l’autorisation à mon encadrant' }}
+            </button>
+            @if (i.authorizationRequestedAt) {
+              <span class="edu-muted is-sub">Demandée le {{ i.authorizationRequestedAt | date: 'd MMM à HH:mm' }}</span>
+            }
+          }
+          @if (i.requiresDefense && i.status === 'AUTHORIZED_BY_SUPERVISOR') {
+            <select [(ngModel)]="sessionId" [name]="'session-' + i.id" aria-label="Session de soutenance">
+              <option value="">Session de soutenance…</option>
+              @for (s of options()?.defenseSessions ?? []; track s.id) {
+                <option [value]="s.id">{{ s.name }}</option>
+              }
+            </select>
+            <button type="button" class="btn btn-sm" [disabled]="!sessionId" (click)="requestDefense(i)">Demander la soutenance</button>
+          }
+        </div>
+      </article>
+    } @empty {
+      <section class="st-panel">
+        <div class="st-empty">
+          <edu-icon name="briefcase" />
+          <strong>Aucune demande de stage</strong>
+          <span>Déposez-la pendant la session de demande de votre niveau.</span>
+        </div>
+      </section>
+    }
   </div>
-  @if (formError()) {
-    <p class="edu-error">{{ formError() }}</p>
+
+  @if (editing() || openKinds().length) {
+    <form class="st-panel st-form" (ngSubmit)="save()" aria-labelledby="is-new">
+      <div class="st-panel-head">
+        <h2 id="is-new"><edu-icon [name]="editing() ? 'edit' : 'plus'" />{{ editing() ? 'Modifier ma demande' : 'Demande de stage' }}</h2>
+      </div>
+      @if (!editing()) {
+        <div class="field">
+          <label for="nature">Type de stage</label>
+          <select id="nature" name="nature" [(ngModel)]="form.natureId" required>
+            <option value="">Choisir…</option>
+            @for (k of openKinds(); track k.campaign.id) {
+              <option [value]="k.campaign.natureId">{{ k.nature?.label?.fr }} · jusqu’au {{ k.campaign.closesOn | date: 'd MMM' }}</option>
+            }
+          </select>
+        </div>
+      }
+      <div class="field">
+        <label for="company">Entreprise</label>
+        <edu-combobox inputId="company" name="company" [(ngModel)]="form.companyId">
+          <option value="">Nouvelle entreprise…</option>
+          @for (c of options()?.companies ?? []; track c.id) {
+            <option [value]="c.id">{{ c.name }}</option>
+          }
+        </edu-combobox>
+      </div>
+      @if (!form.companyId) {
+        <div class="field">
+          <label for="new-company">Nom de l’entreprise</label>
+          <input id="new-company" name="newCompany" [(ngModel)]="form.newCompany" placeholder="Si elle n’est pas dans la liste" />
+        </div>
+      }
+      <fieldset class="is-fieldset">
+        <legend>Encadrant professionnel</legend>
+        <div class="st-fields">
+          <div class="field"><label for="s-first">Prénom</label><input id="s-first" name="sFirst" [(ngModel)]="form.supervisor.firstName" /></div>
+          <div class="field"><label for="s-last">Nom</label><input id="s-last" name="sLast" [(ngModel)]="form.supervisor.lastName" /></div>
+          <div class="field"><label for="s-email">E-mail</label><input id="s-email" name="sEmail" type="email" [(ngModel)]="form.supervisor.email" /></div>
+          <div class="field"><label for="s-phone">Téléphone</label><input id="s-phone" name="sPhone" type="tel" [(ngModel)]="form.supervisor.phone" /></div>
+        </div>
+      </fieldset>
+      <div class="field">
+        <label for="academic">Encadrant académique{{ needsSupervisor() ? '' : ' (facultatif)' }}</label>
+        <edu-combobox inputId="academic" name="academic" [(ngModel)]="form.academicSupervisorId">
+          <option value="">Choisir un enseignant…</option>
+          @for (t of options()?.teachers ?? []; track t.id) {
+            <option [value]="t.id">{{ t.name }} · {{ t.permanent ? 'permanent' : 'vacataire' }}</option>
+          }
+        </edu-combobox>
+      </div>
+      <div class="field">
+        <label for="title">Sujet</label>
+        <input id="title" name="title" [(ngModel)]="form.title" required maxlength="500" />
+      </div>
+      <div class="field">
+        <label for="objectives">Objectifs (facultatif)</label>
+        <textarea id="objectives" name="objectives" rows="2" [(ngModel)]="form.objectives"></textarea>
+      </div>
+      <div class="st-fields">
+        <div class="field">
+          <label for="start">Début</label>
+          <input id="start" name="start" type="date" [(ngModel)]="form.startDate" required />
+        </div>
+        <div class="field">
+          <label for="end">Fin</label>
+          <input id="end" name="end" type="date" [min]="form.startDate" [(ngModel)]="form.endDate" required />
+        </div>
+      </div>
+      @if (durationHint(); as d) {
+        @if (d.min) {
+          <p class="st-note" [class.is-bad]="!d.ok">
+            <edu-icon [name]="d.ok ? 'info' : 'alert'" />
+            Durée minimale : {{ d.min }} semaines{{ form.startDate && form.endDate ? ' · votre stage : ' + d.weeks + ' semaine' + (d.weeks > 1 ? 's' : '') : '' }}.
+          </p>
+        }
+      }
+      @if (formError()) {
+        <p class="edu-error">{{ formError() }}</p>
+      }
+      <button class="btn" type="submit" [disabled]="!canSubmit()">
+        <edu-icon name="send" />{{ editing() ? 'Enregistrer les modifications' : 'Envoyer ma demande' }}
+      </button>
+      @if (editing()) {
+        <button type="button" class="btn btn-secondary" (click)="cancelEdit()">Annuler</button>
+      }
+    </form>
+  } @else if (options()) {
+    <section class="st-panel">
+      <div class="st-empty">
+        <edu-icon name="calendar" />
+        <strong>Aucune session de demande ouverte</strong>
+        <span>L’administration ouvre une session par niveau{{ options()?.yearNumber ? ' (vous êtes en ' + (options()?.yearNumber === 1 ? '1re' : options()?.yearNumber + 'e') + ' année)' : '' }}. Revenez pendant la période qu’elle annonce.</span>
+      </div>
+    </section>
   }
-</form>
+</div>

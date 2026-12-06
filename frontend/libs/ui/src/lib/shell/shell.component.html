@@ -16,7 +16,9 @@
       <img class="edu-center-logo" src="unitek-logo.png" alt="" width="72" height="72" />
       <h1>Votre accès est suspendu</h1>
       @if (session.blockedReason()) {
-        <p>Motif : <strong>{{ session.blockedReason() }}</strong></p>
+        <p>
+          Motif : <strong>{{ session.blockedReason() }}</strong>
+        </p>
       }
       <p class="edu-muted">Pour le rétablir, contactez la scolarité de votre établissement.</p>
       <button type="button" class="btn" (click)="session.logout()">Se déconnecter</button>
@@ -32,7 +34,8 @@
   }
   @default {
     <a class="edu-skip" href="#contenu">Aller au contenu</a>
-    <div class="edu-app" [class.edu-app-collapsed]="collapsed()">
+    <div class="edu-app" [class.edu-app-collapsed]="collapsed() && !top()" [class.edu-app-top]="top()">
+      @if (!top()) {
       <aside class="edu-side" id="edu-side" aria-label="Menu">
         <a class="edu-side-brand" routerLink="/" title="Unitek">
           <img class="edu-logo" src="unitek-logo.png" alt="" width="32" height="32" />
@@ -41,6 +44,20 @@
             <span class="edu-side-portal">{{ title() }}</span>
           </span>
         </a>
+        @if (!collapsed()) {
+          <label class="edu-nav-search">
+            <edu-icon name="search" />
+            <span class="visually-hidden">Rechercher dans le menu</span>
+            <input
+              type="search"
+              placeholder="Rechercher dans le menu"
+              autocomplete="off"
+              [value]="navQuery()"
+              (input)="navQuery.set($any($event.target).value)"
+              (keydown.escape)="navQuery.set('')"
+            />
+          </label>
+        }
         <ng-template #navLink let-item>
           <a
             [routerLink]="item.link"
@@ -55,8 +72,8 @@
         </ng-template>
         <nav class="edu-nav" aria-label="Navigation principale">
           @if (grouped()) {
-            @for (group of navGroups(); track group.label) {
-              @if (group.label === 'Accueil') {
+            @for (group of shownGroups(); track group.label) {
+              @if (group.label === 'Accueil' || group.items.length === 1) {
                 <div class="edu-nav-section" role="group" [attr.aria-label]="group.label">
                   @for (item of group.items; track item.link) {
                     <ng-container *ngTemplateOutlet="navLink; context: { $implicit: item }" />
@@ -64,7 +81,10 @@
                 </div>
               } @else {
                 <!-- Each module opens and closes on its screens; the module of the page shown starts open. -->
-                <details class="edu-nav-section edu-nav-folder" [open]="group === currentGroup()">
+                <details
+                  class="edu-nav-section edu-nav-folder"
+                  [open]="group.label === currentGroup().label || !!navQuery()"
+                >
                   <summary [title]="collapsed() ? group.label : ''">
                     <edu-icon [name]="group.icon" />
                     <span class="edu-nav-label">{{ group.label }}</span>
@@ -79,9 +99,12 @@
               }
             }
           } @else {
-            @for (item of navItems(); track item.link) {
+            @for (item of shownItems(); track item.link) {
               <ng-container *ngTemplateOutlet="navLink; context: { $implicit: item }" />
             }
+          }
+          @if (navQuery() && (grouped() ? shownGroups().length === 0 : shownItems().length === 0)) {
+            <p class="edu-nav-none">Aucun écran ne correspond.</p>
           }
         </nav>
         <div class="edu-side-foot">
@@ -113,10 +136,12 @@
           </button>
         </div>
       </aside>
+      }
 
       <div class="edu-page">
         <header class="edu-topbar">
           <div class="edu-topbar-start">
+            @if (!top()) {
             <button
               type="button"
               class="edu-topbar-button edu-menu-toggle"
@@ -129,6 +154,13 @@
               <edu-icon name="sidebar" />
             </button>
             <img class="edu-logo edu-topbar-logo" src="unitek-logo.png" alt="Unitek" width="28" height="28" />
+            }
+            @if (top()) {
+              <a class="edu-topnav-unitek" routerLink="/" title="Unitek · Accueil">
+                <img class="edu-logo" src="unitek-logo.png" alt="Unitek" width="30" height="30" />
+                <span>Unitek</span>
+              </a>
+            }
             @if (establishment(); as school) {
               <div class="edu-school" [title]="school.name.fr ?? school.code">
                 @if (school.logoUrl) {
@@ -142,11 +174,68 @@
               </div>
             }
           </div>
+          @if (top()) {
+            <!-- One link per section; the section of the page shown is underlined, its screens fill the bar below. -->
+            <nav class="edu-topnav" aria-label="Navigation principale">
+              @for (group of navGroups(); track group.label; let gi = $index) {
+                @if (group.items.length === 1 && group.items[0].disabled) {
+                  <span class="edu-topnav-disabled" aria-disabled="true" [title]="group.items[0].disabledReason ?? ''">
+                    <edu-icon [name]="group.icon" />
+                    <span>{{ group.label }}</span>
+                  </span>
+                } @else if (group.items.length === 1) {
+                  <a
+                    [routerLink]="group.items[0].link"
+                    [class.active]="group.label === activeGroup()?.label"
+                    [attr.aria-current]="group.label === activeGroup()?.label ? 'page' : null"
+                  >
+                    <edu-icon [name]="group.icon" />
+                    <span>{{ group.label }}</span>
+                  </a>
+                } @else {
+                  <!-- A section with several screens opens a menu under it. -->
+                  <button
+                    #trigger
+                    type="button"
+                    class="edu-topnav-trigger"
+                    [class.active]="group.label === activeGroup()?.label"
+                    [attr.popovertarget]="'edu-nav-menu-' + gi"
+                  >
+                    <edu-icon [name]="group.icon" />
+                    <span>{{ group.label }}</span>
+                    <edu-icon class="edu-topnav-chevron" name="chevron-down" />
+                  </button>
+                  <div
+                    #menu
+                    class="edu-topnav-menu"
+                    popover
+                    [id]="'edu-nav-menu-' + gi"
+                    [attr.aria-label]="group.label"
+                    (toggle)="placeMenu($event, trigger, menu)"
+                  >
+                    @for (item of group.items; track item.link) {
+                      <a
+                        [routerLink]="item.link"
+                        routerLinkActive="active"
+                        ariaCurrentWhenActive="page"
+                        [routerLinkActiveOptions]="activeOptions(item.link)"
+                        (click)="menu.hidePopover()"
+                      >
+                        <edu-icon [name]="item.icon ?? 'grid'" />
+                        <span>{{ item.label }}</span>
+                      </a>
+                    }
+                  </div>
+                }
+              }
+            </nav>
+          } @else {
           <button type="button" class="edu-search-trigger" (click)="openSearch()" aria-haspopup="dialog">
             <edu-icon name="search" />
             <span class="edu-search-label">Rechercher un écran…</span>
             <kbd>Ctrl K</kbd>
           </button>
+          }
           <div class="edu-topbar-end">
             <div class="edu-topbar-extra">
               <ng-content select="[eduTopbar]" />
@@ -154,7 +243,7 @@
 
             <button
               type="button"
-              class="edu-topbar-button"
+              class="edu-topbar-button edu-theme-toggle"
               (click)="theme.toggle()"
               [attr.aria-label]="theme.isDark() ? 'Passer en mode clair' : 'Passer en mode sombre'"
               [title]="theme.isDark() ? 'Mode clair' : 'Mode sombre'"
@@ -163,7 +252,7 @@
             </button>
             <button
               type="button"
-              class="edu-topbar-button"
+              class="edu-topbar-button edu-messages-toggle"
               popovertarget="edu-messages-menu"
               [attr.aria-label]="unreadMessages() > 0 ? 'Messages, ' + unreadMessages() + ' non lus' : 'Messages'"
               title="Messages"
@@ -190,7 +279,12 @@
                   <ul class="edu-pop-list">
                     @for (m of latestMails(); track m.id) {
                       <li>
-                        <button type="button" class="edu-pop-item" [class.unread]="m.unread" (click)="openMail(m, messagesMenu)">
+                        <button
+                          type="button"
+                          class="edu-pop-item"
+                          [class.unread]="m.unread"
+                          (click)="openMail(m, messagesMenu)"
+                        >
                           <span class="edu-pop-dot" aria-hidden="true"></span>
                           <span class="edu-avatar edu-pop-avatar" aria-hidden="true">{{ initialsOf(m.who) }}</span>
                           <span class="edu-pop-text">
@@ -276,30 +370,56 @@
                 >
               </div>
             </div>
-            <div class="edu-me" [title]="session.displayName()">
-              <span class="edu-avatar" aria-hidden="true">{{ initials() }}</span>
-              <span class="edu-me-text">
-                <span class="edu-user">{{ session.displayName() }}</span>
-                <span class="edu-me-detail">{{ title() }}</span>
-              </span>
-            </div>
+              <ng-template #meContent>
+                @if (avatarUrl(); as url) {
+                  <img class="edu-avatar edu-avatar-img" [src]="url" alt="" />
+                } @else {
+                  <span class="edu-avatar" aria-hidden="true">{{ initials() }}</span>
+                }
+                <span class="edu-me-text">
+                  <span class="edu-user">{{ session.displayName() }}</span>
+                  <span class="edu-me-detail">{{ title() }}</span>
+                </span>
+              </ng-template>
+              @if (profileLink(); as link) {
+                <a class="edu-me edu-me-link" [routerLink]="link" [title]="'Mon profil · ' + session.displayName()">
+                  <ng-container *ngTemplateOutlet="meContent" />
+                </a>
+              } @else {
+                <div class="edu-me" [title]="session.displayName()">
+                  <ng-container *ngTemplateOutlet="meContent" />
+                </div>
+              }
+            @if (top()) {
+              <button
+                type="button"
+                class="edu-topbar-button edu-topnav-logout"
+                (click)="session.logout()"
+                aria-label="Se déconnecter"
+                title="Se déconnecter"
+              >
+                <edu-icon name="logout" />
+              </button>
+            }
           </div>
         </header>
 
         <main class="edu-main" id="contenu" tabindex="-1">
+          @if (!top()) {
           <nav class="edu-breadcrumb" aria-label="Fil d'Ariane">
             <a routerLink="/">Accueil</a>
             @if (grouped() && currentGroup(); as group) {
-              @if (group.label !== 'Accueil') {
+              @if (group.label !== 'Accueil' && group.items.length > 1) {
                 <span aria-hidden="true">/</span>
                 <span>{{ group.label }}</span>
               }
             }
-            @if (pageTitle() && pageTitle() !== 'Tableau de bord') {
+            @if (pageTitle() && pageTitle() !== 'Tableau de bord' && pageTitle() !== 'Accueil') {
               <span aria-hidden="true">/</span>
               <span aria-current="page">{{ pageTitle() }}</span>
             }
           </nav>
+          }
           <ng-content />
         </main>
       </div>
@@ -352,8 +472,26 @@
 
       <edu-confirm-host />
       <div class="edu-toasts" aria-live="polite">
+        @for (toast of pageToasts.items(); track toast.id) {
+          <div
+            class="edu-toast"
+            [class]="'edu-toast-' + toast.tone"
+            [attr.role]="toast.tone === 'error' ? 'alert' : 'status'"
+          >
+            <span class="edu-toast-mark"><edu-icon [name]="toast.tone === 'error' ? 'alert' : 'check'" /></span>
+            <span class="edu-toast-text">
+              <span class="edu-toast-title">{{ toast.tone === 'error' ? 'Action impossible' : 'C’est fait' }}</span>
+              <span class="edu-toast-message">{{ toast.text }}</span>
+            </span>
+            <button type="button" class="edu-toast-close" (click)="pageToasts.close(toast.id)" aria-label="Fermer">
+              <edu-icon name="close" />
+            </button>
+            <span class="edu-toast-timer" aria-hidden="true"></span>
+          </div>
+        }
         @for (toast of toasts(); track toast.id) {
-          <div class="edu-toast" role="status">
+          <div class="edu-toast edu-toast-info" role="status">
+            <span class="edu-toast-mark"><edu-icon name="bell" /></span>
             <a class="edu-toast-text" [href]="toastLink(toast)" (click)="openToast($event, toast)">
               <span class="edu-toast-title">{{ toast.title }}</span>
               @if (toast.body) {
@@ -363,6 +501,7 @@
             <button type="button" class="edu-toast-close" (click)="closeToast(toast.id)" aria-label="Fermer">
               <edu-icon name="close" />
             </button>
+            <span class="edu-toast-timer" aria-hidden="true"></span>
           </div>
         }
       </div>
@@ -393,7 +532,7 @@
       </nav>
       @if (menuOpen()) {
         <nav class="edu-more" id="edu-more" aria-label="Toutes les sections">
-          @for (item of allItems(); track item.link) {
+          @for (item of enabledItems(); track item.link) {
             <a
               [routerLink]="item.link"
               routerLinkActive="active"

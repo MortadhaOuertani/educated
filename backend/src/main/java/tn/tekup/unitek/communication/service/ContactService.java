@@ -21,8 +21,8 @@ import tn.tekup.unitek.shared.domain.PersonType;
 import tn.tekup.unitek.shared.security.CurrentUser;
 
 /**
- * Who a user may start a discussion with, and the name to show for an account. A student writes to the teachers of
- * their class and to the staff; a teacher to the students of their classes and to the staff; staff to everyone
+ * Who a user may start a discussion with, and the name to show for an account. An enrolled student writes to every
+ * teacher and staff member (a student without a class this year writes to no one); a teacher to the students of their classes and to the staff; staff to everyone
  * with an account.
  */
 @Service
@@ -45,15 +45,12 @@ public class ContactService {
     public List<Contact> contactsOf(CurrentUser user) {
         Map<UUID, Contact> contacts = new LinkedHashMap<>();
         if (user.is(PersonType.STUDENT)) {
-            students.currentClassId(user.personId()).ifPresent(classId -> {
-                Set<UUID> teacherIds = new LinkedHashSet<>();
-                for (TeachingAssignmentInfo assignment : teaching.assignmentsOfClass(classId)) {
-                    if (assignment.teacherId() != null) {
-                        teacherIds.add(assignment.teacherId());
-                    }
-                }
-                accounts.accountsOf(PersonType.TEACHER, teacherIds).forEach(a -> add(contacts, a));
-            });
+            // Only an enrolled student (in a class this year) may write, and then to any teacher or staff member.
+            if (students.currentClassId(user.personId()).isEmpty()) {
+                return List.of();
+            }
+            accounts.usersOfEstablishment(PersonType.TEACHER)
+                    .forEach(id -> accounts.findAccount(id).ifPresent(a -> add(contacts, a)));
         } else if (user.is(PersonType.TEACHER)) {
             Set<UUID> studentIds = new LinkedHashSet<>();
             teaching.assignmentsOfTeacher(user.personId()).stream().map(TeachingAssignmentInfo::schoolClassId)

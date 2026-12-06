@@ -49,19 +49,14 @@ describe('CurrentYearService', () => {
     expect(service().years.year()?.id).toBe('y1');
   });
 
-  it('ticks several years, works in the newest and keeps at least one', () => {
+  it('works in one year at a time', () => {
     const { years: s } = service();
-    s.toggle('y2');
-    expect(s.selected().map((y) => y.id)).toEqual(['y2', 'y1']);
-    expect(s.year()?.id).toBe('y2');
-    expect(s.classes()).toEqual([{ id: 'class-of-y2' }]);
-    // Remembered for the person, ticks included.
-    expect(service().years.selected().map((y) => y.id)).toEqual(['y2', 'y1']);
-
-    const { years: again } = service();
-    again.toggle('y2');
-    again.toggle('y1');
-    expect(again.selected().map((y) => y.id)).toEqual(['y1']);
+    s.choose('y2');
+    s.choose('y1');
+    expect(s.selected().map((y) => y.id)).toEqual(['y1']);
+    // Several years kept from before: only the newest stays.
+    localStorage.setItem('edu.backoffice.year.u1', JSON.stringify(['y1', 'y2']));
+    expect(service().years.selected().map((y) => y.id)).toEqual(['y2']);
   });
 
   it('goes through the months of the ticked years only, up to this month', () => {

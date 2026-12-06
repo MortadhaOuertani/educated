@@ -3,123 +3,189 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import {
-  ASSESSMENT_TYPE,
   ApiService,
+  ASSESSMENT_TYPE,
   DocumentRequest,
+  LocalizedText,
   SessionService,
   StudentProfile,
-  addDays,
   errorMessage,
   isoDate,
   shortTime,
   LiveService,
 } from '@edu/core';
-import { EmptyStateComponent, IconComponent, WelcomeArtComponent } from '@edu/ui';
+import { IconComponent, plainText } from '@edu/ui';
+import { GRADE_REASON, Grade } from '../../shared/grades';
 import {
-  HomeExam,
-  HomeGrade,
-  HomeInstallment,
-  HomeNews,
-  HomeReportCard,
+  AcademicCalendar,
+  CALENDAR_KIND,
+  CalendarEvent,
   HomeSession,
   HomeStatistic,
-  attendanceTotals,
-  lateInstallments,
-  mentionOf,
-  nextExam,
-  upcomingSessions,
+  absenceRate,
+  calendarBar,
+  comingEvents,
 } from './home.model';
 
+interface NewsItem {
+  id: string;
+  title: string;
+  body: string | null;
+  coverUrl: string | null;
+  startDate: string | null;
+  publishedAt: string | null;
+  authorName: string;
+}
+
+interface DocumentType {
+  id: string;
+  code: string;
+  label: LocalizedText;
+}
+
+/** The documents offered first when the student has not asked for any yet. */
+const USUAL_DOCUMENTS = ['ATTESTATION_PRESENCE', 'ATTESTATION_INSCRIPTION', 'ATTESTATION_PAIEMENT', 'ATTESTATION_REUSSITE'];
+
 /**
- * Home of the student portal: a welcome line with today's classes, the main figures (average, absences, payments,
- * requests), the latest grades, the news, the coming classes and exam, and quick links.
+ * Home of the student portal, in the order a student looks for things: a greeting, today's classes, the news, the
+ * documents they ask for most, the academic calendar of the year, and how much they have been absent.
  */
 @Component({
   selector: 'edu-home-page',
-  imports: [DatePipe, DecimalPipe, RouterLink, EmptyStateComponent, IconComponent, WelcomeArtComponent],
+  imports: [DatePipe, DecimalPipe, RouterLink, IconComponent],
   templateUrl: './home.page.html',
+  styleUrl: './home.page.scss',
 })
 export class HomePage {
-  protected readonly session = inject(SessionService);
   private readonly api = inject(ApiService);
+  protected readonly session = inject(SessionService);
 
   protected readonly time = shortTime;
-  protected readonly mention = mentionOf;
-  protected readonly assessmentLabels = ASSESSMENT_TYPE;
+  protected readonly kinds = CALENDAR_KIND;
   protected readonly today = isoDate(new Date());
   protected readonly profile = signal<StudentProfile | null>(null);
-  protected readonly sessions = signal<HomeSession[]>([]);
-  protected readonly exams = signal<HomeExam[]>([]);
-  protected readonly statistics = signal<HomeStatistic[]>([]);
-  protected readonly installments = signal<HomeInstallment[] | null>(null);
-  protected readonly requests = signal<DocumentRequest[]>([]);
-  protected readonly grades = signal<HomeGrade[]>([]);
-  protected readonly reportCards = signal<HomeReportCard[]>([]);
-  protected readonly news = signal<HomeNews[]>([]);
-  protected readonly loading = signal(true);
+  protected readonly sessions = signal<HomeSession[] | null>(null);
+  protected readonly statistics = signal<HomeStatistic[] | null>(null);
+  protected readonly news = signal<NewsItem[] | null>(null);
+  protected readonly calendar = signal<AcademicCalendar | null>(null);
+  /** The published grades (null while loading); the card shows the first six. */
+  protected readonly grades = signal<Grade[] | null>(null);
+  protected readonly assessmentLabels = ASSESSMENT_TYPE;
+  protected readonly gradeReasons = GRADE_REASON;
+  private readonly types = signal<DocumentType[]>([]);
+  private readonly requests = signal<DocumentRequest[]>([]);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly coming = computed(() => upcomingSessions(this.sessions(), this.today, 5));
-  protected readonly todayCount = computed(
-    () => this.sessions().filter((s) => s.date === this.today && s.status !== 'CANCELLED').length,
+  protected readonly firstName = computed(
+    () => this.profile()?.student.person.firstName ?? this.session.displayName().split(' ')[0] ?? '',
   );
-  protected readonly exam = computed(() => nextExam(this.exams(), this.today));
-  protected readonly attendance = computed(() => attendanceTotals(this.statistics()));
-  protected readonly late = computed(() => lateInstallments(this.installments() ?? []));
-  protected readonly openRequests = computed(
-    () => this.requests().filter((r) => r.status === 'SUBMITTED' || r.status === 'IN_PROGRESS').length,
+  protected readonly greeting = computed(() => {
+    const hour = new Date().getHours();
+    return hour < 18 ? 'Bonjour' : 'Bonsoir';
+  });
+
+  /** Today's sessions, in time order; cancelled ones stay so the student sees them. */
+  protected readonly todaySessions = computed(() =>
+    (this.sessions() ?? []).filter((s) => s.date === this.today).sort((a, b) => a.startTime.localeCompare(b.startTime)),
   );
-  /** The last report card published (the list comes oldest first). */
-  protected readonly reportCard = computed<HomeReportCard | null>(
-    () => this.reportCards()[this.reportCards().length - 1] ?? null,
-  );
-  protected readonly average = computed(() => this.reportCard()?.average ?? null);
-  protected readonly latestGrades = computed(() => this.grades().slice(-5).reverse());
+  /** The session going on now, or the next one today. */
+  protected readonly currentId = computed(() => {
+    const now = new Date().toTimeString().slice(0, 8);
+    return this.todaySessions().find((s) => s.status !== 'CANCELLED' && s.endTime > now)?.id ?? null;
+  });
+
+  protected readonly absence = computed(() => absenceRate(this.statistics() ?? []));
+  /** The ring of the absence rate: full at 20 % (the usual exclusion threshold). */
+  protected readonly ringPct = computed(() => Math.min(100, (this.absence().rate / 20) * 100));
+
+  /** The documents this student asked for most, else the usual ones; four at most. */
+  protected readonly frequentDocuments = computed(() => {
+    const types = this.types();
+    const counts = new Map<string, number>();
+    this.requests().forEach((r) => counts.set(r.documentType.id, (counts.get(r.documentType.id) ?? 0) + 1));
+    const mine = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => types.find((t) => t.id === id));
+    const usual = USUAL_DOCUMENTS.map(
+      (code) => types.find((t) => t.code === code && /fran/i.test(t.label.fr ?? '')) ?? types.find((t) => t.code === code),
+    );
+    const list: DocumentType[] = [];
+    for (const t of [...mine, ...usual, ...types]) {
+      if (t && !list.some((x) => x.id === t.id)) {
+        list.push(t);
+      }
+    }
+    return list.slice(0, 4).map((t) => ({ ...t, times: counts.get(t.id) ?? 0 }));
+  });
+
+  protected readonly bars = computed(() => {
+    const c = this.calendar();
+    if (!c?.startDate || !c.endDate) {
+      return [];
+    }
+    return c.events.map((e) => ({ ...e, ...calendarBar(e, c.startDate!, c.endDate!) }));
+  });
+  protected readonly todayLeft = computed(() => {
+    const c = this.calendar();
+    return c?.startDate && c.endDate ? calendarBar({ startDate: this.today, endDate: this.today }, c.startDate, c.endDate).left : null;
+  });
+  protected readonly upcoming = computed(() => comingEvents(this.calendar()?.events ?? [], this.today, 6));
+  protected readonly months = computed(() => {
+    const c = this.calendar();
+    if (!c?.startDate || !c.endDate) {
+      return [];
+    }
+    const out: { label: string; left: number }[] = [];
+    const d = new Date(c.startDate + 'T00:00:00');
+    d.setDate(1);
+    while (isoDate(d) <= c.endDate) {
+      const iso = isoDate(d) < c.startDate ? c.startDate : isoDate(d);
+      out.push({
+        label: d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', ''),
+        left: calendarBar({ startDate: iso, endDate: iso }, c.startDate, c.endDate).left,
+      });
+      d.setMonth(d.getMonth() + 1);
+    }
+    return out;
+  });
 
   constructor() {
-    // A notification (grade published, absence recorded, request processed...) refreshes the figures.
+    // A notification (absence recorded, news published...) refreshes the figures.
     inject(LiveService)
       .notifications.pipe(takeUntilDestroyed())
       .subscribe(() => this.refresh());
     this.refresh();
   }
 
-  /** Loads everything the home page shows; called again when a notification arrives live. */
-  private refresh(): void {
-    this.load<StudentProfile>('/student/profile', (p) => this.profile.set(p));
-    const to = isoDate(addDays(new Date(), 7));
-    this.api.get<HomeSession[]>('/student/timetable', { from: this.today, to }).subscribe({
-      next: (list) => {
-        this.sessions.set(list);
-        this.loading.set(false);
-      },
-      error: (e) => {
-        this.error.set(errorMessage(e));
-        this.loading.set(false);
-      },
-    });
-    this.load<HomeExam[]>('/student/exams', (list) => this.exams.set(list));
-    this.load<{ statistics: HomeStatistic[] }>('/student/absences', (a) => this.statistics.set(a.statistics));
-    this.load<DocumentRequest[]>('/student/document-requests', (list) => this.requests.set(list));
-    this.load<HomeGrade[]>('/student/grades', (list) => this.grades.set(list));
-    this.load<HomeReportCard[]>('/student/report-cards', (list) => this.reportCards.set(list));
-    this.load<HomeNews[]>('/me/news', (list) => this.news.set(list.slice(0, 3)));
-    this.api
-      .get<{ featureKey: string; enabled: boolean }[]>('/parametrage/feature-toggles', { portal: 'STUDENT' })
-      .subscribe({
-        next: (toggles) => {
-          const payments = toggles.find((t) => t.featureKey === 'student.payments');
-          if (!payments || payments.enabled) {
-            this.load<{ plans: { installments: HomeInstallment[] }[] }>('/student/payments', (account) =>
-              this.installments.set(account.plans.flatMap((p) => p.installments)),
-            );
-          }
-        },
-        error: (e) => this.error.set(errorMessage(e)),
-      });
+  protected snippet(n: NewsItem): string {
+    const text = plainText(n.body);
+    return text.length > 140 ? text.slice(0, 140) + '…' : text;
   }
 
-  private load<T>(path: string, next: (value: T) => void): void {
-    this.api.get<T>(path).subscribe({ next, error: (e) => this.error.set(errorMessage(e)) });
+  protected isNow(s: HomeSession): boolean {
+    return s.id === this.currentId();
+  }
+
+  protected range(e: CalendarEvent): string {
+    const f = (iso: string, year = false) =>
+      new Date(iso + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) });
+    return e.startDate === e.endDate ? f(e.startDate, true) : `${f(e.startDate)} → ${f(e.endDate, true)}`;
+  }
+
+  protected isCurrent(e: CalendarEvent): boolean {
+    return e.startDate <= this.today && this.today <= e.endDate;
+  }
+
+  private refresh(): void {
+    this.load<StudentProfile>('/student/profile', (p) => this.profile.set(p));
+    this.load<HomeSession[]>('/student/timetable', (list) => this.sessions.set(list), { from: this.today, to: this.today });
+    this.load<{ statistics: HomeStatistic[] }>('/student/absences', (a) => this.statistics.set(a.statistics));
+    this.load<NewsItem[]>('/me/news', (list) => this.news.set(list.slice(0, 3)));
+    this.load<AcademicCalendar>('/me/academic-calendar', (c) => this.calendar.set(c));
+    this.load<Grade[]>('/student/grades', (list) => this.grades.set(list));
+    this.load<DocumentType[]>('/scolarite/document-types', (list) => this.types.set(list));
+    this.load<DocumentRequest[]>('/student/document-requests', (list) => this.requests.set(list));
+  }
+
+  private load<T>(path: string, next: (value: T) => void, params?: Record<string, string>): void {
+    this.api.get<T>(path, params).subscribe({ next, error: (e) => this.error.set(errorMessage(e)) });
   }
 }

@@ -30,7 +30,7 @@ export const appRoutes: Route[] = [
   {
     path: 'stages',
     loadComponent: () => import('./features/internships/internships.page').then((m) => m.InternshipsPage),
-    title: 'Stages encadrés',
+    title: 'Stages',
   },
   {
     path: 'etats',

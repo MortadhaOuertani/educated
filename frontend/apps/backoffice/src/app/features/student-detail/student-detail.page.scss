@@ -1,0 +1,402 @@
+// A student's file: head card, four key figures, then a side menu of the parts beside the part shown.
+@use 'settings/breakpoints' as *;
+
+.sd {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sd-muted {
+  color: var(--muted-foreground);
+}
+
+.sd-bad {
+  color: var(--destructive);
+}
+
+.sd-right {
+  text-align: right;
+}
+
+// Head
+.sd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+}
+
+.sd-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--foreground);
+
+  &:hover {
+    background: var(--accent);
+  }
+}
+
+.sd-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--primary) 12%, var(--background));
+  color: var(--primary);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.sd-head-text {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+
+  h1 {
+    font-size: 24px;
+    line-height: 1.2;
+  }
+}
+
+.sd-head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+
+  a {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover {
+      color: var(--primary);
+      text-decoration: underline;
+    }
+  }
+}
+
+.sd-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+// Key figures
+.sd-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.sd-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    border-color: color-mix(in oklch, var(--primary) 35%, var(--border));
+  }
+
+  strong {
+    overflow: hidden;
+    font-size: 18px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.sd-kpi-label {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.sd-kpi-hint {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Side menu and part
+.sd-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.sd-nav {
+  position: sticky;
+  top: calc(var(--edu-topbar-height, 56px) + 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--muted-foreground);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--accent);
+      color: var(--foreground);
+    }
+
+    &.on {
+      background: var(--accent);
+      color: var(--primary);
+      font-weight: 600;
+    }
+  }
+}
+
+.sd-nav-count {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--border);
+  color: var(--foreground);
+  font-size: 12px;
+}
+
+.sd-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+// Cards of a part
+.sd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.sd-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px;
+
+  h2 {
+    font-size: 16px;
+  }
+
+  > button:last-child {
+    align-self: flex-start;
+    margin-left: -12px;
+    color: var(--primary);
+  }
+}
+
+.sd-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sd-sums {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--border);
+
+  dt {
+    color: var(--muted-foreground);
+    font-size: 13px;
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+}
+
+.sd-fees {
+  margin: 0;
+  font-size: 13px;
+}
+
+.sd-facts {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin: 0;
+
+  div {
+    display: grid;
+    grid-template-columns: minmax(120px, 40%) 1fr;
+    gap: 12px;
+    font-size: 14px;
+  }
+
+  dt {
+    color: var(--muted-foreground);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.sd-facts-wide {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.sd-scroll {
+  overflow-x: auto;
+}
+
+.sd-empty {
+  height: auto !important;
+  padding: 24px 12px !important;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+// Thread of the file
+.sd-life ol {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  button {
+    display: grid;
+    grid-template-columns: 10px 90px 150px 1fr;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 8px;
+    border: 0;
+    border-top: 1px solid var(--border);
+    background: transparent;
+    color: var(--foreground);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--accent);
+    }
+  }
+
+  li:first-child button {
+    border-top: 0;
+  }
+}
+
+.sd-life-date {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.sd-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+}
+
+.sd-dot-success {
+  background: var(--success);
+}
+
+.sd-dot-warning {
+  background: var(--warning);
+}
+
+.sd-dot-danger {
+  background: var(--destructive);
+}
+
+.sd-dot-info {
+  background: var(--info);
+}
+
+@media (max-width: 960px) {
+  .sd-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sd-nav {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 4px;
+
+    button {
+      flex: none;
+    }
+  }
+}
+
+@media (max-width: $edu-phone) {
+  .sd-head {
+    padding: 16px;
+  }
+
+  .sd-head-actions {
+    width: 100%;
+
+    button {
+      flex: 1 1 auto;
+    }
+  }
+
+  .sd-life ol button {
+    grid-template-columns: 10px 80px 1fr;
+
+    .sd-muted {
+      display: none;
+    }
+  }
+
+  .sd-facts div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

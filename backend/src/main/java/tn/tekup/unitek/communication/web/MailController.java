@@ -2,7 +2,10 @@ package tn.tekup.unitek.communication.web;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Size;
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -28,6 +31,7 @@ import tn.tekup.unitek.communication.service.RecipientDirectory.Picker;
 import tn.tekup.unitek.communication.web.MailDtos.LinkDto;
 import tn.tekup.unitek.communication.web.MailDtos.MailDto;
 import tn.tekup.unitek.communication.web.MailDtos.MailItemDto;
+import tn.tekup.unitek.communication.web.MailDtos.ReadersDto;
 import tn.tekup.unitek.shared.security.CurrentUserProvider;
 
 /** The messagerie of the signed-in user (administration, teacher or student): boxes, writing, reading, files. */
@@ -100,6 +104,18 @@ class MailController {
     MailDto open(@PathVariable UUID id) {
         var opened = mail.open(id);
         return views.opened(opened, directory.catalogue(currentUser.require()), currentUser.require().userId());
+    }
+
+    /** Who received a message the signed-in user sent, and when each one read it. */
+    @GetMapping("/mail/{id}/readers")
+    @Transactional(readOnly = true)
+    ReadersDto readers(@PathVariable UUID id) {
+        var recipients = mail.readers(id);
+        Map<UUID, Instant> readAt = new HashMap<>();
+        recipients.stream().filter(r -> r.getReadAt() != null)
+                .forEach(r -> readAt.put(r.getRecipientUserId(), r.getReadAt()));
+        return views.readers(readAt, recipients.stream().map(r -> r.getRecipientUserId()).toList(),
+                directory.catalogue(currentUser.require()));
     }
 
     @PostMapping("/mail")

@@ -1,11 +1,11 @@
-import { Component, DestroyRef, computed, inject, input, model, output } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, model, output, signal } from '@angular/core';
 import { ComboboxComponent } from '../combobox/combobox.component';
 import { IconComponent } from '../icon/icon.component';
 import { FilterField, FilterValues, activeFilters } from './filter-bar.model';
 
 /**
- * The card above a list: a search over every column, then every field with its label (a list, a date or a text), the
- * ones in use tinted, and « Effacer les filtres ». Bind the values and filter the rows with applyFilters():
+ * The card above a list: a search over every column and a « Filtres » button that shows every field with its label (a
+ * list, a date or a text; closed at first, with the number in use), the ones in use tinted, and « Effacer les filtres ». Bind the values and filter the rows with applyFilters():
  *
  *   <edu-filter-bar [fields]="filterFields" [(values)]="filters" />
  *   shown = computed(() => applyFilters(rows(), filterFields, filters(), valueOf))
@@ -39,6 +39,10 @@ export class FilterBarComponent {
 
   /** The filters in use. */
   readonly count = computed(() => activeFilters(this.values()));
+  /** The fields in use, the search aside (shown on the « Filtres » button). */
+  protected readonly fieldCount = computed(() => activeFilters({ ...this.values(), q: '' }));
+  /** The fields show once « Filtres » is pressed. */
+  protected readonly open = signal(false);
 
   /** A typed text (the search, a text filter) waits for the typing to stop; a choice is sent at once. */
   protected set(key: string, value: string, typed = false): void {

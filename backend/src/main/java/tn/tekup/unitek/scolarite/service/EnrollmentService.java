@@ -132,6 +132,24 @@ public class EnrollmentService {
         return enrollment;
     }
 
+    /**
+     * Puts students of a class into groups (« Groupe 1 », « Groupe 2 »… for practical work and its exams): each
+     * enrollment's current place in this class gets the group, an empty one takes it out of any group.
+     */
+    public void setGroups(UUID schoolClassId, java.util.Map<UUID, String> groupByEnrollment) {
+        groupByEnrollment.forEach((enrollmentId, group) -> {
+            String code = group == null || group.isBlank() ? null : group.strip();
+            if (code != null && code.length() > 20) {
+                throw new BusinessRuleException("enrollment.groupTooLong", "Le nom du groupe fait 20 caractères au plus.");
+            }
+            ClassAssignment current = find(enrollmentId).getAssignments().stream()
+                    .filter(a -> a.getEndDate() == null && a.getSchoolClassId().equals(schoolClassId)).findFirst()
+                    .orElseThrow(() -> new BusinessRuleException("enrollment.notInClass",
+                            "Cet étudiant n'est plus dans cette classe."));
+            current.setGroupCode(code);
+        });
+    }
+
     /** The student leaves the class from today; the enrollment stays in the history. */
     public Enrollment cancel(UUID enrollmentId) {
         Enrollment enrollment = find(enrollmentId);

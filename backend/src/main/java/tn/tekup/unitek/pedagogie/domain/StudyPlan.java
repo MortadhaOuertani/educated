@@ -31,6 +31,9 @@ public class StudyPlan extends TenantEntity {
     @Column(nullable = false)
     private Integer semesterNumber;
 
+    /** The academic year this plan is taught in: each year has its own plans (copied from the year before). */
+    private UUID academicYearId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 40)
     private StudyPlanStatus status;
@@ -40,6 +43,14 @@ public class StudyPlan extends TenantEntity {
     private List<TeachingUnit> units = new ArrayList<>();
 
     public StudyPlan() {
+    }
+
+    public UUID getAcademicYearId() {
+        return academicYearId;
+    }
+
+    public void setAcademicYearId(UUID academicYearId) {
+        this.academicYearId = academicYearId;
     }
 
     public String getCode() {

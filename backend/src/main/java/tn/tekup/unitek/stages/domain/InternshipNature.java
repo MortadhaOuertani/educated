@@ -27,6 +27,12 @@ public class InternshipNature extends TenantEntity {
 
     private Integer minWeeks;
 
+    /** The student uploads a report (rapport de stage). */
+    private boolean requiresReport;
+
+    /** The student uploads the internship certificate (attestation de stage). */
+    private boolean requiresCertificate = true;
+
     public InternshipNature() {
     }
 
@@ -70,4 +76,20 @@ public class InternshipNature extends TenantEntity {
         this.minWeeks = minWeeks;
     }
 
+
+    public boolean isRequiresReport() {
+        return requiresReport;
+    }
+
+    public void setRequiresReport(boolean requiresReport) {
+        this.requiresReport = requiresReport;
+    }
+
+    public boolean isRequiresCertificate() {
+        return requiresCertificate;
+    }
+
+    public void setRequiresCertificate(boolean requiresCertificate) {
+        this.requiresCertificate = requiresCertificate;
+    }
 }

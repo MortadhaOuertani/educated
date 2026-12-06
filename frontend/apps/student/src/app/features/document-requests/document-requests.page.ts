@@ -1,13 +1,15 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { ApiService, DOCUMENT_LANGUAGE, DOCUMENT_STATUS, DocumentRequest, DocumentType, errorMessage } from '@edu/core';
+import { IconComponent } from '@edu/ui';
 import { proofProblem } from '../../shared/proof-file';
 
 /** Document requests: ask for a document and follow the requests already made. */
 @Component({
   selector: 'edu-document-requests-page',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, IconComponent],
   templateUrl: './document-requests.page.html',
 })
 export class DocumentRequestsPage {
@@ -21,9 +23,12 @@ export class DocumentRequestsPage {
   protected readonly sent = signal(false);
   protected readonly formError = signal<string | null>(null);
 
-  protected documentTypeId = '';
+  /** « Documents fréquents » of the home page opens this form on its document (?type=…). */
+  protected documentTypeId = inject(ActivatedRoute).snapshot.queryParamMap.get('type') ?? '';
   protected reason = '';
   private proof: File | null = null;
+  /** The chosen proof's name, shown in the drop zone. */
+  protected readonly proofName = signal('');
 
   constructor() {
     this.api.get<DocumentType[]>('/scolarite/document-types').subscribe({
@@ -36,6 +41,7 @@ export class DocumentRequestsPage {
   protected pickProof(event: Event): void {
     const file = (event.target as HTMLInputElement).files?.[0] ?? null;
     this.proof = file;
+    this.proofName.set(file?.name ?? '');
     this.formError.set(proofProblem(file));
   }
 

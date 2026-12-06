@@ -37,6 +37,8 @@ export interface FeeLine {
 /** A teacher's fee sheet for a semester. */
 export interface FeeSheet {
   id: string;
+  /** The sheet's number (the « # » column). */
+  recordNumber?: number;
   teacherId: string;
   teacherName: string | null;
   gradeLabel: string | null;

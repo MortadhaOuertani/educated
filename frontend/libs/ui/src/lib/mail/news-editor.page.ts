@@ -18,6 +18,7 @@ import {
   youtubeId,
 } from './mail.model';
 import { RecipientPickerComponent } from './recipient-picker.component';
+import { RichTextComponent, plainText } from './rich-text.component';
 
 /**
  * Nouvelle actualité, for the administration and for teachers (who only see their classes): content, recipients,
@@ -26,7 +27,7 @@ import { RecipientPickerComponent } from './recipient-picker.component';
  */
 @Component({
   selector: 'edu-news-editor-page',
-  imports: [RouterLink, IconComponent, RecipientPickerComponent, AttachmentsComponent, CommTabsComponent],
+  imports: [RouterLink, IconComponent, RecipientPickerComponent, AttachmentsComponent, CommTabsComponent, RichTextComponent],
   templateUrl: './news-editor.page.html',
 })
 export class NewsEditorPage {
@@ -104,7 +105,7 @@ export class NewsEditorPage {
     return this.notify() ? 'Publier et notifier' : 'Publier';
   });
   protected readonly notifPreview = computed(() => {
-    const text = this.notifText().trim() || this.desc().trim();
+    const text = this.notifText().trim() || plainText(this.desc());
     return text ? (text.length > 140 ? text.slice(0, 140) + '…' : text) : 'Le texte court affiché sur le téléphone.';
   });
 
@@ -127,7 +128,7 @@ export class NewsEditorPage {
   }
 
   protected descError(): string | null {
-    return this.tried() && !this.desc().trim() ? 'Écrivez le texte de l’actualité.' : null;
+    return this.tried() && !plainText(this.desc()) ? 'Écrivez le texte de l’actualité.' : null;
   }
 
   protected targetError(): string | null {

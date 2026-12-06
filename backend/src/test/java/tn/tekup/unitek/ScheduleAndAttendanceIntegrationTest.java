@@ -1,5 +1,6 @@
 package tn.tekup.unitek;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -10,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import tn.tekup.unitek.support.IntegrationTest;
@@ -153,6 +155,18 @@ class ScheduleAndAttendanceIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.length()").value(org.hamcrest.Matchers.greaterThan(0)));
         mvc.perform(get("/api/emploidutemps/sessions?from=2026-01-01&to=2026-06-01").with(as("superadmin")))
                 .andExpect(status().isUnprocessableContent());
+
+        // A published timetable that ran: the ordinary delete refuses it; only the super admin deletes it with all
+        // its sessions.
+        mvc.perform(delete("/api/archive/Timetable/" + timetableId).with(as("superadmin")))
+                .andExpect(jsonPath("$.code").value("timetable.notDeletable"));
+        mvc.perform(post(url + "/delete-everything").with(as("scolarite.agent"))).andExpect(status().isForbidden());
+        mvc.perform(post(url + "/delete-everything").with(as("superadmin")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sessions").value(org.hamcrest.Matchers.greaterThan(0)));
+        mvc.perform(get(url).with(as("superadmin"))).andExpect(status().isNotFound());
+        mvc.perform(get(sessionsOfSlot).with(as("superadmin")))
+                .andExpect(jsonPath("$[?(@.slotId == '%s')]".formatted(slotId)).value(org.hamcrest.Matchers.hasSize(0)));
     }
 
     @Test
@@ -192,6 +206,12 @@ class ScheduleAndAttendanceIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.absences[0].status").value("ABSENT"))
                 .andExpect(jsonPath("$.absences[0].justified").value(false))
                 .andExpect(jsonPath("$.statistics[0].level").value("CRITICAL"));
+        // The students' list: one unjustified absence out of the calls recorded, so the rate is below 100 %.
+        String rates = body(mvc.perform(get("/api/assiduite/attendance-rates").param("academicYearId", currentYearId())
+                .with(as("superadmin"))).andExpect(status().isOk()));
+        List<Number> rate = com.jayway.jsonpath.JsonPath.read(rates, "$[?(@.studentId == '" + studentId + "')].rate");
+        assertThat(rate).hasSize(1);
+        assertThat(rate.getFirst().doubleValue()).isLessThan(100.0);
 
         String request = body(mvc.perform(multipart("/api/student/absence-requests").with(as("student.demo"))
                         .param("fromDateTime", "2026-11-16T08:00:00").param("toDateTime", "2026-11-16T12:00:00")

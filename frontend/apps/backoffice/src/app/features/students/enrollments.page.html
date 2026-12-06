@@ -7,30 +7,27 @@
     </div>
     <div class="ax-head-actions">
       <button type="button" class="ax-btn-line" (click)="exportAll()" [disabled]="busy() || total() === 0">
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.75"><path [attr.d]="icon.download"></path></svg>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.75">
+          <path [attr.d]="icon.download"></path>
+        </svg>
         Exporter
       </button>
     </div>
   </header>
 
-  @if (error()) {
-    <p class="ax-banner ax-banner-bad" role="alert">{{ error() }}</p>
-  }
-  @if (notice()) {
-    <p class="ax-banner ax-banner-ok" role="status">
-      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke-width="3"><path [attr.d]="icon.check"></path></svg>
-      <span>{{ notice() }}</span>
-      <button type="button" class="ax-banner-close" aria-label="Fermer" (click)="notice.set(null)">
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke-width="2"><path [attr.d]="icon.close"></path></svg>
-      </button>
-    </p>
-  }
-
   <div class="ax-kpis">
     @for (k of kpis(); track k.id) {
-      <button type="button" class="ax-kpi-btn" [attr.aria-pressed]="filter() === k.id && k.id !== 'all'" [class.on]="filter() === k.id && k.id !== 'all'" (click)="pick(k.id)">
+      <button
+        type="button"
+        class="ax-kpi-btn"
+        [attr.aria-pressed]="filter() === k.id && k.id !== 'all'"
+        [class.on]="filter() === k.id && k.id !== 'all'"
+        (click)="pick(k.id)"
+      >
         <span class="ax-kpi-top">
-          <span aria-hidden="true" class="ax-kpi-icon ax-kpi-{{ k.tone }}"><svg width="16" height="16" viewBox="0 0 24 24"><path [attr.d]="k.icon"></path></svg></span>
+          <span aria-hidden="true" class="ax-kpi-icon ax-kpi-{{ k.tone }}"
+            ><svg width="16" height="16" viewBox="0 0 24 24"><path [attr.d]="k.icon"></path></svg
+          ></span>
           <span class="ax-kpi-label">{{ k.label }}</span>
         </span>
         <span class="tnum ax-kpi-value">{{ k.value }}</span>
@@ -42,40 +39,82 @@
   <section aria-labelledby="en-title" class="ax-table">
     <div class="ax-table-top">
       <div class="ax-title-row">
-        <span class="ax-title"><h2 id="en-title">Inscriptions · {{ year()?.code }}</h2></span>
+        <span class="ax-title"
+          ><h2 id="en-title">Inscriptions · {{ year()?.code }}</h2></span
+        >
         <span class="ax-note">Cliquez un titre de colonne pour trier.</span>
       </div>
-      <div class="ax-filters">
+      <div class="ax-filters" [class.open]="filtersOpen()">
         <label class="ax-field ax-grow">
           <span>Matricule, nom ou pièce</span>
           <span class="ax-input-icon">
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path [attr.d]="icon.search"></path></svg>
-            <input type="search" placeholder="Ex. 202600001 ou Trabelsi" [value]="q()" (input)="search($any($event.target).value)" />
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
+              <path [attr.d]="icon.search"></path>
+            </svg>
+            <input
+              type="search"
+              placeholder="Ex. 202600001 ou Trabelsi"
+              [value]="q()"
+              (input)="search($any($event.target).value)"
+            />
           </span>
         </label>
+        <button
+          type="button"
+          class="ui-btn ui-btn-outline ax-filters-toggle"
+          [attr.aria-expanded]="filtersOpen()"
+          (click)="filtersOpen.set(!filtersOpen())"
+        >
+          <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 5h18l-7 8v6l-4 2v-8z"></path>
+          </svg>
+          Filtres
+        </button>
+        <edu-ui-columns
+          class="ax-filters-cols"
+          [columns]="columnDefs"
+          [(visible)]="visibleCols"
+          storageKey="inscriptions"
+        />
         <label class="ax-field">
           <span>Niveau</span>
-          <select class="ax-w190" [value]="levelFilter()" (change)="setFilter('level', $any($event.target).value)">
+          <edu-combobox class="ax-w190" [value]="levelFilter()" (valueChange)="setFilter('level', $event)" ariaLabel="Niveau">
             <option value="">Tous les niveaux</option>
             @for (l of levels(); track l.id) {
               <option [value]="l.id" [selected]="levelFilter() === l.id">{{ l.name.fr || l.code }}</option>
             }
-          </select>
+          </edu-combobox>
         </label>
         <label class="ax-field">
           <span>Type</span>
-          <select class="ax-w150" [value]="typeFilter()" (change)="setFilter('type', $any($event.target).value)">
+          <edu-combobox class="ax-w150" [value]="typeFilter()" (valueChange)="setFilter('type', $event)" ariaLabel="Type">
             <option value="">Tous</option>
             <option value="NEW">Nouvelle</option>
             <option value="RE_ENROLLMENT">Réinscription</option>
             <option value="TRANSFER">Transfert</option>
-          </select>
+          </edu-combobox>
         </label>
       </div>
       <div class="ax-chips-row">
         <div role="group" aria-label="État" class="ax-chips">
           @for (c of chips(); track c.id) {
-            <button type="button" class="ax-chip" [attr.aria-pressed]="filter() === c.id" [class.on]="filter() === c.id" (click)="pick(c.id)">
+            <button
+              type="button"
+              class="ax-chip"
+              [attr.aria-pressed]="filter() === c.id"
+              [class.on]="filter() === c.id"
+              (click)="pick(c.id)"
+            >
               <span aria-hidden="true" class="ax-chip-dot" [style.background]="c.dot"></span>
               {{ c.label }}
               <span class="tnum ax-chip-count">{{ c.count }}</span>
@@ -93,17 +132,45 @@
 
     @if (selection().length > 0) {
       <div role="region" aria-label="Actions groupées" class="ax-bulk">
-        <span class="tnum ax-bulk-text">{{ selection().length }} sélectionnée{{ selection().length > 1 ? 's' : '' }}</span>
+        <span class="tnum ax-bulk-text"
+          >{{ selection().length }} sélectionnée{{ selection().length > 1 ? 's' : '' }}</span
+        >
         @if (session.can('Enrollment', 'WRITE')) {
-          <button type="button" class="ax-bulk-btn ax-bulk-primary" (click)="openValidate(selValidable())" [disabled]="busy() || selValidable().length === 0" [title]="selPending().length > 0 && selValidable().length === 0 ? 'Choisissez des inscriptions d’un même niveau' : ''">
-            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke-width="2.25"><path [attr.d]="icon.check"></path></svg>
+          <button
+            type="button"
+            class="ax-bulk-btn ax-bulk-primary"
+            (click)="openValidate(selValidable())"
+            [disabled]="busy() || selValidable().length === 0"
+            [title]="
+              selPending().length > 0 && selValidable().length === 0
+                ? 'Choisissez des inscriptions d’un même niveau'
+                : ''
+            "
+          >
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke-width="2.25">
+              <path [attr.d]="icon.check"></path>
+            </svg>
             Valider ({{ selValidable().length }})
           </button>
-          <button type="button" class="ax-bulk-btn" (click)="cancel(selCancel())" [disabled]="busy() || selCancel().length === 0">Annuler ({{ selCancel().length }})</button>
+          <button
+            type="button"
+            class="ax-bulk-btn"
+            (click)="cancel(selCancel())"
+            [disabled]="busy() || selCancel().length === 0"
+          >
+            Annuler ({{ selCancel().length }})
+          </button>
         }
         <button type="button" class="ax-bulk-btn" (click)="exportSelection()">Exporter</button>
         @if (session.can('Enrollment', 'DELETE')) {
-          <button type="button" class="ax-bulk-btn" (click)="remove(selDelete())" [disabled]="busy() || selDelete().length === 0">Supprimer ({{ selDelete().length }})</button>
+          <button
+            type="button"
+            class="ax-bulk-btn"
+            (click)="remove(selDelete())"
+            [disabled]="busy() || selDelete().length === 0"
+          >
+            Supprimer ({{ selDelete().length }})
+          </button>
         }
         <button type="button" class="ax-bulk-btn ax-bulk-close" aria-label="Désélectionner" (click)="selected.set({})">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path [attr.d]="icon.close"></path></svg>
@@ -112,14 +179,19 @@
     }
 
     <div class="ax-scroll">
-      <div class="ax-grid-wrap ax-fit">
-        <div class="ax-grid ax-heads" [style.grid-template-columns]="cols">
-          <span class="ax-check-cell"><input type="checkbox" aria-label="Sélectionner la page" [checked]="allChecked()" (change)="toggleAll()" /></span>
+      <div class="ax-grid-wrap ax-fit" [attr.data-hide]="hiddenCols()">
+        <div class="ax-grid ax-heads" [style.grid-template-columns]="cols()">
+          <span class="ax-check-cell"
+            ><input type="checkbox" aria-label="Sélectionner la page" [checked]="allChecked()" (change)="toggleAll()"
+          /></span>
           @for (h of heads; track h.key) {
             <span class="ax-head-cell align-left">
               @if (h.sort) {
                 <button type="button" class="ax-sort-btn" [class.on]="sort().key === h.sort" (click)="sortBy(h)">
-                  {{ h.label }}<svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" stroke-width="2.75"><path [attr.d]="sortIcon(h)"></path></svg>
+                  {{ h.label
+                  }}<svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" stroke-width="2.75">
+                    <path [attr.d]="sortIcon(h)"></path>
+                  </svg>
                 </button>
               } @else {
                 <span class="ax-sort-btn">{{ h.label }}</span>
@@ -133,20 +205,36 @@
           <div class="ax-empty"><span class="ax-empty-hint">Chargement des inscriptions…</span></div>
         } @else if (rows()!.length === 0) {
           <div class="ax-empty">
-            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" stroke-width="1.5" class="ax-empty-icon"><path [attr.d]="icon.users"></path></svg>
-            <span class="ax-empty-title">{{ anyFilter() ? 'Aucune inscription ne correspond' : 'Aucune inscription pour cette année' }}</span>
-            <span class="ax-empty-hint">{{ anyFilter() ? 'Changez la recherche ou effacez les filtres.' : 'Les préinscriptions acceptées arrivent ici, en attente de validation.' }}</span>
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" stroke-width="1.5" class="ax-empty-icon">
+              <path [attr.d]="icon.users"></path>
+            </svg>
+            <span class="ax-empty-title">{{
+              anyFilter() ? 'Aucune inscription ne correspond' : 'Aucune inscription pour cette année'
+            }}</span>
+            <span class="ax-empty-hint">{{
+              anyFilter()
+                ? 'Changez la recherche ou effacez les filtres.'
+                : 'Les préinscriptions acceptées arrivent ici, en attente de validation.'
+            }}</span>
           </div>
         }
 
         @for (e of rows() ?? []; track e.id) {
           <div class="ax-row-wrap">
-            <div class="ax-grid ax-trow" [class.sel]="!!selected()[e.id]" [style.grid-template-columns]="cols">
-              <span class="ax-check-cell"><input type="checkbox" [attr.aria-label]="'Sélectionner ' + e.studentName" [checked]="!!selected()[e.id]" (change)="toggle(e)" /></span>
+            <div class="ax-grid ax-trow" [class.sel]="!!selected()[e.id]" [style.grid-template-columns]="cols()">
+              <span class="ax-check-cell"
+                ><input
+                  type="checkbox"
+                  [attr.aria-label]="'Sélectionner ' + e.studentName"
+                  [checked]="!!selected()[e.id]"
+                  (change)="toggle(e)"
+              /></span>
               <span class="tnum ax-num">{{ e.recordNumber }}</span>
               <span class="tnum ax-cell-text">{{ e.matricule }}</span>
               <span class="ax-who">
-                <span aria-hidden="true" class="ax-avatar {{ avatar(e.studentId) }}">{{ initials(e.studentName) }}</span>
+                <span aria-hidden="true" class="ax-avatar {{ avatar(e.studentId) }}">{{
+                  initials(e.studentName)
+                }}</span>
                 <span class="ax-who-text">
                   <a [routerLink]="['/apprenants', e.studentId]" [title]="e.studentName">{{ e.studentName }}</a>
                   <span class="tnum">{{ e.idNumber || '—' }}{{ e.repeating ? ' · redoublant' : '' }}</span>
@@ -156,38 +244,89 @@
               <span class="ax-cell-text">{{ classCode()(e.schoolClassId) }}</span>
               <span class="ax-cell-text">{{ typeLabel[e.enrollmentType] ?? e.enrollmentType }}</span>
               <span class="tnum ax-cell-text">{{ date(e.enrollmentDate) }}</span>
-              <span><span class="ax-pill {{ pill[e.status] }}">{{ statusLabel[e.status] }}</span></span>
+              <span
+                ><span class="ax-pill {{ pill[e.status] }}">{{ statusLabel[e.status] }}</span></span
+              >
               <span class="ax-actions">
                 @if (session.can('Enrollment', 'WRITE')) {
                   @if (e.status === 'PENDING') {
-                    <button type="button" class="ax-icon-btn row-approve" title="Valider l’inscription" [attr.aria-label]="'Valider l’inscription de ' + e.studentName" (click)="openValidate([e])" [disabled]="busy()">
-                      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><path [attr.d]="icon.approve"></path></svg>
+                    <button
+                      type="button"
+                      class="ax-icon-btn row-approve"
+                      title="Valider l’inscription"
+                      [attr.aria-label]="'Valider l’inscription de ' + e.studentName"
+                      (click)="openValidate([e])"
+                      [disabled]="busy()"
+                    >
+                      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24">
+                        <path [attr.d]="icon.approve"></path>
+                      </svg>
                     </button>
                   }
                   @if (e.status === 'ENROLLED' && session.can('ClassAssignment', 'CREATE')) {
-                    <button type="button" class="ax-icon-btn" title="Changer de classe" [attr.aria-label]="'Changer la classe de ' + e.studentName" (click)="openMove(e)">
-                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.move"></path></svg>
+                    <button
+                      type="button"
+                      class="ax-icon-btn"
+                      title="Changer de classe"
+                      [attr.aria-label]="'Changer la classe de ' + e.studentName"
+                      (click)="openMove(e)"
+                    >
+                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9">
+                        <path [attr.d]="icon.move"></path>
+                      </svg>
                     </button>
                   }
                   @if (e.status === 'ENROLLED') {
-                    <button type="button" class="ax-icon-btn row-refuse" title="Annuler l’inscription" [attr.aria-label]="'Annuler l’inscription de ' + e.studentName" (click)="cancel([e])">
-                      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><path [attr.d]="icon.refuse"></path></svg>
+                    <button
+                      type="button"
+                      class="ax-icon-btn row-refuse"
+                      title="Annuler l’inscription"
+                      [attr.aria-label]="'Annuler l’inscription de ' + e.studentName"
+                      (click)="cancel([e])"
+                    >
+                      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24">
+                        <path [attr.d]="icon.refuse"></path>
+                      </svg>
                     </button>
                   }
                   @if (e.status === 'CANCELLED') {
-                    <button type="button" class="ax-icon-btn" title="Rétablir l’inscription" [attr.aria-label]="'Rétablir l’inscription de ' + e.studentName" (click)="restore(e)">
-                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.undo"></path></svg>
+                    <button
+                      type="button"
+                      class="ax-icon-btn"
+                      title="Rétablir l’inscription"
+                      [attr.aria-label]="'Rétablir l’inscription de ' + e.studentName"
+                      (click)="restore(e)"
+                    >
+                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9">
+                        <path [attr.d]="icon.undo"></path>
+                      </svg>
                     </button>
                   }
                 }
                 @if (session.can('StudentFeePlan', 'WRITE')) {
-                  <button type="button" class="ax-icon-btn" title="Mode de paiement" [attr.aria-label]="'Mode de paiement de ' + e.studentName" (click)="openMode(e)">
-                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.wallet"></path></svg>
+                  <button
+                    type="button"
+                    class="ax-icon-btn"
+                    title="Mode de paiement"
+                    [attr.aria-label]="'Mode de paiement de ' + e.studentName"
+                    (click)="openMode(e)"
+                  >
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9">
+                      <path [attr.d]="icon.wallet"></path>
+                    </svg>
                   </button>
                 }
                 @if (session.can('Enrollment', 'DELETE') && (e.status === 'PENDING' || e.status === 'CANCELLED')) {
-                  <button type="button" class="ax-icon-btn row-refuse" title="Supprimer" [attr.aria-label]="'Supprimer l’inscription de ' + e.studentName" (click)="remove([e])">
-                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9"><path [attr.d]="icon.trash"></path></svg>
+                  <button
+                    type="button"
+                    class="ax-icon-btn row-refuse"
+                    title="Supprimer"
+                    [attr.aria-label]="'Supprimer l’inscription de ' + e.studentName"
+                    (click)="remove([e])"
+                  >
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.9">
+                      <path [attr.d]="icon.trash"></path>
+                    </svg>
                   </button>
                 }
               </span>
@@ -208,17 +347,38 @@
             <option value="100">100</option>
           </select>
         </label>
-        <button type="button" class="ax-page-btn ax-page-arrow" aria-label="Page précédente" (click)="goTo(page() - 1)" [disabled]="page() <= 1">
+        <button
+          type="button"
+          class="ax-page-btn ax-page-arrow"
+          aria-label="Page précédente"
+          (click)="goTo(page() - 1)"
+          [disabled]="page() <= 1"
+        >
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path [attr.d]="icon.left"></path></svg>
         </button>
         @for (n of pages(); track $index) {
           @if (n === 0) {
             <span class="ax-page-gap" aria-hidden="true">…</span>
           } @else {
-            <button type="button" class="ax-page-btn" [class.on]="n === page()" [attr.aria-current]="n === page() ? 'page' : null" [attr.aria-label]="'Page ' + n" (click)="goTo(n)">{{ n }}</button>
+            <button
+              type="button"
+              class="ax-page-btn"
+              [class.on]="n === page()"
+              [attr.aria-current]="n === page() ? 'page' : null"
+              [attr.aria-label]="'Page ' + n"
+              (click)="goTo(n)"
+            >
+              {{ n }}
+            </button>
           }
         }
-        <button type="button" class="ax-page-btn ax-page-arrow" aria-label="Page suivante" (click)="goTo(page() + 1)" [disabled]="page() >= pageCount()">
+        <button
+          type="button"
+          class="ax-page-btn ax-page-arrow"
+          aria-label="Page suivante"
+          (click)="goTo(page() + 1)"
+          [disabled]="page() >= pageCount()"
+        >
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path [attr.d]="icon.right"></path></svg>
         </button>
       </span>
@@ -226,27 +386,44 @@
   </section>
 </div>
 
-<edu-modal icon="approve" [title]="(validating()?.length ?? 0) > 1 ? 'Valider ' + validating()!.length + ' inscriptions' : 'Valider l’inscription de ' + (validating()?.[0]?.studentName ?? '')" [open]="!!validating()" (openChange)="!$event && validating.set(null)">
+<edu-modal
+  icon="approve"
+  [title]="
+    (validating()?.length ?? 0) > 1
+      ? 'Valider ' + validating()!.length + ' inscriptions'
+      : 'Valider l’inscription de ' + (validating()?.[0]?.studentName ?? '')
+  "
+  [open]="!!validating()"
+  (openChange)="!$event && validating.set(null)"
+>
   @if (validating(); as rows) {
     @if (rows.length === 1) {
       @switch (plan()) {
-        @case (undefined) { <p class="ax-confirm">Lecture des paiements…</p> }
-        @case (null) { <p class="edu-error">Aucun frais pour cette inscription : vérifiez les frais du niveau dans Finances.</p> }
+        @case (undefined) {
+          <p class="ax-confirm">Lecture des paiements…</p>
+        }
+        @case (null) {
+          <p class="edu-error">Aucun frais pour cette inscription : vérifiez les frais du niveau dans Finances.</p>
+        }
         @default {
           <p class="ax-confirm">
-            Payé : <strong class="tnum">{{ amount(plan()!.paidAmount) }} DT</strong> sur {{ amount(plan()!.totalAmount) }} DT
-            · {{ modeName()(plan()!.paymentModeId) }}
+            Payé : <strong class="tnum">{{ amount(plan()!.paidAmount) }} DT</strong> sur
+            {{ amount(plan()!.totalAmount) }} DT · {{ modeName()(plan()!.paymentModeId) }}
           </p>
           @if (plan()!.fees.length > 1) {
             <p class="ax-confirm">
               Total des frais du niveau :
               @for (f of plan()!.fees; track $index) {
-                {{ $first ? '' : ' + ' }}{{ feeTypes[f.feeType] ?? f.feeType }} <span class="tnum">{{ amount(f.amount) }} DT</span>
+                {{ $first ? '' : ' + ' }}{{ feeTypes[f.feeType] ?? f.feeType }}
+                <span class="tnum">{{ amount(f.amount) }} DT</span>
               }
             </p>
           }
           @if (plan()!.paidAmount <= 0) {
-            <p class="ax-banner ax-banner-bad" role="note">Aucun paiement enregistré. Enregistrez d’abord un paiement dans Finances, ou validez quand même si un accord existe.</p>
+            <p class="ax-banner ax-banner-bad" role="note">
+              Aucun paiement enregistré. Enregistrez d’abord un paiement dans Finances, ou validez quand même si un
+              accord existe.
+            </p>
           }
         }
       }
@@ -258,7 +435,9 @@
         <label for="en-class">Classe</label>
         <select id="en-class" [(ngModel)]="validateClassId">
           <option value="">Choisir…</option>
-          @for (c of validateClasses(); track c.id) { <option [value]="c.id">{{ c.code }}</option> }
+          @for (c of validateClasses(); track c.id) {
+            <option [value]="c.id">{{ c.code }}</option>
+          }
         </select>
       </div>
       <div class="field">
@@ -279,14 +458,21 @@
   </div>
 </edu-modal>
 
-<edu-modal icon="refresh" [title]="'Changer la classe de ' + (moving()?.studentName ?? '')" [open]="!!moving()" (openChange)="!$event && moving.set(null)">
+<edu-modal
+  icon="refresh"
+  [title]="'Changer la classe de ' + (moving()?.studentName ?? '')"
+  [open]="!!moving()"
+  (openChange)="!$event && moving.set(null)"
+>
   <div class="form">
     <div class="field">
       <label for="en-move">Nouvelle classe</label>
       <select id="en-move" [(ngModel)]="moveClassId">
         <option value="">Choisir…</option>
         @for (c of moveClasses(); track c.id) {
-          @if (c.id !== moving()?.schoolClassId) { <option [value]="c.id">{{ c.code }}</option> }
+          @if (c.id !== moving()?.schoolClassId) {
+            <option [value]="c.id">{{ c.code }}</option>
+          }
         }
       </select>
     </div>
@@ -301,19 +487,31 @@
   </div>
 </edu-modal>
 
-<edu-modal icon="wallet" [title]="'Mode de paiement de ' + (modeOf()?.studentName ?? '')" [open]="!!modeOf()" (openChange)="!$event && modeOf.set(null)">
+<edu-modal
+  icon="wallet"
+  [title]="'Mode de paiement de ' + (modeOf()?.studentName ?? '')"
+  [open]="!!modeOf()"
+  (openChange)="!$event && modeOf.set(null)"
+>
   @switch (plan()) {
-    @case (undefined) { <p class="ax-confirm">Lecture des frais…</p> }
-    @case (null) { <p class="edu-error">Aucun frais pour cette inscription.</p> }
+    @case (undefined) {
+      <p class="ax-confirm">Lecture des frais…</p>
+    }
+    @case (null) {
+      <p class="edu-error">Aucun frais pour cette inscription.</p>
+    }
     @default {
       <p class="ax-confirm">
-        Actuellement : <strong>{{ modeName()(plan()!.paymentModeId) }}</strong>. Payé {{ amount(plan()!.paidAmount) }} DT sur
-        {{ amount(plan()!.totalAmount) }} DT. Le reste à payer est découpé à nouveau selon le mode choisi.
+        Actuellement : <strong>{{ modeName()(plan()!.paymentModeId) }}</strong
+        >. Payé {{ amount(plan()!.paidAmount) }} DT sur {{ amount(plan()!.totalAmount) }} DT. Le reste à payer est
+        découpé à nouveau selon le mode choisi.
       </p>
       <div class="field">
         <label for="en-mode">Nouveau mode</label>
         <select id="en-mode" [(ngModel)]="newModeId">
-          @for (m of activeModes(); track m.id) { <option [value]="m.id">{{ m.code }} · {{ m.label }} ({{ m.percentThisYear }} % cette année)</option> }
+          @for (m of activeModes(); track m.id) {
+            <option [value]="m.id">{{ m.code }} · {{ m.label }} ({{ m.percentThisYear }} % cette année)</option>
+          }
         </select>
       </div>
     }

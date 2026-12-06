@@ -61,7 +61,13 @@ public final class ListQuery {
 
     /** Answers the list: every matching row, or the requested page of them, mapped to its DTO. */
     public <E, D> Object answer(JpaSpecificationExecutor<E> repository, Shape shape, Function<E, D> mapper) {
-        Specification<E> spec = specification(shape);
+        return answer(repository, shape, mapper, null);
+    }
+
+    /** The same, with a filter of the list's own that the generic keys cannot say (a sub-query, an "or"). */
+    public <E, D> Object answer(JpaSpecificationExecutor<E> repository, Shape shape, Function<E, D> mapper,
+            Specification<E> extra) {
+        Specification<E> spec = extra == null ? specification(shape) : this.<E>specification(shape).and(extra);
         Sort sort = sort(shape);
         String page = params.get("page");
         if (page == null || page.isBlank()) {

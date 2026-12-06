@@ -135,3 +135,13 @@ table.data.dt tbody tr.row-selected td {
 .dt-range {
   margin-inline-end: var(--edu-space-1);
 }
+
+// The same selection added to every list table of the management space (backoffice core/table-selection.ts).
+table.data tbody tr.row-selected td {
+  background: var(--edu-side-active);
+}
+
+.sel-bulk {
+  margin-block-end: var(--edu-space-2);
+  border: 1px solid var(--edu-banner-border);
+}

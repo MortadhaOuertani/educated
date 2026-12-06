@@ -4,10 +4,6 @@
   </div>
 </header>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-
 <section class="list-panel" aria-labelledby="menus-title">
   <div class="panel-head">
     <h2 id="menus-title">Cantine · 7 prochains jours</h2>
@@ -30,6 +26,7 @@
       <table class="data">
         <thead>
           <tr>
+            <th scope="col" class="num">#</th>
             <th scope="col">Date</th>
             <th scope="col">Repas</th>
             <th scope="col">Plats</th>
@@ -40,6 +37,7 @@
         <tbody>
           @for (m of shownMenus(); track m.id) {
             <tr>
+              <td class="num tnum">{{ $any(m).recordNumber ?? $any(m).code ?? $index + 1 }}</td>
               <td>{{ m.menuDate | date: 'EEEE dd/MM' }}</td>
               <td>{{ meals[m.mealType] ?? m.mealType }}</td>
               <td>{{ m.items }}</td>
@@ -79,6 +77,7 @@
         <table class="data">
           <thead>
             <tr>
+              <th scope="col" class="num">#</th>
               <th scope="col">Titre</th>
               <th scope="col">Pour</th>
               <th scope="col">État</th>
@@ -89,6 +88,7 @@
           <tbody>
             @for (s of shownSurveys(); track s.id) {
               <tr>
+                <td class="num tnum">{{ $any(s).recordNumber ?? $any(s).code ?? $index + 1 }}</td>
                 <td>
                   <strong>{{ s.title }}</strong>
                   @if (s.anonymous) {

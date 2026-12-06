@@ -18,7 +18,15 @@ final class MailDtos {
 
     /** One line of a box: received (in), sent or draft. */
     record MailItemDto(UUID id, String box, String subject, String snippet, String who, String whoRole,
-            Instant date, boolean unread, int attachments, int recipients) {
+            Instant date, boolean unread, int attachments, int recipients, int read) {
+    }
+
+    /** One recipient of a message or an actualité, and when they read it (null: not yet). */
+    record ReaderDto(String name, String detail, String role, Instant readAt) {
+    }
+
+    /** Who received it, how many read it, everyone with the time they read it (unread ones first). */
+    record ReadersDto(int total, int read, List<ReaderDto> people) {
     }
 
     record ReplyDto(UUID id, String fromName, boolean mine, String body, Instant sentAt, List<FileView> attachments) {
@@ -37,6 +45,6 @@ final class MailDtos {
             LocalDate startDate, LocalDate endDate, Instant publishedAt, Instant notifiedAt, boolean notifyRecipients,
             String notificationText, String videoUrl, UUID coverImageFileId, String coverUrl, List<FileView> attachments,
             List<TargetDto> targets, int reach, String authorName, String authorRole, boolean mine,
-            UUID republishedAsId, LocalDate republishedFrom, LocalDate republishedTo) {
+            UUID republishedAsId, LocalDate republishedFrom, LocalDate republishedTo, int views) {
     }
 }

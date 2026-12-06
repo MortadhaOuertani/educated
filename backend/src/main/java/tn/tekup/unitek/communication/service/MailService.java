@@ -155,6 +155,15 @@ public class MailService {
         return new Opened(message, received.isPresent(), replies);
     }
 
+    /** Who received a message the signed-in user sent, and when each one read it. */
+    @Transactional(readOnly = true)
+    public List<MessageRecipient> readers(UUID id) {
+        UUID me = currentUser.require().userId();
+        Message message = messages.findById(id).filter(m -> !m.isDraft() && me.equals(m.getCreatedByUserId()))
+                .orElseThrow(() -> new NotFoundException("Message", id));
+        return List.copyOf(message.getRecipients());
+    }
+
     /** A download link for a file of a message the user sent or received. */
     @Transactional(readOnly = true)
     public String fileLink(UUID fileId) {
@@ -169,7 +178,7 @@ public class MailService {
 
     private void fill(Message message, MailData data, List<String> targets) {
         message.setSubject(data.subject() == null ? null : data.subject().trim());
-        message.setBody(data.body());
+        message.setBody(RichText.clean(data.body()));
         message.setTargets(targets);
         message.setAudience(Audience.ALL);
         message.setCategory(MessageCategory.OTHER);
@@ -190,7 +199,7 @@ public class MailService {
         if (data.subject() == null || data.subject().isBlank()) {
             throw new BusinessRuleException("message.noSubject", "Indiquez l'objet du message.");
         }
-        if (data.body() == null || data.body().isBlank()) {
+        if (RichText.plain(data.body()).isBlank()) {
             throw new BusinessRuleException("message.noBody", "Écrivez le message.");
         }
     }

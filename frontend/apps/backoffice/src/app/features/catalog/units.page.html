@@ -1,11 +1,19 @@
 <header class="page-head">
   <div class="page-head-text">
     <h1>{{ title }}</h1>
+    <p class="lead">
+      Plan d’études de l’année {{ year.year()?.code }} (choisie en haut). Chaque année a son propre plan.
+    </p>
   </div>
   <div class="page-actions">
     @if (view === 'units' && shownUnits().length > 0) {
       <button type="button" class="btn btn-secondary" (click)="toggleAll()">
         {{ allOpen() ? 'Tout replier' : 'Tout déplier' }}
+      </button>
+    }
+    @if (session.can('StudyPlan', 'CREATE') && otherYears().length > 0) {
+      <button type="button" class="btn btn-secondary" (click)="openCopy()">
+        <edu-icon name="copy" /> Copier d’une autre année
       </button>
     }
     @if (session.can('StudyPlan', 'WRITE')) {
@@ -19,13 +27,6 @@
     }
   </div>
 </header>
-
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-@if (notice()) {
-  <p class="edu-success" role="status">{{ notice() }}</p>
-}
 
 <section class="list-panel" [attr.aria-label]="title">
   <edu-filter-bar [fields]="fields()" [values]="filters()" (valuesChange)="filters.set($event)" placeholder="Rechercher"
@@ -83,7 +84,17 @@
         }
       </section>
     } @empty {
-      <edu-empty-state icon="grid" title="Aucune unité" />
+      <edu-empty-state
+        icon="grid"
+        title="Aucune unité"
+        [hint]="
+          plans().length === 0
+            ? 'Aucun plan d’études pour ' +
+              (year.year()?.code ?? 'cette année') +
+              ' : copiez celui d’une autre année, puis changez ce qui doit l’être.'
+            : null
+        "
+      />
     }
   } @else {
     @for (g of subjectGroups(); track g.label) {
@@ -370,5 +381,32 @@
     >
       {{ editId() ? 'Enregistrer' : 'Ajouter la matière' }}
     </button>
+  </div>
+</edu-modal>
+
+<edu-modal
+  icon="copy"
+  title="Copier le plan d’études d’une autre année"
+  [subtitle]="'Vers l’année ' + (year.year()?.code ?? '')"
+  [open]="isOpen('copy')"
+  (openChange)="closeDialog($event)"
+>
+  <form id="copy-form" class="form" (ngSubmit)="copyPlans()">
+    <div class="field field-wide">
+      <label for="copy-from">Copier depuis</label>
+      <select id="copy-from" name="from" [(ngModel)]="copyFrom" required>
+        @for (y of otherYears(); track y.id) {
+          <option [value]="y.id">{{ y.code }}</option>
+        }
+      </select>
+    </div>
+    <p class="edu-muted field-wide">
+      Les unités, matières, heures, coefficients et évaluations sont recopiés. Un niveau qui a déjà un plan cette année
+      est gardé tel quel. Les notes et bulletins des autres années ne changent pas.
+    </p>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="copy-form" [disabled]="!copyFrom">Copier le plan</button>
   </div>
 </edu-modal>

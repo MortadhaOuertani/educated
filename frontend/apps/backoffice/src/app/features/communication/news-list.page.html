@@ -10,9 +10,6 @@
       <a class="mx-btn-primary" routerLink="/communication/nouvelle"><edu-icon name="plus" />Nouvelle actualité</a>
     </div>
   </header>
-  @if (error()) {
-    <p class="mx-error" role="alert"><edu-icon name="alert" />{{ error() }}</p>
-  }
 
   <div class="mx-kpis">
     @for (k of kpis(); track k.id) {
@@ -34,29 +31,40 @@
       </label>
       <label class="mx-select">
         Statut
-        <select [value]="stateF()" (change)="stateF.set($any($event.target).value)">
+        <edu-combobox [value]="stateF()" (valueChange)="stateF.set($any($event))">
           <option value="all" [selected]="stateF() === 'all'">Tous les statuts</option>
           <option value="LIVE" [selected]="stateF() === 'LIVE'">En ligne</option>
           <option value="SCHEDULED" [selected]="stateF() === 'SCHEDULED'">Programmée</option>
           <option value="EXPIRED" [selected]="stateF() === 'EXPIRED'">Expirée</option>
           <option value="DRAFT" [selected]="stateF() === 'DRAFT'">Brouillon</option>
-        </select>
+        </edu-combobox>
       </label>
       <label class="mx-select">
         Notification
-        <select [value]="notifF()" (change)="notifF.set($any($event.target).value)">
+        <edu-combobox [value]="notifF()" (valueChange)="notifF.set($any($event))">
           <option value="all" [selected]="notifF() === 'all'">Toutes</option>
           <option value="yes" [selected]="notifF() === 'yes'">Notifiée</option>
           <option value="no" [selected]="notifF() === 'no'">Pas encore notifiée</option>
-        </select>
+        </edu-combobox>
       </label>
       @if (anyFilter()) {
         <button type="button" class="mx-btn-ghost mx-link" (click)="clear()">Effacer les filtres</button>
       }
     </div>
+    @if (selectedCount() > 0) {
+      <div role="region" aria-label="Lignes sélectionnées" class="dt-bulk sel-bulk">
+        <span class="dt-bulk-count" aria-live="polite"
+          >{{ selectedCount() }} actualité{{ selectedCount() > 1 ? 's' : '' }} sélectionnée{{ selectedCount() > 1 ? 's' : '' }}</span
+        >
+        <button type="button" class="btn btn-sm btn-ghost" (click)="selected.set({})">Désélectionner</button>
+      </div>
+    }
     <div class="mx-table-scroll">
       <div class="mx-table" role="table" aria-label="Actualités">
-        <div class="mx-tr mx-th" role="row">
+        <div class="mx-tr mx-tr-sel mx-th" role="row">
+          <span role="columnheader" class="mx-sel">
+            <input type="checkbox" aria-label="Sélectionner toutes les actualités" [checked]="allChecked()" (change)="toggleAll()" />
+          </span>
           <span role="columnheader">Actualité</span>
           <span role="columnheader">Destinataires</span>
           <span role="columnheader">Période d’affichage</span>
@@ -66,7 +74,15 @@
         </div>
         @for (r of rows(); track r.id) {
           @let p = progress(r);
-          <div class="mx-tr" role="row">
+          <div class="mx-tr mx-tr-sel" role="row" [class.row-selected]="!!selected()[r.id]">
+            <span role="cell" class="mx-sel">
+              <input
+                type="checkbox"
+                [attr.aria-label]="'Sélectionner ' + r.title"
+                [checked]="!!selected()[r.id]"
+                (change)="toggle(r.id)"
+              />
+            </span>
             <span role="cell" class="mx-cell-title">
               @if (r.coverUrl) {
                 <img class="mx-thumb" [src]="r.coverUrl" alt="" />
@@ -95,7 +111,9 @@
                   <span class="mx-aud-chip mx-aud-more" [title]="r.targets.slice(2).map(t => t.label).join(', ')">+{{ r.targets.length - 2 }}</span>
                 }
               </span>
-              <span class="mx-muted mx-small">{{ reach(r) }}</span>
+              <button type="button" class="rd-link" (click)="readersOf.set(r)" [attr.aria-label]="'Voir qui a consulté ' + r.title">
+                {{ reach(r) }} · <strong>{{ r.views ?? 0 }} vue{{ (r.views ?? 0) > 1 ? 's' : '' }}</strong>
+              </button>
             </span>
             <span role="cell" class="mx-cell-stack">
               <span class="mx-period-dates">{{ period(r) }}</span>
@@ -132,3 +150,15 @@
     </div>
   }
 </div>
+
+<edu-modal
+  icon="users"
+  size="wide"
+  [title]="readersOf() ? 'Consultations · ' + readersOf()!.title : 'Consultations'"
+  [open]="!!readersOf()"
+  (openChange)="!$event && readersOf.set(null)"
+>
+  @if (readersOf(); as r) {
+    <edu-readers kind="news" title="Qui l’a consultée" [path]="'/me/actualites/' + r.id + '/readers'" />
+  }
+</edu-modal>

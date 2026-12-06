@@ -12,6 +12,7 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -39,6 +40,10 @@ public class StudentFeePlan extends TenantEntity {
 
     @Embedded
     private Money scholarship;
+
+    /** The scholarship as decided: a share of the total, 0 to 100. */
+    @Column(nullable = false, precision = 5, scale = 2)
+    private BigDecimal scholarshipPercent = BigDecimal.ZERO;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 40)
@@ -97,6 +102,14 @@ public class StudentFeePlan extends TenantEntity {
 
     public void setScholarship(Money scholarship) {
         this.scholarship = scholarship;
+    }
+
+    public BigDecimal getScholarshipPercent() {
+        return scholarshipPercent;
+    }
+
+    public void setScholarshipPercent(BigDecimal scholarshipPercent) {
+        this.scholarshipPercent = scholarshipPercent;
     }
 
     public FeePlanStatus getStatus() {

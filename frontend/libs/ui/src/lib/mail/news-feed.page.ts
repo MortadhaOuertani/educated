@@ -3,7 +3,8 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService, errorMessage } from '@edu/core';
 import { IconComponent } from '../icon/icon.component';
-import { FileView, Actualite, ROLE_LABEL, Role, addDays, fileInfo, fileTone, isoDay, shortDay, sizeText, youtubeId } from './mail.model';
+import { plainText, toHtml } from './rich-text.component';
+import { FileView, Actualite, ROLE_LABEL, addDays, fileInfo, fileTone, isoDay, shortDay, sizeText, youtubeId } from './mail.model';
 
 /**
  * Actualités of a student or a teacher: what the administration and their teachers publish for them, during its
@@ -21,22 +22,12 @@ export class NewsFeedPage {
 
   protected readonly canWrite = !!inject(ActivatedRoute).snapshot.data['canWrite'];
   protected readonly items = signal<Actualite[] | null>(null);
-  protected readonly filter = signal<'all' | Role>('all');
   protected readonly open = signal<Actualite | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly roleLabel = ROLE_LABEL;
   protected readonly tone = fileTone;
+  protected readonly html = toHtml;
   private readonly today = isoDay(new Date());
-
-  protected readonly chips = computed(() => [
-    { id: 'all' as const, label: 'Toutes' },
-    { id: 'adm' as const, label: 'Administration' },
-    { id: 'ens' as const, label: this.canWrite ? 'Enseignants' : 'Mes enseignants' },
-  ]);
-
-  protected readonly shown = computed(() =>
-    (this.items() ?? []).filter((n) => this.filter() === 'all' || n.authorRole === this.filter()),
-  );
 
   protected readonly video = computed<SafeResourceUrl | null>(() => {
     const id = youtubeId(this.open()?.videoUrl);
@@ -63,7 +54,7 @@ export class NewsFeedPage {
   }
 
   protected snippet(n: Actualite): string {
-    const text = (n.body ?? '').replace(/\s+/g, ' ').trim();
+    const text = plainText(n.body);
     return text.length > 150 ? text.slice(0, 150) + '…' : text;
   }
 
@@ -77,6 +68,8 @@ export class NewsFeedPage {
 
   protected read(n: Actualite): void {
     this.open.set(n);
+    // Tells the author and the administration that this person opened it (once is kept).
+    this.api.post('/me/news/' + n.id + '/seen', {}).subscribe({ error: () => undefined });
     window.scrollTo({ top: 0 });
   }
 

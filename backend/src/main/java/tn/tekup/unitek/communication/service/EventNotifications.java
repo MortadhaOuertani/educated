@@ -30,7 +30,9 @@ import tn.tekup.unitek.administration.api.AccountDirectory;
 import tn.tekup.unitek.shared.events.WorkSubmitted;
 import tn.tekup.unitek.shared.domain.PersonType;
 import tn.tekup.unitek.shared.tenant.TenantContext;
+import tn.tekup.unitek.stages.api.InternshipAuthorizationRequested;
 import tn.tekup.unitek.stages.api.InternshipStatusChanged;
+import tn.tekup.unitek.stages.api.InternshipsAssigned;
 
 /**
  * Turns what happens in the other modules into notifications. Each listener runs after the other module's
@@ -163,15 +165,37 @@ class EventNotifications {
                 e.examSessionId()));
     }
 
+    /** The internship statuses as the student reads them. */
+    private static final Map<String, String> INTERNSHIP_STATUS = Map.of(
+            "PENDING_APPROVAL", "en attente de validation", "APPROVED", "approuvé", "REFUSED", "refusé",
+            "AUTHORIZED_BY_SUPERVISOR", "autorisé par votre encadrant", "DEFENSE_REQUESTED", "soutenance demandée",
+            "AUTHORIZED_TO_DEFEND", "autorisé à soutenir", "DEFENDED", "soutenu", "VALIDATED", "validé");
+
     @TransactionalEventListener
     void on(InternshipStatusChanged e) {
         toStudents(e.establishmentId(), List.of(e.studentId()), NotificationType.INTERNSHIP, "Stage",
-                "Votre stage est maintenant : " + e.status() + ".", "Internship", e.internshipId());
-        if ("DEFENSE_REQUESTED".equals(e.status()) && e.academicSupervisorId() != null) {
-            TenantContext.runAs(e.establishmentId(), () -> notifyInNewTransaction(PersonType.TEACHER,
-                    List.of(e.academicSupervisorId()), NotificationType.INTERNSHIP, "Demande de soutenance",
-                    "Un étudiant que vous encadrez demande à soutenir.", "Internship", e.internshipId()));
-        }
+                "Votre stage est maintenant " + INTERNSHIP_STATUS.getOrDefault(e.status(), e.status()) + ".",
+                "Internship", e.internshipId());
+    }
+
+    /** The internship office handed internship requests to a permanent teacher: they approve or refuse them. */
+    @TransactionalEventListener
+    void on(InternshipsAssigned e) {
+        String body = e.count() > 1
+                ? e.count() + " demandes de stage vous sont confiées : validez-les ou refusez-les."
+                : "Une demande de stage vous est confiée : validez-la ou refusez-la.";
+        TenantContext.runAs(e.establishmentId(), () -> notifyInNewTransaction(PersonType.TEACHER,
+                List.of(e.teacherId()), NotificationType.INTERNSHIP, "Demandes de stage", body, "Internship", null,
+                "/stages"));
+    }
+
+    /** A PFE student asks their academic supervisor for the authorization to defend. */
+    @TransactionalEventListener
+    void on(InternshipAuthorizationRequested e) {
+        TenantContext.runAs(e.establishmentId(), () -> notifyInNewTransaction(PersonType.TEACHER,
+                List.of(e.teacherId()), NotificationType.INTERNSHIP, "Autorisation de soutenance",
+                "Un étudiant que vous encadrez demande l'autorisation de soutenir son PFE.", "Internship",
+                e.internshipId(), "/stages"));
     }
 
     /** The teacher is asked to check his new fee sheet in "Mes honoraires". */

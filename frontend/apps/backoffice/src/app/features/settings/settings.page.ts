@@ -3,23 +3,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AcademicYear, ApiService, SchoolClass, SessionService, errorMessage } from '@edu/core';
-import {
-  RowAction,
-  RowActionsComponent,
-  RecordActionsDirective,
-  RecordViewsComponent,
-  RecordCard,
-  RecordTreeLevel,
-  ComboboxComponent,
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  ModalComponent,
-  applyFilters,
-  optionsOf,
-  EmptyStateComponent,
-} from '@edu/ui';
+import { RowAction, RowActionsComponent, RecordActionsDirective, RecordViewsComponent, RecordCard, RecordTreeLevel, ComboboxComponent, FilterBarComponent, FilterField, FilterValues, IconComponent, ModalComponent, applyFilters, optionsOf, EmptyStateComponent, toastSignal } from '@edu/ui';
 import {
   Cycle,
   Diploma,
@@ -113,8 +97,8 @@ export class SettingsPage {
   protected readonly classes = signal<SchoolClass[]>([]);
   protected readonly rooms = signal<Room[]>([]);
   protected readonly classYearId = signal('');
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
 
   protected readonly fields = computed<Record<Tab, FilterField[]>>(() => ({
     years: [
@@ -707,19 +691,9 @@ export class SettingsPage {
     return list.filter((x) => (x.active ?? true) || x.id === chosen);
   }
 
+  /** Cards or a table for the list. */
+  protected readonly view = signal<'cards' | 'table'>('cards');
   protected readonly filtering = computed(() => Object.values(this.filters()[this.tab()]).some((v) => !!v));
-  protected readonly yearFigures = computed(() => [
-    { key: '', label: 'Toutes', value: this.years().length },
-    { key: 'OPEN', label: 'Ouvertes', value: this.years().filter((y) => y.status === 'OPEN').length },
-    { key: 'PLANNED', label: 'Préparées', value: this.years().filter((y) => y.status === 'PLANNED').length },
-    { key: 'CLOSED', label: 'Clôturées', value: this.years().filter((y) => y.status === 'CLOSED').length },
-  ]);
-  protected readonly roomFigures = computed(() => [
-    { key: '', label: 'Toutes', value: this.rooms().length },
-    ...Object.entries(ROOM_TYPE)
-      .map(([key, label]) => ({ key, label, value: this.rooms().filter((r) => r.roomType === key).length }))
-      .filter((f) => f.value > 0),
-  ]);
   protected readonly roomGroups = computed(() =>
     Object.entries(ROOM_TYPE)
       .map(([type, label]) => ({ label, rooms: this.shownRooms().filter((r) => r.roomType === type) }))

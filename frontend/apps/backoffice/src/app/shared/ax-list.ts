@@ -74,6 +74,7 @@ export const AX_ICON = {
   dash: 'M7 12h10',
   close: 'M18 6 6 18M6 6l12 12',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+  filter: 'M3 5h18l-7 8v6l-4 2v-8z',
   download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
@@ -84,7 +85,8 @@ export const AX_ICON = {
   clock: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
   approve: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 12l3 3 5-6',
   refuse: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM9 9l6 6M15 9l-6 6',
-  users: 'M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8',
+  users:
+    'M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8',
   lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4',
   unlock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 7.5-2',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
@@ -94,3 +96,36 @@ export const AX_ICON = {
   undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
 };
+
+/** The tracks of a grid-template-columns value, the spaces inside minmax() kept. */
+export function gridTracks(cols: string): string[] {
+  const tracks: string[] = [];
+  let depth = 0;
+  let current = '';
+  for (const ch of cols.trim()) {
+    depth += ch === '(' ? 1 : ch === ')' ? -1 : 0;
+    if (ch === ' ' && depth === 0) {
+      if (current) {
+        tracks.push(current);
+      }
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  if (current) {
+    tracks.push(current);
+  }
+  return tracks;
+}
+
+/**
+ * The columns chosen in an « ax » table (a grid: check box, one track per column key, actions): its tracks without
+ * the hidden columns, and their positions among the grid's children (for `data-hide`, styled in shadcn-theme.scss).
+ */
+export function columnLayout(cols: string, keys: string[], visible: string[]): { cols: string; hide: string } {
+  const tracks = gridTracks(cols);
+  const kept = [tracks[0], ...keys.flatMap((k, i) => (visible.includes(k) ? [tracks[i + 1]] : [])), tracks[tracks.length - 1]];
+  const hide = keys.flatMap((k, i) => (visible.includes(k) ? [] : [String(i + 2)])).join(' ');
+  return { cols: kept.join(' '), hide };
+}

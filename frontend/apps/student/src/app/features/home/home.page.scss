@@ -1,0 +1,531 @@
+// Student home: a greeting, then cards on a 3-column grid (2 on tablets, 1 on phones).
+
+:host {
+  --k-SEMESTER: var(--edu-primary);
+  --k-EXAMS: var(--edu-warning);
+  --k-VACATION: var(--edu-success);
+  --k-PUBLIC_HOLIDAY: var(--edu-danger);
+  --k-OTHER: var(--edu-violet, #7c3aed);
+
+  display: block;
+}
+
+.hm-hello {
+  margin-block-end: 1.25rem;
+
+  h1 {
+    margin: 2px 0 8px;
+    font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.2rem);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+}
+
+.hm-date {
+  margin: 0;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+  text-transform: capitalize;
+}
+
+.hm-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.hm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--edu-border);
+  border-radius: 999px;
+  background: var(--edu-surface);
+  font-size: var(--edu-text-sm);
+
+  edu-icon {
+    width: 1rem;
+    height: 1rem;
+    color: var(--edu-primary);
+  }
+}
+
+.hm-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.hm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--edu-border);
+  border-radius: 16px;
+  background: var(--edu-surface);
+}
+
+.hm-today,
+.hm-news {
+  grid-column: span 2;
+}
+
+.hm-calendar,
+.hm-grades {
+  grid-column: 1 / -1;
+}
+
+.hm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  h2 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: var(--edu-link, var(--edu-primary));
+    font-size: var(--edu-text-sm);
+    font-weight: 600;
+    text-decoration: none;
+
+    edu-icon {
+      width: 0.9rem;
+      height: 0.9rem;
+    }
+  }
+}
+
+.hm-muted {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+}
+
+.hm-tag {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+  font-size: 12px;
+  font-weight: 600;
+
+  &.hm-tag-bad {
+    background: var(--edu-danger-soft);
+    color: var(--edu-danger);
+  }
+
+  &.hm-tag-warn {
+    background: var(--edu-warning-soft);
+    color: var(--edu-warning);
+  }
+
+  &.hm-tag-ok {
+    background: var(--edu-success-soft);
+    color: var(--edu-success);
+  }
+}
+
+.hm-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--edu-surface-2, var(--edu-surface-hover));
+
+  edu-icon {
+    width: 1.4rem;
+    height: 1.4rem;
+    color: var(--edu-warning);
+  }
+
+  > span {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+// Today's sessions: a list with the time on the left; the next one stands out.
+.hm-sessions,
+.hm-news-list,
+.hm-events {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hm-session {
+  display: flex;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--edu-border);
+  border-radius: 12px;
+
+  &.now {
+    border-color: var(--edu-primary);
+    background: var(--edu-primary-soft);
+  }
+
+  &.cancelled strong {
+    text-decoration: line-through;
+    color: var(--edu-muted);
+  }
+}
+
+.hm-time {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 3.4rem;
+  font-weight: 700;
+
+  span {
+    color: var(--edu-muted);
+    font-size: var(--edu-text-sm);
+    font-weight: 500;
+  }
+}
+
+.hm-session-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+// Absence rate: a ring filled up to the usual threshold (20 %).
+.hm-ring-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.hm-ring {
+  --pct: 0;
+  --ring: var(--edu-success);
+
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: conic-gradient(var(--ring) calc(var(--pct) * 1%), var(--edu-border) 0);
+
+  &.warn {
+    --ring: var(--edu-warning);
+  }
+
+  &.bad {
+    --ring: var(--edu-danger);
+  }
+
+  > span {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    padding-top: 24px;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: var(--edu-surface);
+    font-size: 1.35rem;
+    font-weight: 800;
+
+    small {
+      font-size: 0.75rem;
+    }
+  }
+}
+
+.hm-ring-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hm-link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: auto;
+  padding: 9px 12px;
+  border: 1px solid var(--edu-border);
+  border-radius: 10px;
+  color: var(--edu-text);
+  font-size: var(--edu-text-sm);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--edu-surface-hover);
+  }
+}
+
+// News
+.hm-news-item {
+  display: flex;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--edu-surface-hover);
+  }
+
+  img,
+  .hm-news-mark {
+    flex: none;
+    width: 64px;
+    height: 64px;
+    border-radius: 10px;
+    object-fit: cover;
+  }
+}
+
+.hm-news-mark {
+  display: grid;
+  place-items: center;
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+}
+
+.hm-news-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.hm-meta {
+  color: var(--edu-muted);
+  font-size: 12px;
+}
+
+// Frequent documents: tiles that open the request form on that document.
+.hm-doc-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.hm-doc {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--edu-border);
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    border-color: var(--edu-primary);
+    background: var(--edu-primary-soft);
+  }
+}
+
+.hm-doc-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+}
+
+.hm-doc-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--edu-text-sm);
+}
+
+// Academic calendar: the year as a line (semesters, exams, vacations as bands, days off as dots), then what comes.
+.hm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--edu-muted);
+  font-size: 12px;
+
+  span::before {
+    content: '';
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-inline-end: 5px;
+    border-radius: 3px;
+    background: var(--k);
+    vertical-align: -1px;
+  }
+}
+
+.k-SEMESTER {
+  --k: var(--k-SEMESTER);
+}
+
+.k-EXAMS {
+  --k: var(--k-EXAMS);
+}
+
+.k-VACATION {
+  --k: var(--k-VACATION);
+}
+
+.k-PUBLIC_HOLIDAY {
+  --k: var(--k-PUBLIC_HOLIDAY);
+}
+
+.k-OTHER {
+  --k: var(--k-OTHER);
+}
+
+.hm-year {
+  padding-block: 14px 4px;
+}
+
+.hm-track {
+  position: relative;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--edu-surface-2, var(--edu-surface-hover));
+}
+
+.hm-bar {
+  position: absolute;
+  top: 6px;
+  height: 22px;
+  border-radius: 6px;
+  background: color-mix(in oklch, var(--k) 30%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--k) 55%, transparent);
+
+  &.k-SEMESTER {
+    top: 3px;
+    height: 28px;
+    background: color-mix(in oklch, var(--k) 14%, transparent);
+  }
+
+  &.k-EXAMS,
+  &.k-VACATION {
+    z-index: 1;
+  }
+
+  &.hm-dot {
+    z-index: 2;
+    top: 11px;
+    width: 12px !important;
+    height: 12px;
+    margin-inline-start: -6px;
+    border: 2px solid var(--edu-surface);
+    border-radius: 50%;
+    background: var(--k);
+    box-shadow: none;
+  }
+}
+
+.hm-today-mark {
+  position: absolute;
+  top: -8px;
+  bottom: -8px;
+  z-index: 3;
+  width: 2px;
+  background: var(--edu-text);
+
+  span {
+    position: absolute;
+    top: -16px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+}
+
+.hm-months {
+  position: relative;
+  height: 18px;
+  margin-top: 6px;
+  color: var(--edu-muted);
+  font-size: 11px;
+  text-transform: capitalize;
+
+  span {
+    position: absolute;
+    top: 0;
+  }
+}
+
+.hm-events {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border: 1px solid var(--edu-border);
+    border-radius: 12px;
+
+    &.current {
+      border-color: var(--edu-primary);
+    }
+  }
+}
+
+.hm-kind {
+  align-self: flex-start;
+  color: color-mix(in oklch, var(--k) 80%, var(--edu-text));
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 1100px) {
+  .hm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hm-today,
+  .hm-news {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .hm-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hm-months span:nth-child(even) {
+    display: none;
+  }
+}

@@ -2,32 +2,26 @@
   <div class="page-head-text">
     <h1>{{ title }}</h1>
   </div>
-  <div class="page-actions">
-    <label class="visually-hidden" for="class">Classe</label>
-    <edu-combobox inputId="class" name="class" [(ngModel)]="classId" (ngModelChange)="load()">
-      <option value="">Choisir une classe…</option>
-      @for (c of year.classes(); track c.id) {
-        <option [value]="c.id">{{ c.code }}</option>
-      }
-    </edu-combobox>
-    <label class="visually-hidden" for="period">Semestre</label>
-    <select id="period" name="period" [(ngModel)]="periodId" (ngModelChange)="load()">
-      @for (p of year.year()?.periods ?? []; track p.id) {
-        <option [value]="p.id">{{ p.name.fr }}</option>
-      }
-    </select>
-  </div>
+  @if (tab() === 'cards') {
+    <div class="page-actions">
+      <label class="visually-hidden" for="class">Classe</label>
+      <edu-combobox inputId="class" name="class" [(ngModel)]="classId" (ngModelChange)="load()">
+        <option value="">Choisir une classe…</option>
+        @for (c of year.classes(); track c.id) {
+          <option [value]="c.id">{{ c.code }}</option>
+        }
+      </edu-combobox>
+      <label class="visually-hidden" for="period">Semestre</label>
+      <select id="period" name="period" [(ngModel)]="periodId" (ngModelChange)="load()">
+        @for (p of year.year()?.periods ?? []; track p.id) {
+          <option [value]="p.id">{{ p.name.fr }}</option>
+        }
+      </select>
+    </div>
+  }
 </header>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-
-@if (notice()) {
-  <p class="edu-success" role="status">{{ notice() }}</p>
-}
-
-@if (!classId || !periodId) {
+@if (tab() === 'cards' && (!classId || !periodId)) {
   <edu-empty-state icon="users" title="Choisissez une classe" hint="Puis un semestre, en haut de l'écran." />
 } @else {
   @switch (tab()) {
@@ -53,6 +47,7 @@
             <table class="data">
               <thead>
                 <tr>
+                  <th scope="col" class="num">#</th>
                   <th scope="col" class="num">Rang</th>
                   <th scope="col">Apprenant</th>
                   <th scope="col" class="num">Moyenne</th>
@@ -65,6 +60,7 @@
               <tbody>
                 @for (c of shownCards(); track c.id) {
                   <tr>
+                    <td class="num tnum">{{ $any(c).recordNumber ?? $any(c).code ?? $index + 1 }}</td>
                     <td class="num">{{ c.rankInClass }}</td>
                     <td>
                       <span class="cell-person-text">
@@ -94,10 +90,7 @@
       </section>
     }
     @case ('grids') {
-      <section class="list-panel" aria-labelledby="grids-title">
-        <div class="panel-head">
-          <h2 id="grids-title">Grilles de notes</h2>
-        </div>
+      <section class="list-panel" aria-label="Grilles de notes">
         <edu-record-views
           name="grilles"
           emptyText="Aucune grille de notes"
@@ -106,14 +99,17 @@
           [card]="gridCard"
           [views]="['table']"
         >
-          <edu-filter-bar [fields]="gridFields" [(values)]="gridFilters" placeholder="Rechercher une grille">
+          <edu-filter-bar [fields]="gridFields()" [(values)]="gridFilters" placeholder="Rechercher une grille">
             <span class="filter-result">{{ shownGrids().length }} sur {{ grids().length }}</span>
           </edu-filter-bar>
           <div class="table-scroll" recordTable>
             <table class="data">
               <thead>
                 <tr>
+                  <th scope="col" class="num">#</th>
                   <th scope="col">Matière</th>
+                  <th scope="col">Classe</th>
+                  <th scope="col">Semestre</th>
                   <th scope="col">Évaluation</th>
                   <th scope="col">Statut</th>
                   <th scope="col" class="row-actions-cell">Actions</th>
@@ -122,7 +118,10 @@
               <tbody>
                 @for (g of shownGrids(); track g.id) {
                   <tr>
+                    <td class="num tnum">{{ $any(g).recordNumber ?? $any(g).code ?? $index + 1 }}</td>
                     <td>{{ g.subjectName }}</td>
+                    <td>{{ g.classCode ?? '—' }}</td>
+                    <td>{{ periodLabel(g.academicPeriodId) }}</td>
                     <td>{{ assessmentLabels[g.assessmentType] ?? g.assessmentType }}</td>
                     <td>
                       <span class="badge {{ statuses[g.status].badge }}">{{ statuses[g.status].label }}</span>
@@ -142,120 +141,172 @@
       </section>
     }
     @case ('sheet') {
-      @if (sheetGrids().length > 0) {
-        <div class="filter-bar sheet-bar">
-          <div class="filter-row">
-            <label class="visually-hidden" for="sheet-subject">Matière</label>
-            <select id="sheet-subject" [ngModel]="sheetGrids()[0].subjectName" (ngModelChange)="subject.set($event)">
-              @for (s of subjects(); track s) {
-                <option [value]="s">{{ s }}</option>
-              }
-            </select>
-            <div class="search-input">
-              <edu-icon name="search" />
-              <input
-                type="search"
-                aria-label="Nom de l'étudiant"
-                placeholder="Nom de l'étudiant"
-                [value]="sheetQuery()"
-                (input)="sheetQuery.set($any($event.target).value)"
-              />
-            </div>
-            @if (editable()) {
-              <button type="button" class="btn" (click)="saveSheet()">Enregistrer les notes</button>
-            }
-          </div>
-        </div>
-        <div class="table-scroll grade-sheet">
-          <table class="data">
-            <thead>
-              <tr>
-                <th scope="col">Étudiant</th>
-                @for (g of sheetGrids(); track g.id) {
-                  <th scope="col">
-                    <span class="grade-head">
-                      <span
-                        >{{ assessmentLabels[g.assessmentType] ?? g.assessmentType }}
-                        <small>sur {{ g.maxScore }}</small></span
-                      >
-                      <span class="badge {{ statuses[g.status].badge }}">{{ statuses[g.status].label }}</span>
-                      @if (canEnter && !locked(g)) {
-                        <button type="button" class="btn btn-secondary btn-sm" (click)="saveSheet(g)">Confirmer</button>
-                      }
-                    </span>
-                  </th>
-                }
-                <th scope="col">Résultat</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (l of shownLines(); track l.studentId) {
-                <tr>
-                  <td>
-                    <span class="cell-person-text">
-                      <strong>{{ l.fullName }}</strong>
-                      <span class="cell-person-detail">{{ l.matricule }}</span>
-                    </span>
-                  </td>
-                  @for (g of sheetGrids(); track g.id; let i = $index) {
-                    <td>
-                      @if (l.cells[i]; as c) {
-                        <span class="grade-cell">
-                          <input
-                            type="number"
-                            inputmode="decimal"
-                            min="0"
-                            step="0.25"
-                            [max]="g.maxScore"
-                            [(ngModel)]="c.score"
-                            [disabled]="!canEnter || locked(g)"
-                            [attr.aria-label]="
-                              (assessmentLabels[g.assessmentType] ?? g.assessmentType) + ' : ' + l.fullName
-                            "
-                          />
-                          <select
-                            [(ngModel)]="c.reason"
-                            [disabled]="!canEnter || locked(g)"
-                            [attr.aria-label]="
-                              'Motif, ' + (assessmentLabels[g.assessmentType] ?? g.assessmentType) + ' : ' + l.fullName
-                            "
+      <section class="list-panel" aria-label="Notes">
+        <edu-filter-bar [fields]="sheetFields()" [(values)]="sheetFilters" placeholder="Rechercher un étudiant">
+          <span class="filter-result">{{
+            entering() ? shownLines().length + ' étudiants' : notes().length + ' notes'
+          }}</span>
+          @if (entering() && editable()) {
+            <button type="button" class="btn btn-sm" (click)="saveSheet()">Enregistrer les notes</button>
+          }
+        </edu-filter-bar>
+        @if (entering()) {
+          @if (sheetGrids().length > 0) {
+            <div class="table-scroll grade-sheet">
+              <table class="data">
+                <thead>
+                  <tr>
+                    <th scope="col" class="num">#</th>
+                    <th scope="col">Étudiant</th>
+                    @for (g of sheetGrids(); track g.id) {
+                      <th scope="col">
+                        <span class="grade-head">
+                          <span
+                            >{{ assessmentLabels[g.assessmentType] ?? g.assessmentType }}
+                            <small>sur {{ g.maxScore }}</small></span
                           >
-                            <option [ngValue]="null">Sans motif</option>
-                            @for (r of reasons; track r[0]) {
-                              <option [value]="r[0]">{{ r[1] }}</option>
-                            }
-                          </select>
+                          <span class="badge {{ statuses[g.status].badge }}">{{ statuses[g.status].label }}</span>
+                          @if (canEnter && !locked(g)) {
+                            <button type="button" class="btn btn-secondary btn-sm" (click)="saveSheet(g)">
+                              Confirmer
+                            </button>
+                          }
                         </span>
+                      </th>
+                    }
+                    <th scope="col">Résultat</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (l of shownLines(); track l.studentId) {
+                    <tr>
+                      <td class="num tnum">{{ $any(l).recordNumber ?? $any(l).code ?? $index + 1 }}</td>
+                      <td>
+                        <span class="cell-person-text">
+                          <strong>{{ l.fullName }}</strong>
+                          <span class="cell-person-detail">{{ l.matricule }}</span>
+                        </span>
+                      </td>
+                      @for (g of sheetGrids(); track g.id; let i = $index) {
+                        <td>
+                          @if (l.cells[i]; as c) {
+                            <span class="grade-cell">
+                              <input
+                                type="number"
+                                inputmode="decimal"
+                                min="0"
+                                step="0.25"
+                                [max]="g.maxScore"
+                                [(ngModel)]="c.score"
+                                [disabled]="!canEnter || locked(g)"
+                                [attr.aria-label]="
+                                  (assessmentLabels[g.assessmentType] ?? g.assessmentType) + ' : ' + l.fullName
+                                "
+                              />
+                              <select
+                                [(ngModel)]="c.reason"
+                                [disabled]="!canEnter || locked(g)"
+                                [attr.aria-label]="
+                                  'Motif, ' +
+                                  (assessmentLabels[g.assessmentType] ?? g.assessmentType) +
+                                  ' : ' +
+                                  l.fullName
+                                "
+                              >
+                                <option [ngValue]="null">Sans motif</option>
+                                @for (r of reasons; track r[0]) {
+                                  <option [value]="r[0]">{{ r[1] }}</option>
+                                }
+                              </select>
+                            </span>
+                          } @else {
+                            —
+                          }
+                        </td>
+                      }
+                      <td>
+                        @if (complete(l)) {
+                          <span class="badge badge-success">Complète</span>
+                        } @else {
+                          <span class="badge badge-warning">À saisir</span>
+                        }
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td [attr.colspan]="sheetGrids().length + 3" class="list-empty">
+                        <edu-empty-state icon="search" title="Aucun étudiant" />
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <edu-empty-state
+              icon="clipboard"
+              title="Aucune évaluation pour cette classe et cette matière"
+              hint="Créez-la dans Évaluations, ou l'enseignant l'ouvre depuis son portail."
+            />
+          }
+        } @else {
+          <p class="edu-muted sheet-hint">
+            Pour saisir des notes, choisissez une classe et une matière dans « Filtres ».
+          </p>
+          <div class="table-scroll">
+            <table class="data">
+              <thead>
+                <tr>
+                  <th scope="col" class="num">#</th>
+                  <th scope="col">Étudiant</th>
+                  <th scope="col">Classe</th>
+                  <th scope="col">Matière</th>
+                  <th scope="col">Évaluation</th>
+                  <th scope="col">Semestre</th>
+                  <th scope="col" class="num">Note</th>
+                  <th scope="col">Statut</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (n of shownNotes(); track n.g.id + n.r.studentId) {
+                  <tr>
+                    <td class="num tnum">{{ $index + 1 }}</td>
+                    <td>
+                      <span class="cell-person-text">
+                        <strong>{{ n.r.fullName }}</strong>
+                        <span class="cell-person-detail">{{ n.r.matricule }}</span>
+                      </span>
+                    </td>
+                    <td>{{ n.g.classCode ?? '—' }}</td>
+                    <td>{{ n.g.subjectName }}</td>
+                    <td>{{ assessmentLabels[n.g.assessmentType] ?? n.g.assessmentType }}</td>
+                    <td>{{ periodLabel(n.g.academicPeriodId) }}</td>
+                    <td class="num tnum">
+                      @if (n.r.score !== null) {
+                        {{ n.r.score | number: '1.0-2' }} / {{ n.g.maxScore }}
                       } @else {
-                        —
+                        {{ n.r.reason ? (reasonLabels[n.r.reason] ?? n.r.reason) : '—' }}
                       }
                     </td>
-                  }
-                  <td>
-                    @if (complete(l)) {
-                      <span class="badge badge-success">Complète</span>
-                    } @else {
-                      <span class="badge badge-warning">À saisir</span>
-                    }
-                  </td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td [attr.colspan]="sheetGrids().length + 2" class="list-empty">
-                    <edu-empty-state icon="search" title="Aucun étudiant" />
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      } @else {
-        <edu-empty-state
-          icon="clipboard"
-          title="Aucune évaluation pour cette classe"
-          hint="Créez-la dans Évaluations, ou l'enseignant l'ouvre depuis son portail."
-        />
-      }
+                    <td>
+                      <span class="badge {{ statuses[n.g.status].badge }}">{{ statuses[n.g.status].label }}</span>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="8" class="list-empty"><edu-empty-state icon="clipboard" title="Aucune note" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (notes().length > shownNotes().length) {
+            <p class="edu-muted sheet-hint">
+              {{ shownNotes().length }} premières notes sur {{ notes().length }} : affinez avec « Filtres ».
+            </p>
+          }
+        }
+      </section>
     }
   }
 }

@@ -2686,3 +2686,17 @@
     padding-inline: 16px;
   }
 }
+
+// Stages: the search above the lists, the buttons of a request side by side.
+.tst-search {
+  max-width: 24rem;
+  margin-block-end: 1rem;
+}
+
+.tst-actions {
+  white-space: nowrap;
+
+  .btn + .btn {
+    margin-inline-start: 0.35rem;
+  }
+}

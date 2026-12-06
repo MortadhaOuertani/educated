@@ -36,10 +36,6 @@
     </div>
   </header>
 
-  @if (error()) {
-    <p class="ax-banner ax-banner-bad" role="alert">{{ error() }}</p>
-  }
-
   <section aria-label="Règles de calcul" class="ax-rules">
     <div class="ax-rule">
       <span aria-hidden="true" class="ax-rule-icon blue">
@@ -105,7 +101,7 @@
         </span>
         <span class="ax-note">Heures réalisées / dues. Cliquez une ligne pour le détail.</span>
       </div>
-      <div class="ax-filters">
+      <div class="ax-filters" [class.open]="filtersOpen()">
         <label class="ax-field ax-grow">
           <span>Enseignant ou matricule</span>
           <span class="ax-input-icon">
@@ -120,22 +116,43 @@
             />
           </span>
         </label>
+        <button
+          type="button"
+          class="ui-btn ui-btn-outline ax-filters-toggle"
+          [attr.aria-expanded]="filtersOpen()"
+          (click)="filtersOpen.set(!filtersOpen())"
+        >
+          <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 5h18l-7 8v6l-4 2v-8z"></path>
+          </svg>
+          Filtres
+        </button>
         <label class="ax-field">
           <span>Grade</span>
-          <select class="ax-w190" [value]="grade()" (change)="grade.set($any($event.target).value)">
+          <edu-combobox class="ax-w190" [value]="grade()" (valueChange)="grade.set($event)" ariaLabel="Grade">
             <option value="all">Tous les grades</option>
             @for (g of grades(); track g) {
               <option [value]="g" [selected]="grade() === g">{{ g }}</option>
             }
-          </select>
+          </edu-combobox>
         </label>
         <label class="ax-field">
           <span>Statut</span>
-          <select class="ax-w140" [value]="statut()" (change)="statut.set($any($event.target).value)">
+          <edu-combobox class="ax-w140" [value]="statut()" (valueChange)="statut.set($event)" ariaLabel="Statut">
             <option value="all">Tous</option>
             <option value="perm">Permanent</option>
             <option value="vac">Vacataire</option>
-          </select>
+          </edu-combobox>
         </label>
       </div>
       <div class="ax-chips-row">
@@ -163,9 +180,27 @@
       </div>
     </div>
 
+    @if (selection().length > 0) {
+      <div role="region" aria-label="Actions groupées" class="ax-bulk">
+        <span class="tnum ax-bulk-text"
+          >{{ selection().length }} enseignant{{ selection().length > 1 ? 's' : '' }} sélectionné{{
+            selection().length > 1 ? 's' : ''
+          }}</span
+        >
+        <button type="button" class="ax-bulk-btn" (click)="exportCsv(selection())">Exporter</button>
+        <button type="button" class="ax-bulk-btn ax-bulk-close" aria-label="Désélectionner" (click)="selected.set({})">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+    }
+
     <div class="ax-scroll">
       <div class="ax-grid-wrap ax-w1200">
         <div aria-hidden="true" class="ax-grid ax-groups" [style.grid-template-columns]="cols()">
+          <span></span>
+          <span></span>
           <span class="span2"></span>
           @for (s of semesters(); track s.periodId; let i = $index) {
             <span class="span2 grp" [class.grp-blue]="i === 0" [class.grp-grey]="i > 0">{{ semLabel(s) }}</span>
@@ -173,6 +208,9 @@
           <span class="span4"></span>
         </div>
         <div class="ax-grid ax-heads" [style.grid-template-columns]="cols()">
+          <span class="ax-check-cell">
+            <input type="checkbox" aria-label="Sélectionner tous les enseignants" [checked]="allChecked()" (change)="toggleAll()" />
+          </span>
           @for (h of heads(); track h.key) {
             <span
               class="ax-head-cell ax-pad8 align-{{ h.align }}"
@@ -211,13 +249,24 @@
             [class.sel]="openId() === r.o.teacherId"
             [style.grid-template-columns]="cols()"
           >
+            <span class="ax-check-cell">
+              <input
+                type="checkbox"
+                [attr.aria-label]="'Sélectionner ' + r.o.teacherName"
+                [checked]="!!selected()[r.o.teacherId]"
+                (change)="toggle(r)"
+              />
+            </span>
+            <span class="tnum ax-num">{{ $index + 1 }}</span>
             <span class="ax-who ax-who-first">
               <span aria-hidden="true" class="ax-avatar ax-avatar-32 {{ avatar(r) }}">{{
                 initialsOf(r.o.teacherName)
               }}</span>
               <span class="ax-who-text">
                 <button type="button" class="ax-name-btn" (click)="open(r)">{{ r.o.teacherName }}</button>
-                <span class="tnum">{{ r.o.employeeNumber ?? '—' }} · {{ r.o.permanent ? 'Permanent' : 'Vacataire' }}</span>
+                <span class="tnum"
+                  >{{ r.o.employeeNumber ?? '—' }} · {{ r.o.permanent ? 'Permanent' : 'Vacataire' }}</span
+                >
               </span>
             </span>
             <span class="ax-cell-text">{{ r.o.gradeLabel ?? 'Sans grade' }}</span>
@@ -226,7 +275,11 @@
               <span class="ax-sem-cell">
                 <span class="tnum ax-sem-top">
                   <span
-                    ><span class="ax-sem-done" [class.future]="c.future" [class.over]="c.strong === 'over'" [class.short]="c.strong === 'short'"
+                    ><span
+                      class="ax-sem-done"
+                      [class.future]="c.future"
+                      [class.over]="c.strong === 'over'"
+                      [class.short]="c.strong === 'short'"
                       >{{ c.done }}</span
                     ><span class="ax-sem-due">{{ c.due }}</span></span
                   >
@@ -247,7 +300,9 @@
               ><span class="ax-sem-due">{{ r.o.permanent ? ' / ' + r.o.supervision.due : '' }}</span></span
             >
             <span class="ax-end">
-              <span class="tnum ax-pill" [class.over]="r.extra > 0" [class.short]="r.extra < 0">{{ signed(r.extra) }}</span>
+              <span class="tnum ax-pill" [class.over]="r.extra > 0" [class.short]="r.extra < 0">{{
+                signed(r.extra)
+              }}</span>
             </span>
             <span class="tnum ax-total">{{ money(r.o.totalAmount) }}</span>
             <span class="ax-end ax-pad-14">
@@ -266,6 +321,7 @@
 
         @if (sorted().length > 0) {
           <div class="ax-grid ax-foot" [style.grid-template-columns]="cols()">
+            <span></span>
             <span class="span2 ax-foot-label ax-foot-first">{{ foot().label }}</span>
             @for (f of foot().sems; track $index) {
               <span class="tnum ax-foot-cell" [class.left]="!f.right" [class.zero]="f.future">{{ f.text }}</span>
@@ -315,12 +371,16 @@
           </button>
         </span>
         <button type="button" class="ax-icon-btn ax-close-btn" aria-label="Fermer" (click)="openId.set(null)">
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
         </button>
       </div>
       <div class="ax-drawer-body">
         <div class="ax-drawer-card">
-          <span aria-hidden="true" class="ax-avatar ax-avatar-48 {{ avatar(r) }}">{{ initialsOf(r.o.teacherName) }}</span>
+          <span aria-hidden="true" class="ax-avatar ax-avatar-48 {{ avatar(r) }}">{{
+            initialsOf(r.o.teacherName)
+          }}</span>
           <span class="ax-drawer-who">
             <h2 id="ot-drawer-title">{{ r.o.teacherName }}</h2>
             <span class="tnum"
@@ -354,9 +414,11 @@
               <span class="tnum ax-block-bar-top"
                 ><span class="ax-muted">{{ b.barLabel }}</span
                 ><span
-                  ><span class="ax-strong" [class.over]="b.doneTone === 'over'" [class.short]="b.doneTone === 'short'">{{
-                    b.done
-                  }}</span
+                  ><span
+                    class="ax-strong"
+                    [class.over]="b.doneTone === 'over'"
+                    [class.short]="b.doneTone === 'short'"
+                    >{{ b.done }}</span
                   ><span class="ax-sem-due">{{ b.due }}</span></span
                 ></span
               >
@@ -368,7 +430,9 @@
               @for (f of b.figs; track f.label) {
                 <div>
                   <dt>{{ f.label }}</dt>
-                  <dd class="tnum" [class.over]="f.tone === 'over'" [class.short]="f.tone === 'short'">{{ f.value }}</dd>
+                  <dd class="tnum" [class.over]="f.tone === 'over'" [class.short]="f.tone === 'short'">
+                    {{ f.value }}
+                  </dd>
                 </div>
               }
             </dl>

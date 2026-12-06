@@ -39,10 +39,6 @@
   </edu-combobox>
 </div>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-
 @if (pilot(); as p) {
   <div class="kpi-row">
     <div
@@ -93,6 +89,7 @@
         <table class="data">
           <thead>
             <tr>
+              <th scope="col" class="num">#</th>
               <th scope="col">{{ tab() === 'class' ? 'Classe' : 'Matière' }}</th>
               <th scope="col" class="num">Présences comptées</th>
               <th scope="col" class="num">Absences</th>
@@ -104,6 +101,7 @@
           <tbody>
             @for (r of rows(); track r.id) {
               <tr>
+                <td class="num tnum">{{ $any(r).recordNumber ?? $any(r).code ?? $index + 1 }}</td>
                 <td>
                   <span class="cell-person-text">
                     <strong>{{ r.label }}</strong>

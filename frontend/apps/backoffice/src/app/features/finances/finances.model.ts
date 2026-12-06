@@ -7,6 +7,10 @@ export interface Installment {
   status?: string;
   matricule: string | null;
   studentName: string | null;
+  recordNumber?: number | null;
+  /** Due after the diploma (payment modes M2, M3…): `monthsAfterGraduation` later. */
+  deferred?: boolean;
+  monthsAfterGraduation?: number | null;
 }
 
 export interface FeeSchedule {
@@ -20,14 +24,39 @@ export interface FeeSchedule {
 
 /** GET /api/finances/students/{id}/account */
 export interface StudentAccount {
-  plans: {
-    id: string;
-    totalAmount: number;
-    paidAmount: number;
-    status: string;
-    installments: Installment[];
-  }[];
-  payments: { id: string; amount: number; paidAt: string; method: string; receiptNumber: string }[];
+  plans: FeePlan[];
+  payments: AccountPayment[];
+}
+
+export interface FeePlan {
+  id: string;
+  recordNumber?: number | null;
+  enrollmentId?: string | null;
+  totalAmount: number;
+  paidAmount: number;
+  status: string;
+  installments: Installment[];
+  paymentModeId?: string | null;
+  fees?: { feeType: string; amount: number }[];
+  scholarshipPercent?: number | null;
+  scholarshipAmount?: number | null;
+}
+
+export interface AccountPayment {
+  id: string;
+  recordNumber?: number | null;
+  amount: number;
+  paidAt: string;
+  method: string;
+  reference?: string | null;
+  receiptNumber: string;
+}
+
+export interface PaymentModeOption {
+  id: string;
+  code: string;
+  label: string;
+  active: boolean;
 }
 
 export interface LevelOption {
@@ -63,8 +92,12 @@ export function remainingAmount(installment: Pick<Installment, 'amount' | 'paidA
   return Math.round((installment.amount - installment.paidAmount) * 1000) / 1000;
 }
 
+/** What the student still owes on a plan: the total less the bourse, less what was paid. */
+export function planRest(plan: FeePlan): number {
+  return Math.max(0, Math.round((plan.totalAmount - (plan.scholarshipAmount ?? 0) - plan.paidAmount) * 1000) / 1000);
+}
+
 /** What is still due on all plans of an account. */
 export function accountBalance(account: StudentAccount): number {
-  const due = account.plans.reduce((sum, plan) => sum + plan.totalAmount - plan.paidAmount, 0);
-  return Math.round(due * 1000) / 1000;
+  return Math.round(account.plans.reduce((sum, plan) => sum + planRest(plan), 0) * 1000) / 1000;
 }

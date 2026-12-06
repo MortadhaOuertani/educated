@@ -1,0 +1,342 @@
+// Étudiants, as in the mockup: a column of blocks (title, views, search, tags, bulk bar, table, pages).
+@use 'settings/breakpoints' as *;
+
+.st {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.st-muted {
+  color: var(--muted-foreground);
+}
+
+.st-small {
+  font-size: 12px;
+}
+
+// 1. Title and page actions
+.st-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.st-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  h1 {
+    font-size: 26px;
+    line-height: 1.2;
+  }
+
+  span {
+    font-size: 14px;
+  }
+}
+
+.st-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+// 2. Search: a toolbar (search, filters, search button, columns); the filters open below it.
+.st-search {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px;
+}
+
+.st-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-q {
+  position: relative;
+  display: flex;
+  flex: 1 1 260px;
+  align-items: center;
+  min-width: 0;
+
+  svg {
+    position: absolute;
+    left: 10px;
+    color: var(--muted-foreground);
+  }
+
+  input {
+    padding-left: 34px;
+  }
+}
+
+.st-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.st-search-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 16px;
+  padding: 16px 4px 4px;
+  border-top: 1px solid var(--border);
+}
+
+.st-search-foot {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+// 4. Tags of the search sent
+.st-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.st-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 6px 0 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--secondary);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--border);
+  }
+}
+
+.st-clear {
+  color: var(--primary);
+}
+
+// 5. Bulk actions: a light band in the primary colour, under the search, while rows are ticked.
+.st-bulk {
+  position: sticky;
+  top: calc(var(--edu-topbar-height, 56px) + 8px);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in oklch, var(--primary) 30%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in oklch, var(--primary) 7%, var(--background));
+  box-shadow: var(--shadow-xs);
+}
+
+.st-bulk-count {
+  padding-right: 8px;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.st-bulk-clear {
+  margin-left: auto;
+  color: var(--primary);
+}
+
+// 6. Table: it scrolls inside its card on narrow screens, the page itself never does.
+.st-table-card {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.st-table-scroll {
+  overflow-x: auto;
+}
+
+.st-table {
+  min-width: 1000px;
+}
+
+.st-check {
+  width: 40px;
+}
+
+.st-right {
+  text-align: right;
+}
+
+.st-nowrap {
+  white-space: nowrap;
+}
+
+.st-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--accent);
+    color: var(--foreground);
+  }
+
+  span {
+    font-size: 12px;
+    opacity: 0.7;
+  }
+}
+
+.st-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover .st-name {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.st-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--secondary);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.st-person-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.st-name {
+  font-weight: 600;
+}
+
+.st-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.st-att {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 120px;
+}
+
+.st-att-bar {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--border);
+
+  span {
+    display: block;
+    height: 6px;
+  }
+}
+
+.st-owed {
+  color: var(--destructive);
+  font-weight: 500;
+}
+
+.st-empty {
+  height: auto !important;
+  padding: 48px 16px !important;
+  text-align: center;
+
+  strong,
+  span {
+    display: block;
+    margin-bottom: 8px;
+  }
+}
+
+// 7. Pages
+.st-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.st-pages {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.st-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  select {
+    width: auto;
+  }
+}
+
+@media (max-width: $edu-phone) {
+  .st-search {
+    padding: 16px;
+  }
+
+  .st-search-foot button,
+  .st-actions button {
+    flex: 1 1 auto;
+  }
+
+  .st-bulk-clear {
+    margin-left: 0;
+  }
+
+  .st-bulk {
+    position: static;
+  }
+}

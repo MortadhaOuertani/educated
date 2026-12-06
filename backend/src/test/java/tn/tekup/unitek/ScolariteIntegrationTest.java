@@ -1,9 +1,11 @@
 package tn.tekup.unitek;
 
+import java.util.UUID;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -60,6 +62,38 @@ class ScolariteIntegrationTest extends IntegrationTest {
                                 """.formatted(classId)))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("enrollment.duplicate"));
+
+        // The list filters on schooling: in this class now, assigned or not, and by phone.
+        mvc.perform(get("/api/scolarite/students?page=0&matricule=T-1001&classId=" + classId)
+                        .with(as("scolarite.agent")))
+                .andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get("/api/scolarite/students?page=0&matricule=T-1001&assigned=true").with(as("scolarite.agent")))
+                .andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get("/api/scolarite/students?page=0&matricule=T-1001&assigned=false").with(as("scolarite.agent")))
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get("/api/scolarite/students?page=0&matricule=T-1001&classId=" + UUID.randomUUID())
+                        .with(as("scolarite.agent")))
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        // Groups of practical work: the student goes into « Groupe 2 », then out of any group.
+        String enrollmentId = read(body(mvc.perform(get("/api/scolarite/students/" + studentId + "/enrollments")
+                .with(as("scolarite.agent")))), "$[0].id");
+        mvc.perform(put("/api/scolarite/school-classes/" + classId + "/groups").with(as("scolarite.agent"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"groups\": {\"" + enrollmentId + "\": \"Groupe 2\"}}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/scolarite/students/" + studentId + "/enrollments").with(as("scolarite.agent")))
+                .andExpect(jsonPath("$[0].assignments[0].groupCode").value("Groupe 2"));
+        mvc.perform(put("/api/scolarite/school-classes/" + UUID.randomUUID() + "/groups").with(as("scolarite.agent"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"groups\": {\"" + enrollmentId + "\": \"Groupe 1\"}}"))
+                .andExpect(jsonPath("$.code").value("enrollment.notInClass"));
+        mvc.perform(put("/api/scolarite/school-classes/" + classId + "/groups").with(as("scolarite.agent"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"groups\": {\"" + enrollmentId + "\": \"\"}}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/scolarite/students/" + studentId + "/enrollments").with(as("scolarite.agent")))
+                .andExpect(jsonPath("$[0].assignments[0].groupCode").doesNotExist());
     }
 
     @Test
@@ -110,5 +144,73 @@ class ScolariteIntegrationTest extends IntegrationTest {
         mvc.perform(get("/api/scolarite/students").with(as("teacher.demo"))).andExpect(status().isForbidden());
         mvc.perform(get("/api/student/profile").with(as("scolarite.agent"))).andExpect(status().isForbidden());
         mvc.perform(get("/api/scolarite/students").with(as("scolarite.agent"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void studentChangesTheirOwnDetailsButNotTheirSignInEmail() throws Exception {
+        String email = read(body(mvc.perform(get("/api/student/profile").with(as("student.demo")))), "$.student.person.email");
+        mvc.perform(put("/api/student/profile").with(as("student.demo")).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"firstName": " Demo ", "lastName": "Student", "email": "autre@test.local",
+                                 "mobile": "+216 22 000 111", "birthPlace": "Sousse",
+                                 "address": {"line1": "12 rue de Carthage", "city": "Tunis"}}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.student.person.firstName").value("Demo"))
+                .andExpect(jsonPath("$.student.person.mobile").value("+216 22 000 111"))
+                .andExpect(jsonPath("$.student.person.address.city").value("Tunis"))
+                .andExpect(jsonPath("$.student.person.email").value(email))
+                .andExpect(jsonPath("$.student.matricule").value("DEMO-0001"));
+        mvc.perform(put("/api/student/profile").with(as("student.demo")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\": \"\", \"lastName\": \"Student\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("student.nameRequired"));
+        mvc.perform(put("/api/student/profile").with(as("scolarite.agent")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\": \"X\", \"lastName\": \"Y\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void twoStudentsCannotShareAnEmail() throws Exception {
+        String json = """
+                {"matricule": "%s", "person": {"firstName": "Nour", "lastName": "Trabelsi", "email": "%s"}}
+                """;
+        mvc.perform(post("/api/scolarite/students").with(as("scolarite.agent"))
+                        .contentType(MediaType.APPLICATION_JSON).content(json.formatted("E-1", "nour@test.local")))
+                .andExpect(status().isCreated());
+        // Same address, other case: refused.
+        mvc.perform(post("/api/scolarite/students").with(as("scolarite.agent"))
+                        .contentType(MediaType.APPLICATION_JSON).content(json.formatted("E-2", " Nour@Test.local ")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("student.emailUsed"));
+        mvc.perform(post("/api/scolarite/students").with(as("scolarite.agent"))
+                        .contentType(MediaType.APPLICATION_JSON).content(json.formatted("E-2", "pas-un-email")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("student.emailInvalid"));
+        String other = read(body(mvc.perform(post("/api/scolarite/students").with(as("scolarite.agent"))
+                        .contentType(MediaType.APPLICATION_JSON).content(json.formatted("E-2", "nour2@test.local")))
+                .andExpect(status().isCreated())), "$.id");
+        // Update: taking another student's address is refused, keeping its own is fine.
+        mvc.perform(put("/api/scolarite/students/" + other).with(as("scolarite.agent"))
+                        .contentType(MediaType.APPLICATION_JSON).content(json.formatted("E-2", "nour@test.local")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("student.emailUsed"));
+        mvc.perform(put("/api/scolarite/students/" + other).with(as("scolarite.agent"))
+                        .contentType(MediaType.APPLICATION_JSON).content(json.formatted("E-2", "nour2@test.local")))
+                .andExpect(status().isOk());
+
+        // The list filters on the record's fields too (here the gender, given for neither).
+        mvc.perform(get("/api/scolarite/students").param("page", "0").param("q", "Nour Trabelsi").with(as("scolarite.agent")))
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get("/api/scolarite/students").param("page", "0").param("q", "Nour Trabelsi")
+                        .param("gender", "FEMALE").param("phone", "99 88")
+                        .with(as("scolarite.agent")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+        // Nationality is matched too (given for neither).
+        mvc.perform(get("/api/scolarite/students").param("page", "0").param("q", "Nour Trabelsi")
+                        .param("nationality", "zz-none").with(as("scolarite.agent")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
     }
 }

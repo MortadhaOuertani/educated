@@ -1,5 +1,9 @@
 export interface Grid {
   id: string;
+  recordNumber?: number;
+  schoolClassId?: string;
+  classCode?: string | null;
+  academicPeriodId?: string;
   subjectName: string;
   assessmentType: string;
   status: 'OPEN' | 'IN_PROGRESS' | 'CONFIRMED' | 'PUBLISHED';

@@ -1,22 +1,28 @@
 import { DatePipe, KeyValuePipe } from '@angular/common';
 import { Router } from '@angular/router';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ApiService, LiveService, errorMessage } from '@edu/core';
+import { IconComponent } from '../icon/icon.component';
+import { timeAgo } from '../shell/shell.model';
 import {
+  NOTIFICATION_ICON,
   NOTIFICATION_TYPE,
-  NewsItem,
   NotificationItem,
   Preference,
   isShown,
   notificationLink,
+  dayGroup,
   portalPages,
 } from './notifications.model';
 
-/** Notifications, news and the choice of which notifications to receive, the same in the three portals. */
+/**
+ * Notifications, newest first and grouped by day (all, or the unread ones only), and the choice of which kinds to
+ * receive; the same in the three portals.
+ */
 @Component({
   selector: 'edu-notifications-page',
-  imports: [DatePipe, KeyValuePipe],
+  imports: [DatePipe, KeyValuePipe, IconComponent],
   templateUrl: './notifications.page.html',
 })
 export class NotificationsPage {
@@ -27,7 +33,26 @@ export class NotificationsPage {
 
   protected readonly typeLabel = NOTIFICATION_TYPE;
   protected readonly notifications = signal<NotificationItem[]>([]);
-  protected readonly news = signal<NewsItem[]>([]);
+  protected readonly icons = NOTIFICATION_ICON;
+  protected readonly ago = timeAgo;
+  protected readonly onlyUnread = signal(false);
+  /** The notifications shown, under their day heading. */
+  protected readonly groups = computed(() => {
+    const groups: { label: string; items: NotificationItem[] }[] = [];
+    for (const n of this.notifications()) {
+      if (this.onlyUnread() && n.readAt) {
+        continue;
+      }
+      const label = dayGroup(n.createdAt);
+      const last = groups[groups.length - 1];
+      if (last?.label === label) {
+        last.items.push(n);
+      } else {
+        groups.push({ label, items: [n] });
+      }
+    }
+    return groups;
+  });
   protected readonly preferences = signal<Preference[]>([]);
   protected readonly unread = signal(0);
   protected readonly loading = signal(true);
@@ -62,10 +87,6 @@ export class NotificationsPage {
         ]),
       );
     this.load();
-    this.api.get<NewsItem[]>('/me/news').subscribe({
-      next: (news) => this.news.set(news),
-      error: (e) => this.error.set(errorMessage(e)),
-    });
     this.api.get<Preference[]>('/me/notification-preferences').subscribe({
       next: (list) => this.preferences.set(list),
       error: (e) => this.error.set(errorMessage(e)),

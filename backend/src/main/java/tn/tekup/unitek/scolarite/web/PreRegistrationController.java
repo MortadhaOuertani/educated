@@ -53,7 +53,11 @@ class PreRegistrationController {
                     Map.entry("lastName", "applicant.lastName"), Map.entry("firstName", "applicant.firstName"),
                     Map.entry("email", "applicant.email"), Map.entry("createdAt", "createdAt"),
                     Map.entry("baccalaureateYear", "baccalaureateYear"),
-                    Map.entry("baccalaureateSection", "baccalaureateSection")),
+                    Map.entry("baccalaureateSection", "baccalaureateSection"),
+                    Map.entry("baccalaureateAverage", "baccalaureateAverage"),
+                    Map.entry("nationality", "applicant.nationality"), Map.entry("birthDate", "applicant.birthDate"),
+                    Map.entry("birthPlace", "applicant.birthPlace"),
+                    Map.entry("lastStudyInstitution", "lastStudyInstitution"), Map.entry("programId", "programId")),
             List.of("applicant.lastName", "applicant.firstName", "applicant.email", "applicant.mobile",
                     "idDocumentNumber"),
             Sort.by(Sort.Direction.DESC, "createdAt"));
@@ -118,7 +122,7 @@ class PreRegistrationController {
     }
 
     record StatusRequest(@NotEmpty @Size(max = 500) List<UUID> ids, @NotNull PreRegistrationStatus status,
-            @Size(max = 1000) String note, UUID paymentModeId) {
+            @Size(max = 1000) String note, UUID studyLevelId, UUID paymentModeId) {
     }
 
     record Failure(UUID id, String code, String message) {
@@ -177,7 +181,7 @@ class PreRegistrationController {
         List<Failure> failed = new ArrayList<>();
         for (UUID id : new LinkedHashSet<>(r.ids())) {
             try {
-                service.changeStatus(id, r.status(), r.note(), r.paymentModeId());
+                service.changeStatus(id, r.status(), r.note(), r.studyLevelId(), r.paymentModeId());
                 done.add(id);
             } catch (BusinessRuleException e) {
                 failed.add(new Failure(id, e.getCode(), e.getMessage()));

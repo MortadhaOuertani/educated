@@ -68,6 +68,15 @@ export interface MailItem {
   unread: boolean;
   attachments: number;
   recipients: number;
+  /** Sent messages: how many recipients opened it. */
+  read?: number;
+}
+
+/** GET /me/mail/{id}/readers, /me/actualites/{id}/readers: who received it and when each one read it. */
+export interface Readers {
+  total: number;
+  read: number;
+  people: { name: string; detail: string | null; role: Role; readAt: string | null }[];
 }
 
 export interface Reply {
@@ -122,6 +131,8 @@ export interface Actualite {
   republishedAsId: string | null;
   republishedFrom: string | null;
   republishedTo: string | null;
+  /** How many of its recipients opened it. */
+  views?: number;
 }
 
 export const NEWS_STATE: Record<NewsState, string> = {

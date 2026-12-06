@@ -1,8 +1,47 @@
-<h1>Demandes de documents</h1>
+<header class="st-head">
+  <div>
+    <h1>Demandes de documents</h1>
+    <p>Attestations, relevés, certificats : demandez-les ici et suivez leur préparation.</p>
+  </div>
+</header>
 
-<form class="card" (ngSubmit)="submit()">
-  <h2>Nouvelle demande</h2>
-  <div class="form">
+<div class="st-grid">
+  <section class="st-panel st-panel-flush" aria-labelledby="dr-list">
+    <div class="st-panel-head">
+      <h2 id="dr-list">Mes demandes <span class="st-count">{{ requests().length }}</span></h2>
+    </div>
+    @if (requests().length === 0) {
+      <div class="st-empty">
+        <edu-icon name="file" />
+        <strong>Aucune demande pour le moment</strong>
+        <span>Choisissez un document dans le formulaire pour faire votre première demande.</span>
+      </div>
+    } @else {
+      <ul class="st-rows">
+        @for (request of requests(); track request.id) {
+          <li class="st-row">
+            <span class="st-icon" [class.ok]="request.status === 'DONE'" [class.bad]="request.status === 'REJECTED'">
+              <edu-icon name="file" />
+            </span>
+            <span class="st-row-main">
+              <strong>{{ request.documentType.label.fr }}</strong>
+              <span>Demandée le {{ request.requestedAt | date: 'd MMMM y' }} · {{ languages[request.documentType.language] }}</span>
+              @if (request.rejectionReason) {
+                <span class="dr-reason">{{ request.rejectionReason }}</span>
+              }
+            </span>
+            <span class="st-row-side">
+              <span [class]="'badge ' + statuses[request.status].badge">{{ statuses[request.status].label }}</span>
+            </span>
+          </li>
+        }
+      </ul>
+      <p class="st-note dr-foot"><edu-icon name="info" />Une demande « Traitée » est prête : retirez votre document à la scolarité.</p>
+    }
+  </section>
+
+  <form class="st-panel st-form" (ngSubmit)="submit()" aria-labelledby="dr-new">
+    <div class="st-panel-head"><h2 id="dr-new"><edu-icon name="plus" />Nouvelle demande</h2></div>
     <div class="field">
       <label for="type">Document</label>
       <select id="type" name="type" [(ngModel)]="documentTypeId" required>
@@ -16,48 +55,17 @@
       <label for="reason">Motif</label>
       <input id="reason" name="reason" [(ngModel)]="reason" placeholder="Ex. : dossier de bourse" />
     </div>
-    <div class="field">
-      <label for="proof">Justificatif (facultatif, PDF/JPG/PNG, 5 Mo)</label>
+    <label class="st-file" for="proof">
+      <edu-icon name="paperclip" />
+      <span><strong>{{ proofName() || 'Ajouter un justificatif' }}</strong><br />Facultatif · PDF, JPG ou PNG · 5 Mo</span>
       <input id="proof" type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="pickProof($event)" />
-    </div>
-    <button class="btn" type="submit" [disabled]="!documentTypeId || sending()">Envoyer la demande</button>
-  </div>
-  @if (formError()) {
-    <p class="edu-error">{{ formError() }}</p>
-  }
-  @if (sent()) {
-    <p class="edu-success">Votre demande a été déposée.</p>
-  }
-</form>
-
-<h2>Mes demandes</h2>
-@if (requests().length === 0) {
-  <p class="edu-muted">Aucune demande pour le moment.</p>
-} @else {
-  <table class="data">
-    <thead>
-      <tr>
-        <th>Document</th>
-        <th>Langue</th>
-        <th>Demandée le</th>
-        <th>Statut</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (request of requests(); track request.id) {
-        <tr>
-          <td>{{ request.documentType.label.fr }}</td>
-          <td>{{ languages[request.documentType.language] }}</td>
-          <td>{{ request.requestedAt | date: 'dd/MM/yyyy' }}</td>
-          <td>
-            <span [class]="'badge ' + statuses[request.status].badge">{{ statuses[request.status].label }}</span>
-            @if (request.rejectionReason) {
-              <div class="edu-muted">{{ request.rejectionReason }}</div>
-            }
-          </td>
-        </tr>
-      }
-    </tbody>
-  </table>
-  <p class="edu-muted">Une demande « Traitée » est prête : retirez votre document à la scolarité.</p>
-}
+    </label>
+    @if (formError()) {
+      <p class="edu-error">{{ formError() }}</p>
+    }
+    @if (sent()) {
+      <p class="edu-success">Votre demande a été déposée.</p>
+    }
+    <button class="btn" type="submit" [disabled]="!documentTypeId || sending()"><edu-icon name="send" />Envoyer la demande</button>
+  </form>
+</div>

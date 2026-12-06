@@ -20,6 +20,8 @@ import tn.tekup.unitek.stages.domain.CompanySupervisor;
 import tn.tekup.unitek.stages.domain.Defense;
 import tn.tekup.unitek.stages.domain.DefenseSession;
 import tn.tekup.unitek.stages.domain.Internship;
+import tn.tekup.unitek.stages.domain.InternshipCampaign;
+import tn.tekup.unitek.stages.domain.DefenseMention;
 import tn.tekup.unitek.stages.domain.InternshipNature;
 import tn.tekup.unitek.stages.domain.Jury;
 import tn.tekup.unitek.stages.service.DefenseService;
@@ -28,9 +30,17 @@ import tn.tekup.unitek.stages.service.DefenseService;
 @Component
 class StagesViews {
 
-    record NatureDto(UUID id, Long recordNumber, String code, LocalizedText label, boolean requiresDefense, Integer minWeeks) {
+    record NatureDto(UUID id, Long recordNumber, String code, LocalizedText label, boolean requiresDefense, Integer minWeeks,
+            boolean requiresReport, boolean requiresCertificate) {
         static NatureDto from(InternshipNature n) {
-            return new NatureDto(n.getId(), n.getRecordNumber(), n.getCode(), n.getLabel(), n.isRequiresDefense(), n.getMinWeeks());
+            return new NatureDto(n.getId(), n.getRecordNumber(), n.getCode(), n.getLabel(), n.isRequiresDefense(), n.getMinWeeks(),
+                    n.isRequiresReport(), n.isRequiresCertificate());
+        }
+    }
+
+    record MentionDto(UUID id, Long recordNumber, String label, BigDecimal minGrade) {
+        static MentionDto from(DefenseMention m) {
+            return new MentionDto(m.getId(), m.getRecordNumber(), m.getLabel(), m.getMinGrade());
         }
     }
 
@@ -61,11 +71,21 @@ class StagesViews {
             String mention, boolean published) {
     }
 
+    record SupervisorDto(String firstName, String lastName, String position, String email, String phone) {
+    }
+
     record InternshipDto(UUID id, Long recordNumber, String referenceNumber, String title, String objectives, LocalDate startDate,
             LocalDate endDate, String status, String natureCode, LocalizedText nature, UUID companyId,
             String companyName, String companySupervisor, UUID studentId, String matricule, String studentName,
             UUID academicSupervisorId, String academicSupervisorName, String refusalReason, UUID requestedSessionId,
-            List<DocumentDto> documents, List<HistoryDto> history, DefenseDto defense) {
+            List<DocumentDto> documents, List<HistoryDto> history, DefenseDto defense, UUID natureId,
+            boolean requiresDefense, UUID campaignId, String campaignName, Integer yearNumber,
+            UUID followUpTeacherId, String followUpTeacherName, Instant authorizationRequestedAt,
+            SupervisorDto supervisor, UUID academicYearId) {
+    }
+
+    record CampaignDto(UUID id, Long recordNumber, String name, UUID academicYearId, int yearNumber, UUID natureId,
+            String natureCode, LocalizedText nature, LocalDate opensOn, LocalDate closesOn, String state, long requests) {
     }
 
     record MemberDto(UUID teacherId, String name, String role) {
@@ -105,7 +125,23 @@ class StagesViews {
                         .map(c -> new HistoryDto(c.getFromStatus() == null ? null : c.getFromStatus().name(),
                                 c.getToStatus().name(), c.getComment(), c.getCreatedAt()))
                         .toList(),
-                defense);
+                defense, i.getNature().getId(), i.getNature().isRequiresDefense(),
+                i.getCampaign() == null ? null : i.getCampaign().getId(),
+                i.getCampaign() == null ? null : i.getCampaign().getName(),
+                i.getCampaign() == null ? null : i.getCampaign().getYearNumber(),
+                i.getFollowUpTeacherId(), teacherName(i.getFollowUpTeacherId()), i.getAuthorizationRequestedAt(),
+                supervisor == null ? null : new SupervisorDto(supervisor.getFirstName(), supervisor.getLastName(),
+                        supervisor.getPosition(), supervisor.getEmail(), supervisor.getPhone()),
+                i.getAcademicYearId());
+    }
+
+    /** A request session; state is UPCOMING, OPEN or CLOSED today. */
+    CampaignDto campaign(InternshipCampaign c, long requests) {
+        LocalDate today = LocalDate.now();
+        String state = today.isBefore(c.getOpensOn()) ? "UPCOMING" : today.isAfter(c.getClosesOn()) ? "CLOSED" : "OPEN";
+        return new CampaignDto(c.getId(), c.getRecordNumber(), c.getName(), c.getAcademicYearId(), c.getYearNumber(),
+                c.getNature().getId(), c.getNature().getCode(), c.getNature().getLabel(), c.getOpensOn(),
+                c.getClosesOn(), state, requests);
     }
 
     DefenseDto defense(Defense d, boolean forStudent) {
@@ -114,7 +150,7 @@ class StagesViews {
                 students.findStudent(d.getInternship().getStudentId()).map(StudentInfo::fullName).orElse(null),
                 d.getJury().getId(), d.getJury().getCode(), d.getDefenseDate(), d.getStartTime(), d.getEndTime(),
                 d.getStatus().name(), showGrade ? d.getGrade() : null,
-                showGrade && d.getMention() != null ? d.getMention().name() : null, d.isPublished());
+                showGrade ? d.getMention() : null, d.isPublished());
     }
 
     JuryDto jury(Jury j) {

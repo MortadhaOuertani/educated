@@ -1,12 +1,13 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { ApiService, ASSESSMENT_TYPE, errorMessage, shortTime } from '@edu/core';
+import { IconComponent } from '@edu/ui';
 import { Exam, Grade, ReportCard, GRADE_REASON } from './grades.model';
 
 /** Examens et notes: published exam calendar, published grades and report cards. */
 @Component({
   selector: 'edu-grades-page',
-  imports: [DatePipe, DecimalPipe],
+  imports: [DatePipe, DecimalPipe, IconComponent],
   templateUrl: './grades.page.html',
 })
 export class GradesPage {

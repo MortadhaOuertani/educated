@@ -1,11 +1,4 @@
-<edu-admin-head
-  icon="users"
-  title="Utilisateurs"
-  hint="Les comptes de connexion, leurs rôles et leur accès."
-  [figures]="figures()"
-  [chosen]="$any(filters()['personType'] ?? '')"
-  (pick)="filters.set({ personType: $event })"
->
+<edu-admin-head icon="users" title="Utilisateurs" hint="Les comptes de connexion, leurs rôles et leur accès.">
   @if (canCreate) {
     <button type="button" class="btn" (click)="startCreate()"><edu-icon name="plus" /> Nouvel utilisateur</button>
   }
@@ -20,6 +13,10 @@
     @if (users()) {
       <span class="filter-result">{{ shown().length }} sur {{ users()?.length }}</span>
     }
+    <div class="rv-switch" role="group" aria-label="Vue">
+      <button type="button" [attr.aria-pressed]="view() === 'cards'" (click)="view.set('cards')">Cartes</button>
+      <button type="button" [attr.aria-pressed]="view() === 'table'" (click)="view.set('table')">Tableau</button>
+    </div>
   </edu-filter-bar>
 
   @if (!users()) {
@@ -30,6 +27,42 @@
     </div>
   } @else if (shown().length === 0) {
     <edu-empty-state icon="users" title="Aucun compte" hint="Aucun compte ne correspond à ces filtres." />
+  } @else if (view() === 'table') {
+    <div class="table-scroll">
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col" class="num">#</th>
+            <th scope="col">Compte</th>
+            <th scope="col">Type</th>
+            <th scope="col">Rôles</th>
+            <th scope="col">Dernière connexion</th>
+            <th scope="col">État</th>
+            <th scope="col" class="row-actions-cell">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (u of shown(); track u.id) {
+            <tr>
+              <td class="num tnum">{{ $any(u).recordNumber ?? $any(u).code ?? $index + 1 }}</td>
+              <td>
+                <strong>{{ u.username }}</strong>
+                <div class="edu-muted">{{ u.email ?? 'Sans e-mail' }}</div>
+              </td>
+              <td>{{ personTypes[u.personType ?? ''] ?? 'Système' }}</td>
+              <td>{{ (u.roles ?? []).join(', ') || 'Aucun rôle' }}</td>
+              <td>{{ u.lastLoginAt ? (u.lastLoginAt | date: 'd MMM y, HH:mm') : 'Jamais' }}</td>
+              <td>
+                <span class="badge" [class.badge-success]="u.active" [class.badge-danger]="!u.active">{{
+                  u.active ? 'Actif' : 'Désactivé'
+                }}</span>
+              </td>
+              <td class="row-actions-cell"><edu-row-actions [actions]="userActions(u)" [of]="u.username" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
   } @else {
     <ul class="adm-cards">
       @for (u of shown(); track u.id) {

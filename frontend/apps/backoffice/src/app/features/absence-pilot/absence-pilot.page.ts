@@ -3,15 +3,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService, errorMessage } from '@edu/core';
-import {
-  RecordViewsComponent,
-  RecordCard,
-  ComboboxComponent,
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  applyFilters,
-} from '@edu/ui';
+import { RecordViewsComponent, RecordCard, ComboboxComponent, FilterBarComponent, FilterField, FilterValues, applyFilters, toastSignal } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
 import { PERIOD_PRESETS, PeriodPreset, rangeOf } from '../../shared/period';
 
@@ -68,7 +60,7 @@ export class AbsencePilotPage {
   protected classId = '';
   protected readonly pilot = signal<Pilot | null>(null);
   protected readonly loading = signal(false);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
   /** By class or by subject: one menu entry each (route data `tab`). */
   protected readonly tab = signal<'class' | 'subject'>(inject(ActivatedRoute).snapshot.data['tab'] ?? 'class');
 

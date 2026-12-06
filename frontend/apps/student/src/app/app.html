@@ -1,7 +1,15 @@
 @if (isPublic()) {
   <router-outlet />
 } @else {
-<edu-shell title="Espace étudiant" [navItems]="navItems">
+<edu-shell title="Espace étudiant" layout="top" [navGroups]="navGroups()" [avatarUrl]="photo.url()" profileLink="/profil">
+  @if (yearCode(); as code) {
+    <span eduTopbar class="edu-year">
+      <span class="edu-year-chip edu-year-static" title="Année universitaire en cours">
+        <span class="edu-year-label">Année</span>
+        <strong>{{ code }}</strong>
+      </span>
+    </span>
+  }
   @if (isStudent()) {
     <router-outlet />
   } @else {

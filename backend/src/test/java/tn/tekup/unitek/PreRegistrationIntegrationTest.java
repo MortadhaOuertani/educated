@@ -51,12 +51,18 @@ class PreRegistrationIntegrationTest extends IntegrationTest {
     }
 
     private String changeStatus(List<String> ids, String status, String note, String modeId) throws Exception {
+        return changeStatus(ids, status, note, null, modeId);
+    }
+
+    private String changeStatus(List<String> ids, String status, String note, String levelId, String modeId)
+            throws Exception {
         String idsJson = ids.stream().map(id -> "\"" + id + "\"").reduce((a, b) -> a + "," + b).orElse("");
         return body(mvc.perform(post("/api/scolarite/pre-registrations/status").with(as("superadmin"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"ids": [%s], "status": "%s", "note": %s, "paymentModeId": %s}
+                                {"ids": [%s], "status": "%s", "note": %s, "studyLevelId": %s, "paymentModeId": %s}
                                 """.formatted(idsJson, status, note == null ? "null" : "\"" + note + "\"",
+                                levelId == null ? "null" : "\"" + levelId + "\"",
                                 modeId == null ? "null" : "\"" + modeId + "\"")))
                 .andExpect(status().isOk()));
     }
@@ -126,14 +132,31 @@ class PreRegistrationIntegrationTest extends IntegrationTest {
 
         String a = submit(levelId);
         String b = submit(levelId);
-        changeStatus(List.of(a, b), "UNDER_REVIEW", null, null);
+        // Accepting places the student in a study level: without one, refused.
         result = changeStatus(List.of(a), "ACCEPTED", null, null);
-        assertThat((String) read(result, "$.failed[0].code")).isEqualTo("preRegistration.paymentMode");
+        assertThat((String) read(result, "$.failed[0].code")).isEqualTo("preRegistration.acceptLevel");
 
+        // With the level: a with a payment mode, b without (its mode is chosen later from the student's file).
         String m2 = modeId("M2");
-        result = changeStatus(List.of(a, b, refused), "ACCEPTED", null, m2);
-        assertThat((List<?>) read(result, "$.done")).hasSize(2);
+        result = changeStatus(List.of(a), "ACCEPTED", null, levelId, m2);
+        assertThat((List<?>) read(result, "$.done")).hasSize(1);
+        result = changeStatus(List.of(b), "ACCEPTED", null, levelId, null);
+        assertThat((List<?>) read(result, "$.done")).hasSize(1);
+        // An accepted request cannot be refused any more.
+        result = changeStatus(List.of(a), "REJECTED", "Trop tard", null);
         assertThat((String) read(result, "$.failed[0].code")).isEqualTo("preRegistration.transition");
+        String studentB = read(body(mvc.perform(get("/api/scolarite/pre-registrations/" + b).with(as("superadmin")))
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))), "$.studentId");
+        mvc.perform(get("/api/finances/students/" + studentB + "/account").with(as("superadmin")))
+                .andExpect(jsonPath("$.plans[0].paymentModeId").doesNotExist())
+                .andExpect(jsonPath("$.plans[0].installments").isNotEmpty());
+        // The students' list reads every balance and attendance rate in one call each.
+        mvc.perform(get("/api/finances/student-balances").with(as("superadmin")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.studentId == '" + studentB + "')].balance").isNotEmpty());
+        mvc.perform(get("/api/assiduite/attendance-rates").param("academicYearId", yearId).with(as("superadmin")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
 
         String request = body(mvc.perform(get("/api/scolarite/pre-registrations/" + a).with(as("superadmin")))
                 .andExpect(jsonPath("$.status").value("ACCEPTED"))
@@ -151,13 +174,21 @@ class PreRegistrationIntegrationTest extends IntegrationTest {
         mvc.perform(get("/api/scolarite/students/" + studentId + "/enrollments").with(as("superadmin")))
                 .andExpect(jsonPath("$[0].status").value("PENDING"));
 
-        // M2: four installments in the year (25 + 15 + 15 + 15 %) and 30 % after the diploma, to the millime.
+        // M2: the registration fee apart (when the level has one), three tranches in the year (30 + 20 + 20 % of the
+        // rest) and 30 % after the diploma, to the millime.
         String account = body(mvc.perform(get("/api/finances/students/" + studentId + "/account")
                 .with(as("superadmin"))).andExpect(status().isOk()));
         List<Map<String, Object>> installments = read(account, "$.plans[0].installments");
-        assertThat(installments).hasSize(5);
-        assertThat(installments.get(4).get("deferred")).isEqualTo(true);
-        assertThat(installments.get(4).get("dueDate")).isNull();
+        List<Map<String, Object>> fees0 = read(account, "$.plans[0].fees");
+        boolean registration = fees0.stream().anyMatch(f -> "REGISTRATION".equals(f.get("feeType")));
+        assertThat(installments).hasSize(registration ? 5 : 4);
+        if (registration) {
+            assertThat(installments.get(0).get("label")).isEqualTo("Frais d'inscription");
+        }
+        Map<String, Object> last = installments.get(installments.size() - 1);
+        assertThat(last.get("deferred")).isEqualTo(true);
+        assertThat(last.get("dueDate")).isNull();
+        assertThat(last.get("label")).isEqualTo("Après les études : mois 7 → 12");
         BigDecimal total = new BigDecimal(read(account, "$.plans[0].totalAmount").toString());
         BigDecimal sum = installments.stream().map(i -> new BigDecimal(i.get("amount").toString()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -169,7 +200,7 @@ class PreRegistrationIntegrationTest extends IntegrationTest {
                 BigDecimal::add)).isEqualByComparingTo(total);
 
         // A deferred installment gets no reminder.
-        String deferredId = (String) installments.get(4).get("id");
+        String deferredId = (String) last.get("id");
         mvc.perform(post("/api/finances/installments/" + deferredId + "/reminders").with(as("superadmin"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"channel\": \"EMAIL\"}"))
                 .andExpect(status().isUnprocessableContent())
@@ -183,6 +214,37 @@ class PreRegistrationIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.installments.length()").value(4))
                 .andExpect(jsonPath("$.installments[?(@.deferred == true)]").isEmpty());
 
+        // Bourse 30 %: the plan keeps it and the year's rest (70 % of the total) is split again by the mode.
+        mvc.perform(put("/api/finances/fee-plans/" + planId + "/scholarship").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"percent\": 130}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("scholarship.percent"));
+        String granted = body(mvc.perform(put("/api/finances/fee-plans/" + planId + "/scholarship")
+                        .with(as("superadmin")).contentType(MediaType.APPLICATION_JSON).content("{\"percent\": 30}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scholarshipPercent").value(30)));
+        BigDecimal scholarship = new BigDecimal(read(granted, "$.scholarshipAmount").toString());
+        assertThat(scholarship).isEqualByComparingTo(
+                total.multiply(new BigDecimal("0.3")).setScale(3, java.math.RoundingMode.HALF_UP));
+        BigDecimal net = total.subtract(scholarship);
+        List<Map<String, Object>> after = read(granted, "$.installments");
+        assertThat(after).hasSize(4);
+        assertThat(after.stream().map(i -> new BigDecimal(i.get("amount").toString())).reduce(BigDecimal.ZERO,
+                BigDecimal::add)).isEqualByComparingTo(net);
+        // Any amount can be paid: it fills the first installments; the bourse stays when the mode changes.
+        mvc.perform(post("/api/finances/payments").with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"studentId\": \"" + studentId + "\", \"amount\": 220, \"method\": \"CASH\"}"))
+                .andExpect(status().is2xxSuccessful());
+        String moved = body(mvc.perform(put("/api/finances/fee-plans/" + planId + "/payment-mode")
+                        .with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paymentModeId\": \"" + m2 + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scholarshipPercent").value(30))
+                .andExpect(jsonPath("$.paidAmount").value(220)));
+        List<Map<String, Object>> m2Lines = read(moved, "$.installments");
+        assertThat(m2Lines.stream().map(i -> new BigDecimal(i.get("amount").toString())).reduce(BigDecimal.ZERO,
+                BigDecimal::add)).isEqualByComparingTo(net);
+
         // An accepted request cannot be deleted; a refused one can.
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .delete("/api/archive/PreRegistrationRequest/" + a).with(as("superadmin")))
@@ -191,13 +253,13 @@ class PreRegistrationIntegrationTest extends IntegrationTest {
                         .delete("/api/archive/PreRegistrationRequest/" + refused).with(as("superadmin")))
                 .andExpect(status().is2xxSuccessful());
 
-        // Validating the enrollment: the class of its level; the request is then converted.
+        // Validating the enrollment: the class of its level; the request stays accepted.
         mvc.perform(post("/api/scolarite/enrollments/" + enrollmentId + "/validate").with(as("superadmin"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"schoolClassId\": \"" + demoClassId() + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ENROLLED"));
         mvc.perform(get("/api/scolarite/pre-registrations/" + a).with(as("superadmin")))
-                .andExpect(jsonPath("$.status").value("CONVERTED"));
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
         mvc.perform(post("/api/scolarite/enrollments/" + enrollmentId + "/validate").with(as("superadmin"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"schoolClassId\": \"" + demoClassId() + "\"}"))
                 .andExpect(status().isUnprocessableContent())
@@ -249,36 +311,81 @@ class PreRegistrationIntegrationTest extends IntegrationTest {
             org.mockito.Mockito.verify(keycloakAccounts).resetPassword(org.mockito.ArgumentMatchers.any(),
                     org.mockito.ArgumentMatchers.anyString());
         }
+
+        // A student without a sign-in account gets one (identifier: the matricule), then the email.
+        org.mockito.Mockito.when(keycloakAccounts.create(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(java.util.UUID.randomUUID());
+        String newStudent = read(body(mvc.perform(post("/api/scolarite/students").with(as("superadmin"))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"matricule": "ACC-1", "person": {"firstName": "Sara", "lastName": "Mabrouk",
+                          "email": "sara.mabrouk@example.test"}}
+                        """))), "$.id");
+        mvc.perform(post("/api/administration/student-access/send").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"studentIds\": [\"" + newStudent + "\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sent").value(1))
+                .andExpect(jsonPath("$.created").value(1));
+        mvc.perform(get("/api/administration/student-access").with(as("superadmin")))
+                .andExpect(jsonPath("$[?(@.studentId == '" + newStudent + "')].username").value("acc-1"));
     }
 
     @Test
     void paymentModesMustMakeAHundredPercent() throws Exception {
-        mvc.perform(post("/api/finances/payment-modes").with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"code": "M9", "label": "Test", "steps": [
-                                  {"percent": 50, "dueMonth": 10, "dueDay": 15},
-                                  {"percent": 40, "afterGraduation": true, "monthsAfterGraduation": 6}]}
+        // Tranches are made once: one in the year (from a day to a day), one after the studies (months 1 to 6).
+        String year = read(body(mvc.perform(post("/api/finances/payment-periods").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"label": "Test : octobre", "startMonth": 10, "startDay": 1, "endMonth": 10, "endDay": 31}
                                 """))
+                .andExpect(status().isCreated())), "$.id");
+        String after = read(body(mvc.perform(post("/api/finances/payment-periods").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"label": "Test : après", "afterStudies": true, "startMonthsAfter": 1, "endMonthsAfter": 6}
+                                """))
+                .andExpect(status().isCreated())), "$.id");
+        mvc.perform(post("/api/finances/payment-periods").with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"label": "Test : faux", "afterStudies": true, "startMonthsAfter": 6, "endMonthsAfter": 1}
+                                """))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("paymentPeriod.months"));
+
+        String steps = """
+                {"code": "%s", "label": "Test", "steps": [
+                  {"periodId": "%s", "percent": 50}, {"periodId": "%s", "percent": %s}]}
+                """;
+        mvc.perform(post("/api/finances/payment-modes").with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
+                        .content(steps.formatted("M9", year, after, 40)))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("paymentMode.total"));
+        mvc.perform(post("/api/finances/payment-modes").with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
+                        .content(steps.formatted("M9", year, year, 50)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("paymentMode.periodTwice"));
         String created = body(mvc.perform(post("/api/finances/payment-modes").with(as("superadmin"))
-                        .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"code": "m9", "label": "Test", "steps": [
-                                  {"percent": 50, "dueMonth": 10, "dueDay": 31},
-                                  {"percent": 50, "afterGraduation": true, "monthsAfterGraduation": 6}]}
-                                """))
+                        .contentType(MediaType.APPLICATION_JSON).content(steps.formatted("m9", year, after, 50)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.code").value("M9"))
-                .andExpect(jsonPath("$.percentThisYear").value(50)));
+                .andExpect(jsonPath("$.percentThisYear").value(50))
+                .andExpect(jsonPath("$.steps[0].periodLabel").value("Test : octobre"))
+                .andExpect(jsonPath("$.steps[1].monthsAfterGraduation").value(6)));
         String id = read(created, "$.id");
         mvc.perform(post("/api/finances/payment-modes").with(as("superadmin")).contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"code": "M9", "label": "Encore", "steps": [{"percent": 100, "dueMonth": 9, "dueDay": 1}]}
-                                """))
+                        .content(steps.formatted("M9", year, after, 50)))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("paymentMode.duplicate"));
+        // A tranche a mode uses cannot be deleted; once the mode is gone, it can.
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/archive/PaymentPeriod/" + after).with(as("superadmin")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("paymentPeriod.used"));
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .delete("/api/archive/PaymentMode/" + id).with(as("superadmin")))
+                .andExpect(status().is2xxSuccessful());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/archive/PaymentPeriod/" + after).with(as("superadmin")))
                 .andExpect(status().is2xxSuccessful());
     }
 }

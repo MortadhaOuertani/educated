@@ -27,6 +27,8 @@ export const actionIcons = {
   remind: 'bell',
   pay: 'wallet',
   grade: 'chart',
+  assign: 'users',
+  status: 'flag',
 } as const satisfies Record<string, IconName>;
 
 export type ActionName = keyof typeof actionIcons;
@@ -55,6 +57,8 @@ export const actionLabels: Record<ActionName, string> = {
   remind: 'Relancer',
   pay: 'Payer',
   grade: 'Noter',
+  assign: 'Affecter',
+  status: 'Changer le statut',
 };
 
 /** What an action does to the record, shown by its colour. */
@@ -83,6 +87,8 @@ export const actionTones: Record<ActionName, ActionTone> = {
   remind: 'warning',
   pay: 'success',
   grade: 'primary',
+  assign: 'primary',
+  status: 'neutral',
 };
 
 /** One action of a record. `off` keeps it in its place but disabled, and says why. */

@@ -112,7 +112,7 @@
             }
           </header>
           <div class="mx-rule" aria-hidden="true"></div>
-          <p class="mx-body">{{ d.body }}</p>
+          <div class="mx-body mx-rich" [innerHTML]="html(d.body)"></div>
 
           @if (d.attachments.length) {
             <div class="mx-att">
@@ -161,6 +161,10 @@
                 </ul>
               }
             </div>
+          }
+
+          @if (box() === 'sent' && !d.draft && !d.received) {
+            <edu-readers [path]="'/me/mail/' + d.id + '/readers'" />
           }
 
           @for (r of d.replies; track r.id) {

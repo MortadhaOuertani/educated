@@ -422,16 +422,6 @@ button.edu-year-chip:hover {
   color: var(--edu-muted);
 }
 
-// "+1" beside the newest ticked year when several are ticked.
-.edu-year-more {
-  padding: 0 0.4rem;
-  border-radius: 999px;
-  background: var(--edu-primary-soft);
-  color: var(--edu-primary);
-  font-size: var(--edu-text-xs, 0.75rem);
-  font-weight: 600;
-}
-
 @media (max-width: 1100px) {
   .edu-year-label {
     display: none;
@@ -615,5 +605,19 @@ button.edu-year-chip:hover {
   .edu-menu-pop:popover-open,
   .edu-search[open] {
     animation: none;
+  }
+}
+
+.edu-avatar-img {
+  object-fit: cover;
+}
+
+// The person in the top bar opens their profile when the portal has one.
+.edu-me-link {
+  color: inherit;
+  text-decoration: none;
+
+  &:hover .edu-user {
+    text-decoration: underline;
   }
 }

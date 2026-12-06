@@ -1,0 +1,42 @@
+<button
+  #trigger
+  type="button"
+  class="ui-btn ui-btn-ghost ui-btn-size-icon"
+  [attr.aria-label]="label()"
+  [attr.title]="label()"
+  aria-haspopup="menu"
+  [attr.aria-expanded]="open()"
+  (click)="toggle()"
+>
+  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+    <circle cx="5" cy="12" r="1.8"></circle>
+    <circle cx="12" cy="12" r="1.8"></circle>
+    <circle cx="19" cy="12" r="1.8"></circle>
+  </svg>
+</button>
+<div
+  #menu
+  class="ui-menu"
+  popover="auto"
+  role="menu"
+  tabindex="-1"
+  [attr.aria-label]="label()"
+  (toggle)="onToggle($event)"
+  (keydown)="keys($event)"
+>
+  @for (item of items(); track item.label) {
+    @if (item.separated) {
+      <div class="ui-menu-sep" role="separator"></div>
+    }
+    <button
+      type="button"
+      role="menuitem"
+      class="ui-menu-item"
+      [class.danger]="item.danger"
+      [disabled]="item.disabled"
+      (click)="pick(item)"
+    >
+      {{ item.label }}
+    </button>
+  }
+</div>

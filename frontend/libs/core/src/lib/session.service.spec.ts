@@ -35,10 +35,12 @@ describe('SessionService', () => {
     hasValidAccessToken: vi.fn().mockReturnValue(true),
     setupAutomaticSilentRefresh: vi.fn(),
     logOut: vi.fn(),
+    initCodeFlow: vi.fn(),
   };
 
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         {
@@ -211,5 +213,22 @@ describe('SessionService', () => {
     await started;
     expect(session.status()).toBe('error');
     expect(session.error()).toContain('backend');
+  });
+
+  it('signs in again once when the API refuses a token kept by the browser', async () => {
+    const refused = async () => {
+      const started = session.start();
+      await Promise.resolve();
+      backend.expectOne('/api/me').flush({}, { status: 401, statusText: 'Unauthorized' });
+      await started;
+    };
+    oauth.initCodeFlow.mockClear();
+    await refused();
+    expect(session.status()).toBe('redirecting');
+    expect(oauth.initCodeFlow).toHaveBeenCalledTimes(1);
+    // Refused again right after: shown, not a loop.
+    await refused();
+    expect(session.status()).toBe('error');
+    expect(oauth.initCodeFlow).toHaveBeenCalledTimes(1);
   });
 });

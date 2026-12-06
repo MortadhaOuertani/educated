@@ -108,7 +108,8 @@ class StagesDemoData implements ApplicationRunner {
     private void createInternships(List<UUID> reports) {
         var year = parametrage.currentAcademicYear().orElse(null);
         InternshipNature pfe = natures.findByCode("PFE").orElse(null);
-        InternshipNature summer = natures.findByCode("STAGE-PERFECTIONNEMENT").orElse(null);
+        InternshipNature summer = natures.findByCode("STAGE-ETE")
+                .or(() -> natures.findByCode("STAGE-PERFECTIONNEMENT")).orElse(null);
         UUID demoTeacher = teacher("DEMO-T-001");
         UUID amira = teacher("DEMO-T-002");
         UUID karim = teacher("DEMO-T-003");
@@ -136,7 +137,7 @@ class StagesDemoData implements ApplicationRunner {
                         new MemberData(amira, null, JuryRole.REPORTER)));
 
         LocalDate start = LocalDate.of(2026, 9, 7);
-        LocalDate end = LocalDate.of(2026, 12, 11);
+        LocalDate end = LocalDate.of(2027, 1, 8); // a PFE lasts 16 weeks at least
 
         // The demo student: approved, supervised by the demo teacher; the report and the defense request are left
         // to do in the student portal.
@@ -152,21 +153,21 @@ class StagesDemoData implements ApplicationRunner {
                     start, end, "Leila", "Sfaxi");
             internshipService.approve(requested.getId(), demoTeacher);
             internshipService.addDocument(requested, InternshipDocumentType.REPORT, reports.get(0));
+            internshipService.authorizeBySupervisor(requested, demoTeacher);
             internshipService.requestDefense(requested, december.getId());
 
             Internship supervisorOk = declare("DEMO-0004", pfe, biat, "Tableau de bord des risques de crédit",
                     start, end, "Sami", "Ben Amor");
             internshipService.approve(supervisorOk.getId(), demoTeacher);
             internshipService.addDocument(supervisorOk, InternshipDocumentType.REPORT, reports.get(1));
-            internshipService.requestDefense(supervisorOk, december.getId());
             internshipService.authorizeBySupervisor(supervisorOk, demoTeacher);
 
             Internship toDefend = declare("DEMO-0005", pfe, vermeg, "Migration d'un monolithe vers des modules",
                     start, end, "Ines", "Mabrouk");
             internshipService.approve(toDefend.getId(), amira);
             internshipService.addDocument(toDefend, InternshipDocumentType.REPORT, reports.get(2));
-            internshipService.requestDefense(toDefend, december.getId());
             internshipService.authorizeBySupervisor(toDefend, amira);
+            internshipService.requestDefense(toDefend, december.getId());
             internshipService.authorizeDefense(toDefend.getId());
             defenses.schedule(toDefend.getId(), decemberJury.getId(), LocalTime.of(9, 0), LocalTime.of(10, 0));
 
@@ -174,12 +175,13 @@ class StagesDemoData implements ApplicationRunner {
                     LocalDate.of(2026, 5, 4), LocalDate.of(2026, 9, 25), "Walid", "Hadded");
             internshipService.approve(defended.getId(), karim);
             internshipService.addDocument(defended, InternshipDocumentType.REPORT, reports.get(3));
-            internshipService.requestDefense(defended, october.getId());
             internshipService.authorizeBySupervisor(defended, karim);
+            internshipService.requestDefense(defended, october.getId());
             internshipService.authorizeDefense(defended.getId());
             var defense = defenses.schedule(defended.getId(), octoberJury.getId(), LocalTime.of(10, 0),
                     LocalTime.of(11, 0));
-            defenses.recordGrade(defense.getId(), new BigDecimal("16.50"));
+            defenses.recordGrade(defense.getId(), new BigDecimal("16.50"), null);
+            internshipService.addDocument(defended, InternshipDocumentType.CERTIFICATE, reports.get(3));
             defenses.publish(defense.getId());
         }
 
@@ -199,9 +201,10 @@ class StagesDemoData implements ApplicationRunner {
     private Internship declare(String matricule, InternshipNature nature, Company company, String title,
             LocalDate start, LocalDate end, String supervisorFirstName, String supervisorLastName) {
         UUID studentId = students.findByMatricule(matricule).orElseThrow().id();
-        return internshipService.declare(studentId, new InternshipData(nature.getId(), company.getId(), null,
+        // Demo internships are recorded as the office would, outside any request session.
+        return internshipService.declareIn(studentId, new InternshipData(nature.getId(), company.getId(), null,
                 new SupervisorData(supervisorFirstName, supervisorLastName, "Ingénieur encadrant", null, null), title,
-                "Analyse du besoin, conception, réalisation et mise en production.", start, end));
+                "Analyse du besoin, conception, réalisation et mise en production.", start, end, null), null);
     }
 
     private Company company(String name, String sector, String city) {

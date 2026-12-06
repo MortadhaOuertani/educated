@@ -4,7 +4,6 @@
     <div class="mx-head-text">
       <a class="mx-back" [routerLink]="listPath"><edu-icon name="chevron-left" />Actualités</a>
       <h1>{{ id() ? 'Modifier l’actualité' : 'Nouvelle actualité' }}</h1>
-      <p>Rédigez, choisissez qui la verra et quand elle s’affiche.</p>
     </div>
   </header>
 
@@ -22,7 +21,12 @@
     <div class="mx-editor">
       <form class="mx-editor-form" (submit)="save(true, $event)" novalidate>
         <section class="mx-card mx-step">
-          <h2><span class="mx-step-n" aria-hidden="true">1</span>Contenu</h2>
+          <h2><span class="mx-step-n" aria-hidden="true">1</span>Destinataires</h2>
+          <edu-recipient-picker [picker]="picker()" [(selected)]="targets" mode="news" [error]="targetError()" labelId="to-label-news" />
+        </section>
+
+        <section class="mx-card mx-step">
+          <h2><span class="mx-step-n" aria-hidden="true">2</span>Contenu</h2>
           <div class="mx-field">
             <span class="mx-label">Image</span>
             @if (cover(); as c) {
@@ -61,14 +65,14 @@
           </div>
           <div class="mx-field">
             <label for="mx-n-desc">Description</label>
-            <textarea
-              id="mx-n-desc"
-              rows="6"
-              [class.mx-invalid]="!!descError()"
-              [value]="desc()"
-              (input)="desc.set($any($event.target).value)"
+            <edu-rich-text
+              inputId="mx-n-desc"
+              label="Description"
               placeholder="Le texte complet de l’actualité"
-            ></textarea>
+              [invalid]="!!descError()"
+              [value]="desc()"
+              (valueChange)="desc.set($event)"
+            />
             @if (descError()) {
               <span class="mx-error" role="alert">{{ descError() }}</span>
             }
@@ -98,11 +102,6 @@
             <span class="mx-label">Pièces jointes <span class="mx-muted">(facultatif)</span></span>
             <edu-attachments [(files)]="attachment" />
           </div>
-        </section>
-
-        <section class="mx-card mx-step">
-          <h2><span class="mx-step-n" aria-hidden="true">2</span>Destinataires</h2>
-          <edu-recipient-picker [picker]="picker()" [(selected)]="targets" mode="news" [error]="targetError()" labelId="to-label-news" />
         </section>
 
         <section class="mx-card mx-step">
@@ -183,7 +182,11 @@
           <div class="mx-preview-body">
             <span class="mx-muted">Publiée par vous</span>
             <strong class="mx-preview-title">{{ title() || 'Le sujet de l’actualité' }}</strong>
-            <span class="mx-preview-desc">{{ desc() || 'Le texte complet de l’actualité.' }}</span>
+            @if (desc()) {
+              <span class="mx-preview-desc mx-rich" [innerHTML]="desc()"></span>
+            } @else {
+              <span class="mx-preview-desc">Le texte complet de l’actualité.</span>
+            }
             <span class="mx-preview-tags">
               @if (ytOk()) {
                 <span class="mx-tag mx-tag-red"><edu-icon name="video" />Vidéo</span>

@@ -14,13 +14,6 @@
   </div>
 </header>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-@if (notice()) {
-  <p class="edu-success" role="status">{{ notice() }}</p>
-}
-
 <section class="list-panel" aria-label="Matières">
   <edu-filter-bar [fields]="fields" [values]="filters()" (valuesChange)="filters.set($event)" placeholder="Rechercher"
     ><span class="filter-result">{{ shown().length }} sur {{ subjects()?.length ?? 0 }}</span></edu-filter-bar
@@ -34,7 +27,6 @@
         [detail]="
           s.code + (s.reportLabel ? ' · bulletin : ' + s.reportLabel : '') + (s.name.ar ? ' · ' + s.name.ar : '')
         "
-        [cells]="cells(s)"
       >
         <span lineExtra class="badge" [class.badge-success]="s.active">{{ s.active ? 'Active' : 'Inactive' }}</span>
         <edu-row-actions [actions]="subjectActions(s)" [of]="s.code" />
@@ -76,27 +68,6 @@
     <div class="field field-wide">
       <label for="subject-second">Libellé en deuxième langue</label
       ><input id="subject-second" name="second" dir="auto" [(ngModel)]="form.secondName" />
-    </div>
-    <div class="field">
-      <label for="subject-nature">Nature matière</label>
-      <select id="subject-nature" name="nature" [(ngModel)]="form.nature">
-        <option value="">—</option>
-        @for (n of natureKeys; track n) {
-          <option [value]="n">{{ natures[n] }}</option>
-        }
-      </select>
-    </div>
-    <div class="field">
-      <label for="subject-hours">Nb. heures</label
-      ><input id="subject-hours" name="hours" type="number" min="0" [(ngModel)]="form.defaultHours" />
-    </div>
-    <div class="field">
-      <label for="subject-coef">Coefficient</label
-      ><input id="subject-coef" name="coef" type="number" min="0" step="0.5" [(ngModel)]="form.defaultCoefficient" />
-    </div>
-    <div class="field">
-      <label for="subject-credits">Crédits</label
-      ><input id="subject-credits" name="credits" type="number" min="0" [(ngModel)]="form.defaultCredits" />
     </div>
     <div class="field field-wide">
       <label for="subject-description">Description</label

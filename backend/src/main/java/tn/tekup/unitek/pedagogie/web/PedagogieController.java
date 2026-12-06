@@ -45,6 +45,7 @@ import tn.tekup.unitek.pedagogie.web.PedagogieDtos.HoursRequest;
 import tn.tekup.unitek.pedagogie.web.PedagogieDtos.MakeUpDto;
 import tn.tekup.unitek.pedagogie.web.PedagogieDtos.StudyPlanDto;
 import tn.tekup.unitek.pedagogie.web.PedagogieDtos.StudyPlanRequest;
+import tn.tekup.unitek.pedagogie.web.PedagogieDtos.CopyPlansRequest;
 import tn.tekup.unitek.pedagogie.web.PedagogieDtos.StudyPlanStatusRequest;
 import tn.tekup.unitek.pedagogie.web.PedagogieDtos.SubjectDto;
 import tn.tekup.unitek.pedagogie.web.PedagogieDtos.SubjectRequest;
@@ -88,7 +89,7 @@ class PedagogieController {
             List.of("code", "name.fr", "reportLabel"), BY_CODE);
     private static final ListQuery.Shape STUDY_PLANS = new ListQuery.Shape(
             Map.of("recordNumber", "recordNumber", "code", "code", "studyLevelId", "studyLevelId",
-                    "semesterNumber", "semesterNumber", "status", "status"),
+                    "semesterNumber", "semesterNumber", "status", "status", "academicYearId", "academicYearId"),
             List.of("code", "description"), BY_CODE);
     private static final ListQuery.Shape TEACHERS = new ListQuery.Shape(
             Map.ofEntries(Map.entry("recordNumber", "recordNumber"), Map.entry("lastName", "person.lastName"),
@@ -217,7 +218,15 @@ class PedagogieController {
                         .toList()))
                 .toList();
         return StudyPlanDto.from(catalog.createStudyPlan(new StudyPlanData(r.code(), r.description(),
-                r.studyLevelId(), r.semesterNumber(), units)));
+                r.studyLevelId(), r.semesterNumber(), r.academicYearId(), units)));
+    }
+
+    @PostMapping("/study-plans/copy")
+    @PreAuthorize("@perm.can('StudyPlan', 'CREATE')")
+    @Transactional
+    @Operation(summary = "Copy the study plans of one academic year into another (levels already planned are kept)")
+    CatalogService.CopyResult copyPlans(@Valid @RequestBody CopyPlansRequest r) {
+        return catalog.copyPlans(r.fromYearId(), r.toYearId());
     }
 
     @PutMapping("/study-plans/{id}/subjects/{planSubjectId}/hours")
@@ -253,7 +262,8 @@ class PedagogieController {
     @Operation(summary = "Add an empty teaching unit to a level and semester (its study plan is made if missing)")
     StudyPlanDto addUnitToLevel(@Valid @RequestBody NewUnitRequest r) {
         UnitEditRequest u = r.unit();
-        return StudyPlanDto.from(catalog.addUnit(r.studyLevelId(), r.semesterNumber(), new UnitData(u.code().trim(),
+        return StudyPlanDto.from(catalog.addUnit(r.studyLevelId(), r.semesterNumber(), r.academicYearId(),
+                new UnitData(u.code().trim(),
                 LocalizedText.of(u.name().trim()), u.coefficient(), u.credits(), List.of())));
     }
 

@@ -1,0 +1,19 @@
+<div class="ui-tabs" role="tablist" [attr.aria-label]="label()">
+  @for (t of tabs(); track t.id; let i = $index) {
+    <button
+      type="button"
+      role="tab"
+      class="ui-tab"
+      [class.on]="value() === t.id"
+      [attr.aria-selected]="value() === t.id"
+      [attr.tabindex]="value() === t.id ? 0 : -1"
+      (click)="value.set(t.id)"
+      (keydown)="move($event, i)"
+    >
+      {{ t.label }}
+      @if (t.count !== undefined && t.count !== null) {
+        <span class="ui-tab-count tnum">{{ t.count }}</span>
+      }
+    </button>
+  }
+</div>

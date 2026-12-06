@@ -3,23 +3,13 @@
     icon="calendar"
     title="Années universitaires"
     hint="Ouvrez, clôturez et préparez les années et leurs semestres."
-    [figures]="yearFigures()"
-    [chosen]="$any(filters().years['status'] ?? '')"
-    (pick)="setFilters('years', { status: $event })"
   >
     @if (session.can('AcademicYear', 'CREATE')) {
       <button type="button" class="btn" (click)="openYearForm()"><edu-icon name="plus" /> Nouvelle année</button>
     }
   </edu-admin-head>
 } @else if (tab() === 'rooms') {
-  <edu-admin-head
-    icon="pin"
-    title="Salles"
-    hint="Les salles proposées dans les emplois du temps et les examens."
-    [figures]="roomFigures()"
-    [chosen]="$any(filters().rooms['roomType'] ?? '')"
-    (pick)="setFilters('rooms', { roomType: $event })"
-  >
+  <edu-admin-head icon="pin" title="Salles" hint="Les salles proposées dans les emplois du temps et les examens.">
     @if (session.can('Room', 'CREATE')) {
       <button type="button" class="btn" (click)="openRoom()"><edu-icon name="plus" /> Nouvelle salle</button>
     }
@@ -30,13 +20,6 @@
       <h1>{{ title }}</h1>
     </div>
   </header>
-}
-
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-@if (notice()) {
-  <p class="edu-success" role="status">{{ notice() }}</p>
 }
 
 <section class="list-panel" [attr.aria-label]="title">
@@ -94,49 +77,106 @@
         }
       }
     }
+    @if (tab() === 'years' || tab() === 'rooms') {
+      <div class="rv-switch" role="group" aria-label="Vue">
+        <button type="button" [attr.aria-pressed]="view() === 'cards'" (click)="view.set('cards')">Cartes</button>
+        <button type="button" [attr.aria-pressed]="view() === 'table'" (click)="view.set('table')">Tableau</button>
+      </div>
+    }
   </edu-filter-bar>
 
   <div class="settings-lists">
     @switch (tab()) {
       @case ('years') {
-        <ul class="adm-cards adm-cards-wide">
-          @for (y of shownYears(); track y.id) {
-            <li class="adm-card" [class.is-current]="y.current" [class.is-off]="y.status === 'CLOSED'">
-              <div class="adm-card-top">
-                <span class="adm-mark" aria-hidden="true"><edu-icon name="calendar" /></span>
-                <div>
-                  <h2>{{ y.code }}</h2>
-                  <span>{{ y.startDate | date: 'd MMMM y' }} au {{ y.endDate | date: 'd MMMM y' }}</span>
-                </div>
-                @if (y.current) {
-                  <span class="badge badge-success">Année en cours</span>
-                } @else {
-                  <span class="badge {{ yearStatus[y.status].badge }}">{{
-                    y.status === 'OPEN' ? 'Ouverte' : yearStatus[y.status].label
-                  }}</span>
+        @if (view() === 'table') {
+          <div class="table-scroll">
+            <table class="data">
+              <thead>
+                <tr>
+                  <th scope="col" class="num">#</th>
+                  <th scope="col">Année</th>
+                  <th scope="col">Du</th>
+                  <th scope="col">Au</th>
+                  <th scope="col">Semestres</th>
+                  <th scope="col">État</th>
+                  <th scope="col" class="row-actions-cell">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (y of shownYears(); track y.id) {
+                  <tr>
+                    <td class="num tnum">{{ $any(y).recordNumber ?? $any(y).code ?? $index + 1 }}</td>
+                    <td>
+                      <strong>{{ y.code }}</strong>
+                    </td>
+                    <td>{{ y.startDate | date: 'd MMM y' }}</td>
+                    <td>{{ y.endDate | date: 'd MMM y' }}</td>
+                    <td>
+                      @for (p of y.periods ?? []; track p.id; let last = $last) {
+                        {{ p.name.fr ?? p.code }}{{ last ? '' : ', ' }}
+                      } @empty {
+                        —
+                      }
+                    </td>
+                    <td>
+                      @if (y.current) {
+                        <span class="badge badge-success">Année en cours</span>
+                      } @else {
+                        <span class="badge {{ yearStatus[y.status].badge }}">{{
+                          y.status === 'OPEN' ? 'Ouverte' : yearStatus[y.status].label
+                        }}</span>
+                      }
+                    </td>
+                    <td class="row-actions-cell"><edu-row-actions [actions]="yearActions(y)" [of]="y.code" /></td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="7"><edu-empty-state icon="calendar" title="Aucune année universitaire" /></td>
+                  </tr>
                 }
-              </div>
-              @if (y.periods?.length) {
-                <div class="year-track">
-                  @for (p of y.periods; track p.id) {
-                    <div [style.flex-grow]="daysOf(p)" [style.flex-basis]="0">
-                      <strong>{{ p.name.fr ?? p.code }}</strong>
-                      <small>{{ p.startDate | date: 'd MMM y' }} au {{ p.endDate | date: 'd MMM y' }}</small>
-                    </div>
-                  }
-                  @if (todayIn(y); as left) {
-                    <span class="year-today" [style.inset-inline-start.%]="left" title="Aujourd'hui"></span>
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <ul class="adm-cards adm-cards-wide">
+            @for (y of shownYears(); track y.id) {
+              <li class="adm-card" [class.is-current]="y.current" [class.is-off]="y.status === 'CLOSED'">
+                <div class="adm-card-top">
+                  <span class="adm-mark" aria-hidden="true"><edu-icon name="calendar" /></span>
+                  <div>
+                    <h2>{{ y.code }}</h2>
+                    <span>{{ y.startDate | date: 'd MMMM y' }} au {{ y.endDate | date: 'd MMMM y' }}</span>
+                  </div>
+                  @if (y.current) {
+                    <span class="badge badge-success">Année en cours</span>
+                  } @else {
+                    <span class="badge {{ yearStatus[y.status].badge }}">{{
+                      y.status === 'OPEN' ? 'Ouverte' : yearStatus[y.status].label
+                    }}</span>
                   }
                 </div>
-              } @else {
-                <p class="edu-muted">Aucun semestre : ajoutez-les avec « Modifier ».</p>
-              }
-              <edu-row-actions [actions]="yearActions(y)" [of]="y.code" />
-            </li>
-          } @empty {
-            <li><edu-empty-state icon="calendar" title="Aucune année universitaire" /></li>
-          }
-        </ul>
+                @if (y.periods?.length) {
+                  <div class="year-track">
+                    @for (p of y.periods; track p.id) {
+                      <div [style.flex-grow]="daysOf(p)" [style.flex-basis]="0">
+                        <strong>{{ p.name.fr ?? p.code }}</strong>
+                        <small>{{ p.startDate | date: 'd MMM y' }} au {{ p.endDate | date: 'd MMM y' }}</small>
+                      </div>
+                    }
+                    @if (todayIn(y); as left) {
+                      <span class="year-today" [style.inset-inline-start.%]="left" title="Aujourd'hui"></span>
+                    }
+                  </div>
+                } @else {
+                  <p class="edu-muted">Aucun semestre : ajoutez-les avec « Modifier ».</p>
+                }
+                <edu-row-actions [actions]="yearActions(y)" [of]="y.code" />
+              </li>
+            } @empty {
+              <li><edu-empty-state icon="calendar" title="Aucune année universitaire" /></li>
+            }
+          </ul>
+        }
       }
 
       @case ('cycles') {
@@ -155,6 +195,7 @@
             <table class="data">
               <thead>
                 <tr>
+                  <th scope="col" class="num">#</th>
                   <th scope="col">Code</th>
                   <th scope="col">Nom</th>
                   <th scope="col" class="num">Durée</th>
@@ -165,6 +206,7 @@
               <tbody>
                 @for (c of shownCycles(); track c.id) {
                   <tr>
+                    <td class="num tnum">{{ $any(c).recordNumber ?? $any(c).code ?? $index + 1 }}</td>
                     <td>
                       <strong>{{ c.code }}</strong>
                     </td>
@@ -461,45 +503,91 @@
       }
 
       @case ('rooms') {
-        @for (g of roomGroups(); track g.label) {
-          <section>
-            <h2 class="adm-group">
-              {{ g.label }} <span>{{ g.rooms.length }}</span>
-            </h2>
-            <ul class="adm-cards">
-              @for (r of g.rooms; track r.id) {
-                <li class="adm-card" [class.is-off]="!r.active">
-                  <div class="adm-card-top">
-                    <span class="adm-mark" aria-hidden="true"><edu-icon name="pin" /></span>
-                    <div>
-                      <h3>{{ r.code }}</h3>
-                      <span>{{ r.name || 'Sans nom' }}</span>
-                    </div>
-                    <span class="badge" [class.badge-success]="r.active">{{ r.active ? 'Active' : 'Inactive' }}</span>
-                  </div>
-                  <dl class="adm-facts">
-                    <div>
-                      <dt>Places</dt>
-                      <dd>{{ r.capacity ?? '—' }}</dd>
-                    </div>
-                    <div>
-                      <dt>Étage</dt>
-                      <dd>{{ r.floor ?? '—' }}</dd>
-                    </div>
-                    @if (r.equipment) {
+        @if (view() === 'table') {
+          <div class="table-scroll">
+            <table class="data">
+              <thead>
+                <tr>
+                  <th scope="col" class="num">#</th>
+                  <th scope="col">Salle</th>
+                  <th scope="col">Type</th>
+                  <th scope="col" class="num">Places</th>
+                  <th scope="col">Étage</th>
+                  <th scope="col">Équipement</th>
+                  <th scope="col">État</th>
+                  <th scope="col" class="row-actions-cell">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (g of roomGroups(); track g.label) {
+                  @for (r of g.rooms; track r.id) {
+                    <tr>
+                      <td class="num tnum">{{ $any(r).recordNumber ?? $any(r).code ?? $index + 1 }}</td>
+                      <td>
+                        <strong>{{ r.code }}</strong>
+                        <div class="edu-muted">{{ r.name || 'Sans nom' }}</div>
+                      </td>
+                      <td>{{ g.label }}</td>
+                      <td class="num">{{ r.capacity ?? '—' }}</td>
+                      <td>{{ r.floor ?? '—' }}</td>
+                      <td>{{ r.equipment || '—' }}</td>
+                      <td>
+                        <span class="badge" [class.badge-success]="r.active">{{
+                          r.active ? 'Active' : 'Inactive'
+                        }}</span>
+                      </td>
+                      <td class="row-actions-cell"><edu-row-actions [actions]="roomActions(r)" [of]="r.code" /></td>
+                    </tr>
+                  }
+                } @empty {
+                  <tr>
+                    <td colspan="8"><edu-empty-state icon="pin" title="Aucune salle" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          @for (g of roomGroups(); track g.label) {
+            <section>
+              <h2 class="adm-group">
+                {{ g.label }} <span>{{ g.rooms.length }}</span>
+              </h2>
+              <ul class="adm-cards">
+                @for (r of g.rooms; track r.id) {
+                  <li class="adm-card" [class.is-off]="!r.active">
+                    <div class="adm-card-top">
+                      <span class="adm-mark" aria-hidden="true"><edu-icon name="pin" /></span>
                       <div>
-                        <dt>Équipement</dt>
-                        <dd>{{ r.equipment }}</dd>
+                        <h3>{{ r.code }}</h3>
+                        <span>{{ r.name || 'Sans nom' }}</span>
                       </div>
-                    }
-                  </dl>
-                  <edu-row-actions [actions]="roomActions(r)" [of]="r.code" />
-                </li>
-              }
-            </ul>
-          </section>
-        } @empty {
-          <edu-empty-state icon="pin" title="Aucune salle" />
+                      <span class="badge" [class.badge-success]="r.active">{{ r.active ? 'Active' : 'Inactive' }}</span>
+                    </div>
+                    <dl class="adm-facts">
+                      <div>
+                        <dt>Places</dt>
+                        <dd>{{ r.capacity ?? '—' }}</dd>
+                      </div>
+                      <div>
+                        <dt>Étage</dt>
+                        <dd>{{ r.floor ?? '—' }}</dd>
+                      </div>
+                      @if (r.equipment) {
+                        <div>
+                          <dt>Équipement</dt>
+                          <dd>{{ r.equipment }}</dd>
+                        </div>
+                      }
+                    </dl>
+                    <edu-row-actions [actions]="roomActions(r)" [of]="r.code" />
+                  </li>
+                }
+              </ul>
+            </section>
+          } @empty {
+            <edu-empty-state icon="pin" title="Aucune salle" />
+          }
         }
       }
     }

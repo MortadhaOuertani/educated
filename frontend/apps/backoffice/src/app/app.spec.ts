@@ -7,7 +7,7 @@ import { Operation, SessionService, ApiService, LiveService } from '@edu/core';
 import { buildNav, requirePermission } from './core/access';
 import { App } from './app';
 import { nextStatuses } from './features/document-requests/document-requests.model';
-import { remainingAmount } from './features/finances/finances.model';
+import { planRest, remainingAmount } from './features/finances/finances.model';
 
 /** What the "Scolarité" system role gets from the backend. */
 const scolariteRights: Record<string, Operation[]> = {
@@ -120,6 +120,10 @@ describe('back-office', () => {
   it('computes what is left to pay on an installment in millimes', () => {
     expect(remainingAmount({ amount: 630, paidAmount: 370.5 })).toBe(259.5);
     expect(remainingAmount({ amount: 0.3, paidAmount: 0.1 })).toBe(0.2);
+    // The bourse comes off what is left to pay, never below zero.
+    const plan = { id: 'p', totalAmount: 6550, paidAmount: 220, status: 'ACTIVE', installments: [] };
+    expect(planRest({ ...plan, scholarshipAmount: 1965 })).toBe(4365);
+    expect(planRest({ ...plan, paidAmount: 7000 })).toBe(0);
   });
 
   it('checks a time slot before sending it', () => {

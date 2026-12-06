@@ -1,5 +1,5 @@
 import { Route } from '@angular/router';
-import { CampusLifePage, ComposePage, MailboxPage, NewsFeedPage, NotificationsPage } from '@edu/ui';
+import { CampusLifePage, ComposePage, NewsFeedPage, NotificationsPage } from '@edu/ui';
 
 export const appRoutes: Route[] = [
   {
@@ -39,9 +39,21 @@ export const appRoutes: Route[] = [
     title: 'Demandes de documents',
   },
   {
+    path: 'echeances',
+    loadComponent: () => import('./features/payments/payments.page').then((m) => m.PaymentsPage),
+    data: { view: 'installments' },
+    title: 'Mes échéances',
+  },
+  {
     path: 'paiements',
     loadComponent: () => import('./features/payments/payments.page').then((m) => m.PaymentsPage),
-    title: 'Paiements',
+    data: { view: 'history' },
+    title: 'Historique des paiements',
+  },
+  {
+    path: 'reclamations',
+    loadComponent: () => import('./features/claims/claims.page').then((m) => m.ClaimsPage),
+    title: 'Réclamations',
   },
   {
     path: 'vie-campus',
@@ -50,7 +62,7 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'messages',
-    component: MailboxPage,
+    loadComponent: () => import('./features/messaging/messaging.page').then((m) => m.MessagingPage),
     title: 'Messagerie',
   },
   {

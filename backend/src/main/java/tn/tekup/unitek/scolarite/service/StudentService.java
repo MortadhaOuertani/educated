@@ -60,6 +60,7 @@ public class StudentService {
         if (students.findByMatricule(data.matricule()).isPresent()) {
             throw new BusinessRuleException("student.matricule", "Matricule " + data.matricule() + " is already used.");
         }
+        checkEmail(data.person(), null);
         Student student = new Student();
         student.setStatus(StudentStatus.ACTIVE);
         apply(student, data);
@@ -72,8 +73,55 @@ public class StudentService {
                 && students.findByMatricule(data.matricule()).isPresent()) {
             throw new BusinessRuleException("student.matricule", "Matricule " + data.matricule() + " is already used.");
         }
+        checkEmail(data.person(), id);
         apply(student, data);
         return student;
+    }
+
+    private static final java.util.regex.Pattern EMAIL =
+            java.util.regex.Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+
+    /** A student's email must look like an address and belong to no other student (it is their sign-in email). */
+    private void checkEmail(PersonInfo person, UUID self) {
+        String email = person == null || person.email() == null ? "" : person.email().trim();
+        if (email.isEmpty()) {
+            return;
+        }
+        if (email.length() > 255 || !EMAIL.matcher(email).matches()) {
+            throw new BusinessRuleException("student.emailInvalid", "The email address " + email + " is not valid.");
+        }
+        boolean used = self == null ? students.existsByPerson_EmailIgnoreCase(email)
+                : students.existsByPerson_EmailIgnoreCaseAndIdNot(email, self);
+        if (used) {
+            throw new BusinessRuleException("student.emailUsed",
+                    "The email address " + email + " is already used by another student.");
+        }
+    }
+
+    /**
+     * The student changes their own details from their profile. The sign-in email and the photo stay as they are
+     * (the email is the account's, changed by the school; the photo has its own endpoint).
+     */
+    public Student updateOwnDetails(UUID id, PersonInfo details) {
+        Student student = get(id);
+        PersonInfo p = student.getPerson();
+        if (blank(details.firstName()) || blank(details.lastName())) {
+            throw new BusinessRuleException("student.nameRequired", "First name and last name are required.");
+        }
+        student.setPerson(new PersonInfo(details.firstName().trim(), details.lastName().trim(),
+                trim(details.firstNameAr()), trim(details.lastNameAr()), details.gender(), details.birthDate(),
+                trim(details.birthPlace()), trim(details.nationality()), trim(details.nationalIdNumber()),
+                trim(details.passportNumber()), p.email(), trim(details.phone()), trim(details.mobile()),
+                details.address(), p.photoFileId()));
+        return student;
+    }
+
+    private static boolean blank(String text) {
+        return text == null || text.isBlank();
+    }
+
+    private static String trim(String text) {
+        return blank(text) ? null : text.trim();
     }
 
     public Student changeStatus(UUID id, StudentStatus status) {

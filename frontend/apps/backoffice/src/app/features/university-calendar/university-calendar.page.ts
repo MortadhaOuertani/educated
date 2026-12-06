@@ -2,18 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService, SessionService, errorMessage } from '@edu/core';
-import {
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  ModalComponent,
-  applyFilters,
-  optionsOf,
-  RowAction,
-  RowActionsComponent,
-  EmptyStateComponent,
-} from '@edu/ui';
+import { FilterBarComponent, FilterField, FilterValues, IconComponent, ModalComponent, applyFilters, optionsOf, RowAction, RowActionsComponent, EmptyStateComponent, toastSignal } from '@edu/ui';
 import { RecordActions } from '../../shared/record-actions.service';
 
 /** Days without classes (GET /api/emploidutemps/calendar-closures). */
@@ -74,8 +63,8 @@ export class UniversityCalendarPage {
   /** Total of closed days, to show beside the count. */
   protected readonly totalDays = computed(() => (this.closures() ?? []).reduce((sum, c) => sum + closureDays(c), 0));
   protected readonly creating = signal(false);
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
   protected editId: string | null = null;
   protected draft = { label: '', closureType: 'PUBLIC_HOLIDAY' as Closure['closureType'], startDate: '', endDate: '' };
 

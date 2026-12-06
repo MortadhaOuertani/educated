@@ -122,6 +122,21 @@ class FinancesController {
                 r.installmentsCount()));
     }
 
+    /** One student's balance for the students' list. */
+    record StudentBalanceDto(UUID studentId, java.math.BigDecimal balance, java.math.BigDecimal overdue) {
+    }
+
+    /** What every student still owes (active plans) and how much of it is late: one call for the students' list. */
+    @GetMapping("/student-balances")
+    @PreAuthorize("@perm.can('StudentFeePlan', 'READ')")
+    @Transactional(readOnly = true)
+    List<StudentBalanceDto> studentBalances() {
+        return installmentRepository.balancesByStudent(java.time.LocalDate.now()).stream()
+                .map(row -> new StudentBalanceDto((UUID) row[0], (java.math.BigDecimal) row[1],
+                        (java.math.BigDecimal) row[2]))
+                .toList();
+    }
+
     /** Fees and payments of one student. */
     @GetMapping("/students/{id}/account")
     @PreAuthorize("@perm.can('StudentFeePlan', 'READ')")

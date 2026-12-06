@@ -12,7 +12,8 @@
   align-items: center;
 }
 
-.edu-combobox-field input {
+// Stronger than the pages' own input styles (filters, forms), so the magnifier and the arrow never cover the text.
+.edu-combobox .edu-combobox-field > input[role='combobox'] {
   width: 100%;
   padding-inline: 2.1rem 2.1rem;
   cursor: pointer;

@@ -13,8 +13,9 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-  max-width: 1400px;
-  margin: 0 auto;
+  // Messagerie and actualités use the whole width of the screen.
+  max-width: none;
+  margin: 0;
   color: var(--edu-text);
 
   h1,
@@ -280,8 +281,9 @@
   border: 1px solid var(--edu-border);
   border-radius: 20px;
 }
-.mx-narrow {
-  max-width: 920px;
+.mx-narrow,
+.mx-wide {
+  max-width: none;
 }
 .mx-form {
   padding: 28px 32px;
@@ -1972,5 +1974,448 @@
   .mx-preview {
     position: static;
     max-width: none;
+  }
+}
+// The back-office news list adds a selection column in front.
+.mx-tr.mx-tr-sel {
+  grid-template-columns: 20px minmax(220px, 2fr) minmax(150px, 1.2fr) minmax(150px, 1.1fr) 112px 160px 130px;
+
+  &.row-selected {
+    background: var(--edu-side-active);
+  }
+}
+.mx-sel input {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--edu-primary);
+  cursor: pointer;
+}
+
+// ---- Formatted text (messages, actualités): what the editor writes and the portals show.
+.mx-rich {
+  overflow-wrap: anywhere;
+
+  p,
+  div {
+    margin: 0;
+  }
+  ul,
+  ol {
+    margin: 4px 0;
+    padding-inline-start: 1.5em;
+    white-space: normal;
+  }
+  a {
+    color: var(--edu-link, var(--edu-primary));
+    text-decoration: underline;
+  }
+  font[size='2'] {
+    font-size: 0.8125em;
+  }
+  font[size='5'] {
+    font-size: 1.375em;
+  }
+  font[size='6'] {
+    font-size: 1.75em;
+    line-height: 1.3;
+  }
+}
+
+// ---- The editor: a toolbar over a field.
+.rt {
+  position: relative;
+  border: 1px solid var(--edu-border-strong, var(--edu-border));
+  border-radius: 12px;
+  background: var(--edu-surface);
+
+  &:focus-within {
+    border-color: var(--edu-primary);
+    box-shadow: 0 0 0 3px var(--edu-primary-soft);
+  }
+  &.rt-invalid {
+    border-color: var(--edu-danger);
+  }
+}
+.rt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--edu-border);
+}
+.rt-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--edu-text);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+
+  svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  circle {
+    fill: currentColor;
+    stroke: none;
+  }
+  &:hover {
+    background: var(--edu-surface-hover);
+  }
+  &[aria-pressed='true'],
+  &[aria-expanded='true'] {
+    background: var(--edu-primary-soft);
+    color: var(--edu-primary);
+  }
+}
+.rt-color-btn {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.rt-color-a {
+  font-weight: 700;
+  line-height: 1;
+}
+.rt-color-line {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #dc2626, #ca8a04, #16a34a, #2563eb, #7c3aed);
+}
+.rt-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--edu-border);
+}
+.rt-size select {
+  height: 32px;
+  min-height: 32px;
+  width: auto;
+  padding: 0 28px 0 8px;
+  font-size: 13px;
+}
+.rt-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.rt-pop-wrap {
+  position: relative;
+}
+.rt-pop {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-start: 0;
+  z-index: var(--edu-z-dropdown, 30);
+  padding: 10px;
+  border: 1px solid var(--edu-border);
+  border-radius: 12px;
+  background: var(--edu-surface);
+  box-shadow: 0 12px 32px rgb(15 23 42 / 0.16);
+}
+.rt-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 28px);
+  gap: 6px;
+}
+.rt-swatch {
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--edu-surface);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--edu-border);
+  cursor: pointer;
+}
+.rt-swatch-reset {
+  grid-column: 1 / -1;
+  padding: 6px;
+  border: none;
+  border-radius: 8px;
+  background: var(--edu-surface-2, var(--edu-surface-hover));
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.rt-link {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(20rem, 80vw);
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
+.rt-link-error {
+  color: var(--edu-danger);
+  font-size: 13px;
+}
+.rt-link-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.rt-area {
+  min-height: 220px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 14px 16px;
+  font-size: 15px;
+  line-height: 1.6;
+  outline: none;
+
+  &:empty::before {
+    content: attr(data-placeholder);
+    color: var(--edu-muted);
+    pointer-events: none;
+  }
+}
+
+// ---- Recipients: « Pour », « À » with its drop-down search, « Groupes » in drop-down lists.
+.rp {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rp-row {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  align-items: start;
+  gap: 8px 16px;
+
+  @media (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.rp-label {
+  padding-block-start: 9px;
+  color: var(--edu-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.rp-tabs {
+  justify-self: start;
+  flex-wrap: wrap;
+}
+.rp-to {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 5px 8px;
+  border: 1px solid var(--edu-border-strong, var(--edu-border));
+  border-radius: 12px;
+  background: var(--edu-surface);
+  cursor: text;
+
+  &:focus-within {
+    border-color: var(--edu-primary);
+    box-shadow: 0 0 0 3px var(--edu-primary-soft);
+  }
+  .mx-invalid & {
+    border-color: var(--edu-danger);
+  }
+}
+.rp-search {
+  position: relative;
+  flex: 1 1 12rem;
+  min-width: 10rem;
+
+  // The box around is the field: the input itself shows no border.
+  .rp-to & input,
+  .rp-to & input:focus {
+    width: 100%;
+    min-height: 32px;
+    padding: 0 4px;
+    border: none;
+    background: none;
+    box-shadow: none;
+    outline: none;
+  }
+}
+.rp-list {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(100% + 8px);
+  min-width: min(28rem, 85vw);
+  max-height: 22rem;
+  overflow-y: auto;
+
+  li[role='option'] {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+}
+.rp-group {
+  padding: 8px 12px 4px;
+  color: var(--edu-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rp-opt-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.rp-more {
+  padding: 8px 12px;
+  color: var(--edu-muted);
+  font-size: 13px;
+}
+.rp-groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rp-select select {
+  width: auto;
+  min-width: 13rem;
+  max-width: 100%;
+}
+.rp-reach,
+.rp-error {
+  margin-inline-start: calc(6rem + 16px);
+
+  @media (max-width: 640px) {
+    margin-inline-start: 0;
+  }
+}
+
+// ---- Who read a message or an actualité.
+.rd {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-block: 20px;
+  padding-block-start: 20px;
+  border-block-start: 1px solid var(--edu-border);
+}
+.rd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+}
+.rd-ring {
+  --rd-pct: 0;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: conic-gradient(var(--edu-success) calc(var(--rd-pct) * 1%), var(--edu-border) 0);
+
+  span {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--edu-surface);
+    font-size: 11px;
+    font-weight: 700;
+  }
+}
+.rd-title {
+  display: flex;
+  flex: 1 1 10rem;
+  flex-direction: column;
+}
+.rd-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rd-n {
+  margin-inline-start: 4px;
+  opacity: 0.7;
+}
+.rd-search {
+  max-width: 24rem;
+}
+.rd-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 26rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.rd-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px;
+  border-block-end: 1px solid var(--edu-border);
+}
+.rd-who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 14px;
+
+  span {
+    font-size: 12px;
+  }
+}
+.rd-state {
+  flex: none;
+  color: var(--edu-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.rd-read {
+  color: var(--edu-success);
+}
+.rd-empty {
+  padding: 16px 4px;
+  color: var(--edu-muted);
+}
+.rd-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--edu-muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+  cursor: pointer;
+
+  strong {
+    color: var(--edu-link, var(--edu-primary));
+  }
+  &:hover {
+    text-decoration: underline;
   }
 }

@@ -14,4 +14,6 @@ public interface MakeUpRequestRepository extends JpaRepository<MakeUpRequest, UU
     List<MakeUpRequest> findAllByOrderByCreatedAtDesc();
 
     List<MakeUpRequest> findAllByOriginalOccurrenceIdIn(java.util.Collection<UUID> occurrenceIds);
+
+    List<MakeUpRequest> findAllByMakeUpOccurrenceIdIn(java.util.Collection<UUID> occurrenceIds);
 }

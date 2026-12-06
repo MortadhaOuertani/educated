@@ -272,4 +272,39 @@ public class StudyPlanSubject extends TenantEntity {
         return assessments;
     }
 
+    /** A copy of this subject, with its rules, hours and assessments, for the same subject in another year's unit. */
+    public StudyPlanSubject copyInto(TeachingUnit unit) {
+        StudyPlanSubject copy = new StudyPlanSubject();
+        copy.teachingUnit = unit;
+        copy.subject = subject;
+        copy.coefficient = coefficient;
+        copy.credits = credits;
+        copy.eliminatoryMark = eliminatoryMark;
+        copy.deferred = deferred;
+        copy.deferredSemester = deferredSemester;
+        copy.optional = optional;
+        copy.rhythm = rhythm;
+        copy.reportOrder = reportOrder;
+        copy.reportLabel = reportLabel;
+        copy.optionalGroup = optionalGroup;
+        copy.noGrade = noGrade;
+        copy.internship = internship;
+        copy.maxStudents = maxStudents;
+        copy.excludedBeforeInternship = excludedBeforeInternship;
+        copy.ignoreIfNoGrade = ignoreIfNoGrade;
+        copy.hiddenInReport = hiddenInReport;
+        copy.lectureHours = lectureHours;
+        copy.tutorialHours = tutorialHours;
+        copy.labHours = labHours;
+        copy.projectHours = projectHours;
+        for (SubjectAssessment assessment : assessments) {
+            SubjectAssessment a = new SubjectAssessment();
+            a.setStudyPlanSubject(copy);
+            a.setAssessmentType(assessment.getAssessmentType());
+            a.setWeightPercent(assessment.getWeightPercent());
+            a.setMaxScore(assessment.getMaxScore());
+            copy.assessments.add(a);
+        }
+        return copy;
+    }
 }

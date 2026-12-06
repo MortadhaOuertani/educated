@@ -1,4 +1,4 @@
-import { notificationLink, portalPages } from './notifications.model';
+import { dayGroup, notificationLink, portalPages } from './notifications.model';
 
 const student = portalPages([
   {
@@ -45,5 +45,15 @@ describe('notificationLink', () => {
 
   it('gives null when the portal has no page for it', () => {
     expect(notificationLink({ type: 'NEWS' }, teacher)).toBeNull();
+  });
+});
+
+describe('dayGroup', () => {
+  const now = new Date(2026, 11, 6, 10, 0);
+  it('puts a notification under today, yesterday, this week or older', () => {
+    expect(dayGroup(new Date(2026, 11, 6, 8, 0).toISOString(), now)).toBe('Aujourd’hui');
+    expect(dayGroup(new Date(2026, 11, 5, 23, 0).toISOString(), now)).toBe('Hier');
+    expect(dayGroup(new Date(2026, 11, 2).toISOString(), now)).toBe('Cette semaine');
+    expect(dayGroup(new Date(2026, 10, 20).toISOString(), now)).toBe('Plus ancien');
   });
 });

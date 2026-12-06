@@ -14,9 +14,25 @@
     @if (count() > 0) {
       <button type="button" class="btn-link filter-reset" (click)="reset()">Effacer les filtres</button>
     }
+    @if (fields().length > 0) {
+      <button
+        type="button"
+        class="filter-toggle"
+        [class.on]="open()"
+        [attr.aria-expanded]="open()"
+        [attr.aria-controls]="id + '-fields'"
+        (click)="open.set(!open())"
+      >
+        <edu-icon name="filter" />
+        Filtres
+        @if (fieldCount() > 0) {
+          <span class="filter-toggle-count tnum">{{ fieldCount() }}</span>
+        }
+      </button>
+    }
   </div>
-  @if (fields().length > 0) {
-    <div class="filter-fields">
+  @if (fields().length > 0 && open()) {
+    <div class="filter-fields" [id]="id + '-fields'">
       @for (field of fields(); track field.key) {
         <div class="filter-field" [class.on]="!!values()[field.key]?.trim()">
           <label [for]="id + '-' + field.key">{{ field.label }}</label>
@@ -28,6 +44,7 @@
                 [value]="values()[field.key] ?? ''"
                 (valueChange)="set(field.key, $event)"
                 allLabel="Tous"
+                [suggestOnType]="true"
               />
             }
             @case ('date') {

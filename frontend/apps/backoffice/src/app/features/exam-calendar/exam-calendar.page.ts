@@ -3,22 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { ASSESSMENT_TYPE, ApiService, SessionService, errorMessage, shortTime, activeOnly } from '@edu/core';
-import {
-  RowAction,
-  RowActionsComponent,
-  RecordActionsDirective,
-  RecordViewsComponent,
-  RecordCard,
-  ComboboxComponent,
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  ModalComponent,
-  applyFilters,
-  optionsOf,
-  EmptyStateComponent,
-} from '@edu/ui';
+import { RowAction, RowActionsComponent, RecordActionsDirective, RecordViewsComponent, RecordCard, ComboboxComponent, FilterBarComponent, FilterField, FilterValues, IconComponent, ModalComponent, applyFilters, optionsOf, EmptyStateComponent, toastSignal } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
 import {
   EXAM_SESSION_TYPE,
@@ -73,8 +58,8 @@ export class ExamCalendarPage {
   protected readonly subjects = signal<SubjectOption[]>([]);
   protected readonly teachers = signal<TeacherOption[]>([]);
   protected readonly rooms = signal<RoomOption[]>([]);
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
 
   protected readonly sortedExams = computed(() => sortExams(this.exams()));
   protected readonly sessionFields = computed<FilterField[]>(() => [

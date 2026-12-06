@@ -23,10 +23,26 @@ public class ScheduleDirectory {
 
     private final SessionOccurrenceRepository sessions;
     private final TimeSlotTemplateRepository timeSlots;
+    private final tn.tekup.unitek.emploidutemps.domain.CalendarClosureRepository closures;
 
-    ScheduleDirectory(SessionOccurrenceRepository sessions, TimeSlotTemplateRepository timeSlots) {
+    ScheduleDirectory(SessionOccurrenceRepository sessions, TimeSlotTemplateRepository timeSlots,
+            tn.tekup.unitek.emploidutemps.domain.CalendarClosureRepository closures) {
         this.sessions = sessions;
         this.timeSlots = timeSlots;
+        this.closures = closures;
+    }
+
+    /** A day or days without classes of the university calendar: PUBLIC_HOLIDAY, VACATION or OTHER. */
+    public record ClosureInfo(String type, String label, LocalDate startDate, LocalDate endDate) {
+    }
+
+    /** The days without classes that touch the given dates, in date order. */
+    public List<ClosureInfo> closuresBetween(LocalDate from, LocalDate to) {
+        return closures.findAll().stream()
+                .filter(c -> !c.getEndDate().isBefore(from) && !c.getStartDate().isAfter(to))
+                .sorted(java.util.Comparator.comparing(tn.tekup.unitek.emploidutemps.domain.CalendarClosure::getStartDate))
+                .map(c -> new ClosureInfo(c.getClosureType().name(), c.getLabel(), c.getStartDate(), c.getEndDate()))
+                .toList();
     }
 
     /**

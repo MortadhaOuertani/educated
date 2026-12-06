@@ -1,3 +1,4 @@
+import { IconName } from '../icon/icon.component';
 import { Routes } from '@angular/router';
 
 export interface NotificationItem {
@@ -109,6 +110,34 @@ export const NOTIFICATION_TYPE: Record<string, string> = {
   REQUEST: 'Demandes',
   OTHER: 'Autres',
 };
+
+/** The icon of each kind of notification. */
+export const NOTIFICATION_ICON: Record<string, IconName> = {
+  ABSENCE: 'clock',
+  CALL: 'check',
+  GRADE: 'chart',
+  DOCUMENT: 'file',
+  INTERNSHIP: 'briefcase',
+  INVIGILATION: 'eye',
+  MESSAGE: 'inbox',
+  DISCUSSION: 'message',
+  NEWS: 'megaphone',
+  REQUEST: 'clipboard',
+  OTHER: 'bell',
+};
+
+/** The day heading a notification goes under: today, yesterday, this week (7 days), then older. */
+export function dayGroup(iso: string, now: Date = new Date()): string {
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((day(now) - day(new Date(iso))) / 86_400_000);
+  if (days <= 0) {
+    return 'Aujourd’hui';
+  }
+  if (days === 1) {
+    return 'Hier';
+  }
+  return days < 7 ? 'Cette semaine' : 'Plus ancien';
+}
 
 /** Whether notifications of that type are shown in the app (on unless the person turned them off). */
 export function isShown(preferences: Preference[], type: string): boolean {

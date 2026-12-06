@@ -99,6 +99,10 @@ class ExamensIntegrationTest extends IntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(openGrid(assignmentId, periodId, "EXAM"))));
         String entry = "{\"grades\": [{\"studentId\": \"" + studentId + "\", \"score\": 9}]}";
         String gradesPath = "/api/examens/grade-grids/" + read(opened, "$.id") + "/grades";
+        // Every grid of a semester, whatever the class (the « all grids » list), with its class.
+        mvc.perform(get("/api/examens/grade-grids").param("academicPeriodIds", periodId).with(as("superadmin")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == '" + read(opened, "$.id") + "')].classCode").isNotEmpty());
         mvc.perform(put(gradesPath).with(as("teacher.demo")).contentType(MediaType.APPLICATION_JSON).content(entry))
                 .andExpect(status().isForbidden());
         mvc.perform(put(gradesPath).with(as("superadmin")).contentType(MediaType.APPLICATION_JSON).content(entry))

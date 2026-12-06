@@ -17,14 +17,14 @@ export class CurrentYearService {
 
   readonly years = signal<AcademicYear[]>([]);
   private readonly chosenIds = signal<string[]>([]);
-  /** The ticked years, newest first; the current year when none is ticked. */
+  /** The chosen year (one at a time), in a list for the pages that go through months; the current year by default. */
   readonly selected = computed<AcademicYear[]>(() => {
     const years = this.years();
     const chosen = years
       .filter((y) => this.chosenIds().includes(y.id))
       .sort((a, b) => b.startDate.localeCompare(a.startDate));
     if (chosen.length) {
-      return chosen;
+      return chosen.slice(0, 1); // a list kept from when several years could be ticked: its newest year
     }
     const fallback = years.find((y) => y.current) ?? years[0];
     return fallback ? [fallback] : [];
@@ -38,7 +38,7 @@ export class CurrentYearService {
     return payMonthsOf(this.selected(), `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
   });
 
-  /** The year most pages work in: the newest ticked one. */
+  /** The year the pages work in. */
   readonly year = computed<AcademicYear | null>(() => this.selected()[0] ?? null);
   readonly classes = signal<SchoolClass[]>([]);
   readonly error = signal<string | null>(null);
@@ -78,18 +78,6 @@ export class CurrentYearService {
   /** Works in this year only. */
   choose(yearId: string): void {
     this.apply([yearId]);
-  }
-
-  /** Ticks or unticks a year; the last ticked year stays. */
-  toggle(yearId: string): void {
-    const ids = this.selected().map((y) => y.id);
-    if (ids.includes(yearId)) {
-      if (ids.length > 1) {
-        this.apply(ids.filter((id) => id !== yearId));
-      }
-    } else {
-      this.apply([...ids, yearId]);
-    }
   }
 
   private apply(ids: string[]): void {

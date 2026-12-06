@@ -27,7 +27,10 @@
         "styles": [
           "node_modules/fullcalendar/skeleton.css",
           "node_modules/fullcalendar/themes/breezy/theme.css",
+          "node_modules/@fontsource-variable/geist/index.css",
           "libs/ui/src/styles/index.scss",
+          "apps/backoffice/src/styles.scss",
+          "apps/backoffice/src/shadcn-theme.scss",
           "apps/student/src/styles.scss"
         ]
       },

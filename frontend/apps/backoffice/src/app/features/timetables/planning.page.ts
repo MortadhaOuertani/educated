@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { ApiService, SessionService, errorMessage, shortTime } from '@edu/core';
-import { CalendarComponent, CalendarRange, ComboOption, ComboboxComponent, IconComponent } from '@edu/ui';
+import { CalendarComponent, CalendarRange, ComboOption, ComboboxComponent, IconComponent, toastSignal } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
 import { Closure, RoomOption, Session, TeacherOption, daysOf, toEvent } from './timetables.model';
 
@@ -42,7 +42,7 @@ export class PlanningPage {
   private readonly sessions = signal<Session[]>([]);
   protected readonly offDays = signal<string[]>([]);
   protected readonly selected = signal<Session | null>(null);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
   private range: CalendarRange | null = null;
 
   protected readonly options = computed<ComboOption[]>(() =>

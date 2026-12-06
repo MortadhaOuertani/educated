@@ -11,4 +11,14 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
 
     List<AttendanceRecord> findAllByStudentIdAndSheet_SessionOccurrenceIdIn(UUID studentId,
             Collection<UUID> sessionOccurrenceIds);
+
+    /** Per student, in these classes: calls recorded and unjustified absences. Rows: studentId, calls, absences. */
+    @org.springframework.data.jpa.repository.Query("""
+            select r.studentId, count(r),
+                   sum(case when r.status = tn.tekup.unitek.assiduite.domain.AttendanceStatus.ABSENT
+                            and r.justified = false then 1 else 0 end)
+            from AttendanceRecord r
+            where r.sheet.schoolClassId in :classIds
+            group by r.studentId""")
+    List<Object[]> countsByStudent(Collection<UUID> classIds);
 }

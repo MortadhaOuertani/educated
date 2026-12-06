@@ -3,7 +3,12 @@ package tn.tekup.unitek.communication.web;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -23,7 +28,9 @@ import tn.tekup.unitek.communication.service.NewsService.NewsData;
 import tn.tekup.unitek.communication.service.RecipientDirectory.Catalogue;
 import tn.tekup.unitek.communication.web.MailDtos.LinkDto;
 import tn.tekup.unitek.communication.web.MailDtos.NewsDto;
+import tn.tekup.unitek.communication.web.MailDtos.ReadersDto;
 import tn.tekup.unitek.shared.security.CurrentUserProvider;
+import tn.tekup.unitek.shared.domain.PersonType;
 
 /**
  * Actualités: the feed of the signed-in user, the ones they write (administration or teacher), and the whole list
@@ -59,6 +66,10 @@ class NewsController {
     @GetMapping("/api/me/news")
     @Transactional
     List<NewsDto> feed() {
+        // A student only reads: who else an actualité went to is not theirs to see, and slow to work out.
+        if (currentUser.require().is(PersonType.STUDENT)) {
+            return dtos(service.feed(), null);
+        }
         return dtos(service.feed());
     }
 
@@ -105,6 +116,27 @@ class NewsController {
     @Transactional
     NewsDto republish(@PathVariable UUID id, @RequestBody RepublishRequest r) {
         return dto(service.republish(id, r.startDate(), r.endDate(), r.notifyRecipients()));
+    }
+
+    /** The signed-in user opened this actualité in their app. */
+    @PostMapping("/api/me/news/{id}/seen")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void seen(@PathVariable UUID id) {
+        service.markSeen(id);
+    }
+
+    /** Who the actualité reaches, and when each one opened it. */
+    @GetMapping("/api/me/actualites/{id}/readers")
+    @Transactional(readOnly = true)
+    ReadersDto readers(@PathVariable UUID id) {
+        Map<UUID, Instant> seenAt = new HashMap<>();
+        service.views(id).forEach(v -> seenAt.put(v.getUserId(), v.getViewedAt()));
+        Catalogue catalogue = service.catalogue();
+        News item = service.get(id);
+        Set<UUID> reached = new LinkedHashSet<>(catalogue.userIds(item.getTargets(), true));
+        reached.addAll(seenAt.keySet());
+        reached.remove(item.getCreatedByUserId());
+        return views.readers(seenAt, reached, catalogue);
     }
 
     @GetMapping("/api/me/news-files/{fileId}")

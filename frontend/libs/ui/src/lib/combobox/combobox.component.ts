@@ -49,6 +49,10 @@ export class ComboboxComponent implements ControlValueAccessor {
   readonly allLabel = input('');
   readonly inputId = input(`edu-combobox-${nextId++}`);
   readonly disabled = input(false);
+  /**
+   * Filter mode: the list of suggestions opens only once the person starts typing (Flèche bas still opens it all).
+   */
+  readonly suggestOnType = input(false);
   /** The name read by screen readers when no <label for> points at the field. */
   readonly ariaLabel = input<string | null>(null);
 
@@ -76,7 +80,7 @@ export class ComboboxComponent implements ControlValueAccessor {
   protected readonly shown = computed(() => (this.typing() ? filterOptions(this.items(), this.query()) : this.items()));
   /** What the input shows: the typed text while searching, otherwise the chosen label. */
   protected readonly text = computed(() =>
-    this.open() && this.typing() ? this.query() : (this.selected()?.label ?? ''),
+    this.typing() ? this.query() : (this.selected()?.label ?? ''),
   );
 
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
@@ -117,12 +121,16 @@ export class ComboboxComponent implements ControlValueAccessor {
     this.formDisabled.set(disabled);
   }
 
-  protected show(): void {
+  /** Opens the list (focus, click); in filter mode only the keyboard (`force`) opens it before typing. */
+  protected show(force = false): void {
     if (this.isDisabled()) {
       return;
     }
     this.typing.set(false);
     this.query.set('');
+    if (this.suggestOnType() && !force) {
+      return;
+    }
     this.active.set(
       Math.max(
         0,
@@ -136,7 +144,8 @@ export class ComboboxComponent implements ControlValueAccessor {
     this.query.set(text);
     this.typing.set(true);
     this.active.set(0);
-    this.open.set(true);
+    // Filter mode: suggestions only while there is text to match.
+    this.open.set(!this.suggestOnType() || text.trim() !== '');
   }
 
   protected choose(option: ComboOption | null): void {
@@ -161,7 +170,7 @@ export class ComboboxComponent implements ControlValueAccessor {
       case 'ArrowUp':
         event.preventDefault();
         if (!this.open()) {
-          this.show();
+          this.show(true);
           return;
         }
         this.active.update((i) => (count === 0 ? 0 : (i + (event.key === 'ArrowDown' ? 1 : count - 1)) % count));

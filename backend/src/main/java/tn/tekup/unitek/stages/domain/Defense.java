@@ -41,9 +41,9 @@ public class Defense extends TenantEntity {
     @Column(precision = 5, scale = 2)
     private BigDecimal grade;
 
-    @Enumerated(EnumType.STRING)
-    @Column(length = 40)
-    private Mention mention;
+    /** The mention's wording, as chosen when grading. */
+    @Column(length = 80)
+    private String mention;
 
     private boolean gradeValidated;
 
@@ -105,11 +105,11 @@ public class Defense extends TenantEntity {
         this.grade = grade;
     }
 
-    public Mention getMention() {
+    public String getMention() {
         return mention;
     }
 
-    public void setMention(Mention mention) {
+    public void setMention(String mention) {
         this.mention = mention;
     }
 

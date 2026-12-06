@@ -3,21 +3,11 @@
     icon="shield"
     title="Rôles et permissions"
     hint="Ce que chaque rôle peut voir, modifier, publier, créer et supprimer."
-    [figures]="figures()"
-    [chosen]="$any(filters()['systemRole'] ?? '')"
-    (pick)="filters.set({ systemRole: $event })"
   >
     @if (session.can('Role', 'CREATE')) {
       <button type="button" class="btn" (click)="startCreate()"><edu-icon name="plus" /> Nouveau rôle</button>
     }
   </edu-admin-head>
-}
-
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-@if (notice()) {
-  <p class="edu-success" role="status">{{ notice() }}</p>
 }
 
 @if (requests().length > 0) {
@@ -31,6 +21,7 @@
       <table class="data">
         <thead>
           <tr>
+            <th scope="col" class="num">#</th>
             <th scope="col">Rôle</th>
             <th scope="col">Changement</th>
             <th scope="col">Demandé le</th>
@@ -40,6 +31,7 @@
         <tbody>
           @for (r of requests(); track r.id) {
             <tr>
+              <td class="num tnum">{{ $any(r).recordNumber ?? $any(r).code ?? $index + 1 }}</td>
               <td>{{ r.roleName }}</td>
               <td>{{ changeTypes[r.changeType] ?? r.changeType }}</td>
               <td>{{ r.requestedAt | date: 'd MMM y, HH:mm' }}</td>
@@ -267,42 +259,88 @@
   <section class="list-panel" aria-label="Liste des rôles">
     <edu-filter-bar [fields]="filterFields" [(values)]="filters" placeholder="Rechercher un rôle">
       <span class="filter-result">{{ shown().length }} sur {{ roles().length }}</span>
+      <div class="rv-switch" role="group" aria-label="Vue">
+        <button type="button" [attr.aria-pressed]="view() === 'cards'" (click)="view.set('cards')">Cartes</button>
+        <button type="button" [attr.aria-pressed]="view() === 'table'" (click)="view.set('table')">Tableau</button>
+      </div>
     </edu-filter-bar>
-    <ul class="adm-cards">
-      @for (role of shown(); track role.id) {
-        <li class="adm-card" [class.is-current]="role.administrative">
-          <div class="adm-card-top">
-            <span class="adm-mark" aria-hidden="true"><edu-icon name="shield" /></span>
-            <div>
-              <h2>{{ role.name }}</h2>
-              <span>{{ role.description || 'Sans description' }}</span>
-            </div>
-            <span class="badge" [class.badge-info]="!role.systemRole">{{
-              role.systemRole ? 'Système' : 'Personnalisé'
-            }}</span>
-          </div>
-          <dl class="adm-facts">
-            <div>
-              <dt>Comptes</dt>
-              <dd>{{ role.members ?? '—' }}</dd>
-            </div>
-            <div>
-              <dt>Politique</dt>
-              <dd>{{ policies[role.permissionPolicy] }}</dd>
-            </div>
-            @if (role.administrative) {
-              <div>
-                <dt>Administratif</dt>
-                <dd>Oui</dd>
-              </div>
+    @if (view() === 'table') {
+      <div class="table-scroll">
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col" class="num">#</th>
+              <th scope="col">Rôle</th>
+              <th scope="col">Type</th>
+              <th scope="col" class="num">Comptes</th>
+              <th scope="col">Politique</th>
+              <th scope="col">Administratif</th>
+              <th scope="col" class="row-actions-cell">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (role of shown(); track role.id) {
+              <tr>
+                <td class="num tnum">{{ $any(role).recordNumber ?? $any(role).code ?? $index + 1 }}</td>
+                <td>
+                  <strong>{{ role.name }}</strong>
+                  <div class="edu-muted">{{ role.description || 'Sans description' }}</div>
+                </td>
+                <td>
+                  <span class="badge" [class.badge-info]="!role.systemRole">{{
+                    role.systemRole ? 'Système' : 'Personnalisé'
+                  }}</span>
+                </td>
+                <td class="num">{{ role.members ?? '—' }}</td>
+                <td>{{ policies[role.permissionPolicy] }}</td>
+                <td>{{ role.administrative ? 'Oui' : 'Non' }}</td>
+                <td class="row-actions-cell"><edu-row-actions [actions]="roleActions(role)" [of]="role.name" /></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7"><edu-empty-state icon="shield" title="Aucun rôle" /></td>
+              </tr>
             }
-          </dl>
-          <edu-row-actions [actions]="roleActions(role)" [of]="role.name" />
-        </li>
-      } @empty {
-        <li><edu-empty-state icon="shield" title="Aucun rôle" /></li>
-      }
-    </ul>
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <ul class="adm-cards">
+        @for (role of shown(); track role.id) {
+          <li class="adm-card" [class.is-current]="role.administrative">
+            <div class="adm-card-top">
+              <span class="adm-mark" aria-hidden="true"><edu-icon name="shield" /></span>
+              <div>
+                <h2>{{ role.name }}</h2>
+                <span>{{ role.description || 'Sans description' }}</span>
+              </div>
+              <span class="badge" [class.badge-info]="!role.systemRole">{{
+                role.systemRole ? 'Système' : 'Personnalisé'
+              }}</span>
+            </div>
+            <dl class="adm-facts">
+              <div>
+                <dt>Comptes</dt>
+                <dd>{{ role.members ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt>Politique</dt>
+                <dd>{{ policies[role.permissionPolicy] }}</dd>
+              </div>
+              @if (role.administrative) {
+                <div>
+                  <dt>Administratif</dt>
+                  <dd>Oui</dd>
+                </div>
+              }
+            </dl>
+            <edu-row-actions [actions]="roleActions(role)" [of]="role.name" />
+          </li>
+        } @empty {
+          <li><edu-empty-state icon="shield" title="Aucun rôle" /></li>
+        }
+      </ul>
+    }
   </section>
 }
 

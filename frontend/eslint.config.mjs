@@ -31,6 +31,16 @@ export default [
     rules: {},
   },
   {
+    // <edu-combobox> (the searchable drop-down list) holds an <input>: a <label> around it names it.
+    files: ['**/*.html'],
+    rules: {
+      '@angular-eslint/template/label-has-associated-control': [
+        'error',
+        { controlComponents: ['edu-combobox', 'edu-rich-text'] },
+      ],
+    },
+  },
+  {
     // Frontend standard (FRONTEND-STANDARD.md): a feature never imports another feature.
     // Code used by several features goes in core/ or shared/.
     files: ['**/src/app/features/**/*.ts'],

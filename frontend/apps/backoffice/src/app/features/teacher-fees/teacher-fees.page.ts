@@ -17,7 +17,7 @@ import {
   linesByKind,
   paidPeriod,
 } from '@edu/core';
-import { ModalComponent } from '@edu/ui';
+import { ComboboxComponent, ModalComponent, toastSignal } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
 import { downloadCsv } from '../../shared/download-csv';
 import { inSemester, monthsOf, semesterOf, weekTotals, weeklyByTeacher, weeksOfMonth } from './teacher-fees.model';
@@ -82,7 +82,7 @@ function initials(name: string): string {
  */
 @Component({
   selector: 'edu-teacher-fees-page',
-  imports: [RouterLink, ModalComponent],
+  imports: [ComboboxComponent, RouterLink, ModalComponent],
   templateUrl: './teacher-fees.page.html',
 })
 export class TeacherFeesPage {
@@ -97,7 +97,7 @@ export class TeacherFeesPage {
   protected readonly weekScopes = WEEK_SCOPES;
   protected readonly unit = feeUnit;
   protected readonly initialsOf = initials;
-  protected readonly cols = '44px minmax(220px, 1.6fr) 170px 110px 84px 130px 220px 190px';
+  protected readonly cols = '44px 64px minmax(220px, 1.6fr) 170px 110px 84px 130px 220px 190px';
   protected readonly today = new Date().toISOString().slice(0, 10);
 
   /** The semesters that started, of the years ticked in the top bar, newest first, each with the months it pays. */
@@ -119,14 +119,16 @@ export class TeacherFeesPage {
   /** The semester cards: those of the ticked years. */
   protected readonly cards = computed(() => this.allPeriods());
 
+  /** The filters other than the search show once « Filtres » is pressed. */
+  protected readonly filtersOpen = signal(false);
   protected readonly view = signal<View>('sheets');
   protected readonly weekScope = signal('all');
   private readonly chosenMonth = signal<string | null>(null);
   private readonly sheets = signal<FeeSheet[] | null>(null);
   protected readonly generating = signal(false);
   protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
   protected readonly confirm = signal<Confirm | null>(null);
   /** Sheets whose teacher was reminded while the page is open. */
   protected readonly reminded = signal<Record<string, true>>({});
@@ -178,6 +180,8 @@ export class TeacherFeesPage {
     const order: FeeStatus[] = ['PENDING', 'CLAIMED', 'CONFIRMED', 'PAID', 'CANCELLED'];
     const value = (s: FeeSheet): string | number => {
       switch (key) {
+        case 'num':
+          return s.recordNumber ?? 0;
         case 'grade':
           return s.gradeLabel ?? '';
         case 'type':
@@ -203,6 +207,7 @@ export class TeacherFeesPage {
   });
 
   protected readonly heads = [
+    { key: 'num', label: '#', align: 'right' },
     { key: 'name', label: 'Enseignant', align: 'left' },
     { key: 'grade', label: 'Grade', align: 'left' },
     { key: 'type', label: 'Statut', align: 'left' },

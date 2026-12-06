@@ -1,67 +1,86 @@
-<h1>Mon dossier d’admission</h1>
+<header class="st-head">
+  <div>
+    <h1>Mon dossier d’admission</h1>
+    <p>Où en est votre préinscription, et les pièces que vous avez envoyées.</p>
+  </div>
+</header>
 
 @if (admission(); as a) {
   @if (!a.status) {
-    <div class="card">
-      <p class="edu-muted">Votre compte n’est pas lié à une préinscription en ligne. Pour toute pièce à fournir, adressez-vous à la scolarité.</p>
-    </div>
+    <section class="st-panel">
+      <div class="st-empty">
+        <edu-icon name="clipboard" />
+        <strong>Pas de préinscription en ligne</strong>
+        <span>Votre compte n’est pas lié à une préinscription. Pour toute pièce à fournir, adressez-vous à la scolarité.</span>
+      </div>
+    </section>
   } @else {
-    <div class="card">
-      <h2>Où en est mon dossier</h2>
-      <p>
-        Dossier n° <strong>{{ a.fileNumber }}</strong> · préinscription <strong>{{ statusLabel[a.status] ?? a.status }}</strong>
-        @if (a.enrollmentStatus === 'PENDING') {
-          · inscription <strong>en attente</strong> : elle sera validée après votre paiement et le choix de votre classe.
-        } @else if (a.enrollmentStatus === 'ENROLLED') {
-          · inscription <strong>validée</strong>.
-        }
-      </p>
-    </div>
+    <dl class="st-stats">
+      <div><dt>Dossier</dt><dd class="tnum">n° {{ a.fileNumber }}</dd></div>
+      <div><dt>Préinscription</dt><dd>{{ statusLabel[a.status] ?? a.status }}</dd></div>
+      <div>
+        <dt>Inscription</dt>
+        <dd [class.ok]="a.enrollmentStatus === 'ENROLLED'">
+          {{ a.enrollmentStatus === 'ENROLLED' ? 'Validée' : a.enrollmentStatus === 'PENDING' ? 'En attente' : '—' }}
+        </dd>
+      </div>
+    </dl>
+    @if (a.enrollmentStatus === 'PENDING') {
+      <p class="st-note ad-note"><edu-icon name="info" />Votre inscription sera validée après votre paiement et le choix de votre classe.</p>
+    }
 
-    <form class="card" #f (ngSubmit)="send(f)">
-      <h2>Ajouter une pièce</h2>
-      <div class="form">
+    <div class="st-grid">
+      <section class="st-panel st-panel-flush" aria-labelledby="ad-docs">
+        <div class="st-panel-head">
+          <h2 id="ad-docs">Pièces envoyées <span class="st-count">{{ a.documents.length }}</span></h2>
+        </div>
+        <ul class="st-rows">
+          @for (d of a.documents; track d.id) {
+            <li class="st-row">
+              <span class="st-icon ok"><edu-icon name="file" /></span>
+              <span class="st-row-main">
+                <strong>{{ d.label }}</strong>
+                <span>{{ d.fileName }} · {{ size(d.sizeBytes) }} · ajoutée le {{ d.uploadedAt | date: 'd MMM y' }}</span>
+              </span>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="remove(d)" [attr.aria-label]="'Retirer ' + d.label">
+                <edu-icon name="trash" />Retirer
+              </button>
+            </li>
+          } @empty {
+            <li class="st-empty">
+              <edu-icon name="upload" />
+              <strong>Aucune pièce pour le moment</strong>
+              <span>Ajoutez votre pièce d’identité et votre relevé du bac.</span>
+            </li>
+          }
+        </ul>
+      </section>
+
+      <form class="st-panel st-form" #f (ngSubmit)="send(f)" aria-labelledby="ad-new">
+        <div class="st-panel-head"><h2 id="ad-new"><edu-icon name="plus" />Ajouter une pièce</h2></div>
         <div class="field">
           <label for="adm-label">Pièce</label>
           <select id="adm-label" name="label" [(ngModel)]="label" required>
             <option value="">Choisir…</option>
-            @for (l of a.labels; track l) { <option [value]="l">{{ l }}</option> }
+            @for (l of a.labels; track l) {
+              <option [value]="l">{{ l }}</option>
+            }
           </select>
         </div>
-        <div class="field">
-          <label for="adm-file">Fichier (PDF, JPG ou PNG, 5 Mo)</label>
+        <label class="st-file" for="adm-file">
+          <edu-icon name="paperclip" />
+          <span><strong>Choisir le fichier</strong><br />PDF, JPG ou PNG · 5 Mo</span>
           <input id="adm-file" name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="pick($event)" required />
-        </div>
-        <button class="btn" type="submit" [disabled]="sending()">{{ sending() ? 'Envoi…' : 'Ajouter la pièce' }}</button>
-      </div>
-      @if (error()) {
-        <p class="edu-error" role="alert">{{ error() }}</p>
-      }
-      @if (notice()) {
-        <p class="edu-success" role="status">{{ notice() }}</p>
-      }
-    </form>
-
-    <h2>Pièces envoyées</h2>
-    @if (a.documents.length === 0) {
-      <p class="edu-muted">Aucune pièce pour le moment. Ajoutez votre pièce d’identité et votre relevé du bac.</p>
-    } @else {
-      <table class="data">
-        <thead>
-          <tr><th>Pièce</th><th>Fichier</th><th>Ajoutée le</th><th><span class="visually-hidden">Actions</span></th></tr>
-        </thead>
-        <tbody>
-          @for (d of a.documents; track d.id) {
-            <tr>
-              <td>{{ d.label }}</td>
-              <td>{{ d.fileName }} <span class="edu-muted">{{ size(d.sizeBytes) }}</span></td>
-              <td>{{ d.uploadedAt | date: 'd MMM y' }}</td>
-              <td><button type="button" class="btn btn-ghost btn-sm" (click)="remove(d)" [attr.aria-label]="'Retirer ' + d.label">Retirer</button></td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    }
+        </label>
+        @if (error()) {
+          <p class="edu-error" role="alert">{{ error() }}</p>
+        }
+        @if (notice()) {
+          <p class="edu-success" role="status">{{ notice() }}</p>
+        }
+        <button class="btn" type="submit" [disabled]="sending()"><edu-icon name="upload" />{{ sending() ? 'Envoi…' : 'Ajouter la pièce' }}</button>
+      </form>
+    </div>
   }
 } @else if (error()) {
   <p class="edu-error" role="alert">{{ error() }}</p>

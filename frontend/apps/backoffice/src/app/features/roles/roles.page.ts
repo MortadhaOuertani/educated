@@ -29,19 +29,7 @@ import {
   layersFormOf,
   splitActions,
 } from './roles.model';
-import {
-  RowAction,
-  RowActionsComponent,
-  ConfirmService,
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  ModalComponent,
-  applyFilters,
-  optionsOf,
-  EmptyStateComponent,
-} from '@edu/ui';
+import { RowAction, RowActionsComponent, ConfirmService, FilterBarComponent, FilterField, FilterValues, IconComponent, ModalComponent, applyFilters, optionsOf, EmptyStateComponent, toastSignal } from '@edu/ui';
 import { map, switchMap } from 'rxjs';
 import { RecordActions } from '../../shared/record-actions.service';
 import { AdminHeadComponent } from '../../shared/admin-head.component';
@@ -96,11 +84,8 @@ export class RolesPage {
   protected readonly shown = computed(() =>
     applyFilters(this.roles(), this.filterFields, this.filters(), (r, key) => r[key as keyof RoleSummary]),
   );
-  protected readonly figures = computed(() => [
-    { key: '', label: 'Tous', value: this.roles().length },
-    { key: 'true', label: 'Système', value: this.roles().filter((r) => r.systemRole).length },
-    { key: 'false', label: 'Personnalisés', value: this.roles().filter((r) => !r.systemRole).length },
-  ]);
+  /** Cards or a table for the list. */
+  protected readonly view = signal<'cards' | 'table'>('cards');
   protected readonly creating = signal(false);
   protected readonly editing = signal(false);
   protected readonly detail = signal<RoleDetail | null>(null);
@@ -112,8 +97,8 @@ export class RolesPage {
   );
   protected editName = '';
   protected readonly requests = signal<ChangeRequest[]>([]);
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
 
   protected form: LayersForm | null = null;
   protected newRole = { name: '', description: '', permissionPolicy: 'DENY_ALL_BY_DEFAULT' as PermissionPolicy };

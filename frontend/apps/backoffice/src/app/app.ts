@@ -1,10 +1,11 @@
-import { Component, computed, effect, inject, untracked } from '@angular/core';
+import { Component, DestroyRef, afterNextRender, computed, effect, inject, untracked } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { SessionService } from '@edu/core';
 import { IconComponent, ShellComponent } from '@edu/ui';
 import { RecordActions } from './shared/record-actions.service';
 import { CurrentYearService } from './core/current-year.service';
 import { buildNavGroups } from './core/access';
+import { startTableSelection } from './core/table-selection';
 
 @Component({
   selector: 'edu-root',
@@ -15,13 +16,6 @@ export class App {
   private readonly session = inject(SessionService);
 
   protected readonly year = inject(CurrentYearService);
-  /** "2026-2027, 2024-2025": the ticked years, for the top-bar chip's label. */
-  protected readonly yearCodes = computed(() =>
-    this.year
-      .selected()
-      .map((y) => y.code)
-      .join(', '),
-  );
   protected readonly message = inject(RecordActions).message;
   protected readonly navGroups = computed(() =>
     buildNavGroups(
@@ -36,6 +30,10 @@ export class App {
   });
 
   constructor() {
+    // A selection column on every list table.
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => destroyRef.onDestroy(startTableSelection(document.body)));
+
     // The academic year shown in the top bar; loaded once the person is signed in.
     effect(() => {
       if (this.session.status() === 'ready' && this.hasAccess()) {

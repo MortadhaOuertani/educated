@@ -14,6 +14,7 @@ import {
   situationOf,
   yearExtra,
 } from './overtime.model';
+import { ComboboxComponent, toastSignal } from '@edu/ui';
 
 /** A teacher of the list with what the page reads from him. */
 interface OvertimeRow {
@@ -45,7 +46,7 @@ const SORT_ICON_IDLE = 'M8 9l4-4 4 4M16 15l-4 4-4-4';
  */
 @Component({
   selector: 'edu-overtime-page',
-  imports: [RouterLink],
+  imports: [ComboboxComponent, RouterLink],
   templateUrl: './overtime.page.html',
 })
 export class OvertimePage {
@@ -73,14 +74,18 @@ export class OvertimePage {
     () => this.years().find((y) => y.id === this.chosenYearId()) ?? this.years()[0] ?? null,
   );
 
+  /** The filters other than the search show once « Filtres » is pressed. */
+  protected readonly filtersOpen = signal(false);
   protected readonly data = signal<Overtime[] | null>(null);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
   protected readonly q = signal('');
   protected readonly grade = signal('all');
   protected readonly statut = signal('all');
   protected readonly situation = signal<'all' | Situation>('all');
   protected readonly sort = signal<{ key: string; dir: 1 | -1 }>({ key: 'name', dir: 1 });
   protected readonly openId = signal<string | null>(null);
+  /** The ticked teachers, by id. */
+  protected readonly selected = signal<Record<string, true>>({});
 
   protected readonly rows = computed<OvertimeRow[]>(() =>
     (this.data() ?? []).map((o) => ({
@@ -92,7 +97,7 @@ export class OvertimePage {
   /** The semesters of the year, from the first teacher (they are the same for all). */
   protected readonly semesters = computed<OvertimeSemester[]>(() => this.data()?.[0]?.semesters ?? []);
   protected readonly cols = computed(
-    () => `minmax(220px, 1.5fr) 160px ${this.semesters().map(() => '150px 86px').join(' ')} 110px 104px 124px 56px`,
+    () => `40px 56px minmax(220px, 1.5fr) 160px ${this.semesters().map(() => '150px 86px').join(' ')} 110px 104px 124px 56px`,
   );
   protected readonly grades = computed(() =>
     [...new Set(this.rows().map((r) => r.o.gradeLabel).filter((g): g is string => !!g))].sort(),
@@ -139,6 +144,7 @@ export class OvertimePage {
   });
 
   protected readonly heads = computed(() => [
+    { key: 'num', label: '#', align: 'right' },
     { key: 'name', label: 'Enseignant', align: 'left' },
     { key: 'grade', label: 'Grade', align: 'left' },
     ...this.semesters().flatMap((_, i) => [
@@ -437,8 +443,30 @@ export class OvertimePage {
     }
   }
 
-  protected exportCsv(): void {
-    downloadCsv(`heures-sup-${this.yearLabel(this.year())}.csv`, overtimeCsv(this.sorted().map((r) => r.o), this.today));
+  protected exportCsv(rows = this.sorted()): void {
+    downloadCsv(`heures-sup-${this.yearLabel(this.year())}.csv`, overtimeCsv(rows.map((r) => r.o), this.today));
+  }
+
+  protected readonly selection = computed(() => this.sorted().filter((r) => this.selected()[r.o.teacherId]));
+  protected readonly allChecked = computed(
+    () => this.sorted().length > 0 && this.sorted().every((r) => this.selected()[r.o.teacherId]),
+  );
+
+  protected toggle(r: OvertimeRow): void {
+    const next = { ...this.selected() };
+    if (next[r.o.teacherId]) delete next[r.o.teacherId];
+    else next[r.o.teacherId] = true;
+    this.selected.set(next);
+  }
+
+  protected toggleAll(): void {
+    const on = !this.allChecked();
+    const next = { ...this.selected() };
+    for (const r of this.sorted()) {
+      if (on) next[r.o.teacherId] = true;
+      else delete next[r.o.teacherId];
+    }
+    this.selected.set(next);
   }
 
   private load(yearId: string): void {

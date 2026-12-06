@@ -216,6 +216,57 @@ class CommunicationIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$[*].id", not(hasItem(draft))));
     }
 
+    @Test
+    void formattedTextIsCleanedAndTheSenderSeesWhoReadIt() throws Exception {
+        String body = "<p><b>Important</b> <font color=\\\"#e11d48\\\">rouge</font> <a href=\\\"https://unitek.tn\\\">site</a>"
+                + "<a href=\\\"javascript:alert(1)\\\">piège</a><script>alert(2)</script></p>";
+        String sent = read(body(mvc.perform(post("/api/me/mail").with(as("scolarite.agent"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"subject\": \"Réunion\", \"body\": \"" + body + "\", \"targets\": [\"etu:all\"]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.read").value(0))), "$.id");
+
+        mvc.perform(get("/api/me/mail/" + sent).with(as("student.demo")))
+                .andExpect(jsonPath("$.body", org.hamcrest.Matchers.containsString("<b>Important</b>")))
+                .andExpect(jsonPath("$.body", org.hamcrest.Matchers.containsString("color=\"#e11d48\"")))
+                .andExpect(jsonPath("$.body", org.hamcrest.Matchers.containsString("href=\"https://unitek.tn\"")))
+                .andExpect(jsonPath("$.body", not(org.hamcrest.Matchers.containsString("script"))))
+                .andExpect(jsonPath("$.body", not(org.hamcrest.Matchers.containsString("javascript"))));
+        mvc.perform(get("/api/me/mail").with(as("student.demo")).param("box", "in"))
+                .andExpect(jsonPath("$[?(@.id == '" + sent + "')].snippet", hasItem("Important rouge sitepiège")));
+
+        mvc.perform(get("/api/me/mail/" + sent + "/readers").with(as("scolarite.agent")))
+                .andExpect(jsonPath("$.read").value(1))
+                .andExpect(jsonPath("$.people[?(@.readAt != null)].role", hasItem("etu")));
+        mvc.perform(get("/api/me/mail").with(as("scolarite.agent")).param("box", "sent"))
+                .andExpect(jsonPath("$[?(@.id == '" + sent + "')].read", hasItem(1)));
+        // Only the sender sees who read it.
+        mvc.perform(get("/api/me/mail/" + sent + "/readers").with(as("student.demo"))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void theAdministrationSeesWhoOpenedAnActualite() throws Exception {
+        LocalDate today = LocalDate.now();
+        String id = read(body(mvc.perform(post("/api/me/actualites").with(as("superadmin"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(news("Journée sportive", "[\"etu:all\"]", today, today.plusDays(3), false)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.views").value(0))), "$.id");
+
+        mvc.perform(post("/api/me/news/" + id + "/seen").with(as("student.demo"))).andExpect(status().isNoContent());
+        mvc.perform(post("/api/me/news/" + id + "/seen").with(as("student.demo"))).andExpect(status().isNoContent());
+        // A teacher is not among its recipients: their visit is not counted.
+        mvc.perform(post("/api/me/news/" + id + "/seen").with(as("teacher.demo"))).andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/me/actualites/" + id + "/readers").with(as("superadmin")))
+                .andExpect(jsonPath("$.read").value(1))
+                .andExpect(jsonPath("$.people[?(@.readAt != null)].role", hasItem("etu")))
+                .andExpect(jsonPath("$.people[*].role", not(hasItem("ens"))));
+        mvc.perform(get("/api/communication/news").with(as("superadmin")))
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')].views", hasItem(1)));
+        mvc.perform(get("/api/me/actualites/" + id + "/readers").with(as("student.demo"))).andExpect(status().isNotFound());
+    }
+
     private static String news(String title, String targets, LocalDate from, LocalDate to, boolean notify) {
         return """
                 {"title": "%s", "body": "Détails à venir.", "targets": %s, "startDate": "%s", "endDate": "%s",
@@ -250,7 +301,7 @@ class CommunicationIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void studentsWriteOnlyToTheirTeachersAndTheStaff() throws Exception {
+    void enrolledStudentsWriteToTheTeachersAndTheStaff() throws Exception {
         String teacherUserId = signIn("teacher.demo");
         String outsider = signIn("someone.else");
         mvc.perform(get("/api/me/contacts").with(as("student.demo")))

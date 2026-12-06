@@ -7,7 +7,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.tekup.unitek.parametrage.api.AcademicYearInfo;
@@ -16,7 +15,6 @@ import tn.tekup.unitek.parametrage.api.StudyLevelInfo;
 import tn.tekup.unitek.scolarite.api.PreRegistrationDecided;
 import tn.tekup.unitek.scolarite.api.PreRegistrationSubmitted;
 import tn.tekup.unitek.scolarite.api.StudentAdmitted;
-import tn.tekup.unitek.scolarite.api.StudentEnrolled;
 import tn.tekup.unitek.scolarite.domain.Enrollment;
 import tn.tekup.unitek.scolarite.domain.IdDocumentType;
 import tn.tekup.unitek.scolarite.domain.MaritalStatus;
@@ -36,10 +34,10 @@ import tn.tekup.unitek.shared.web.BusinessRuleException;
 import tn.tekup.unitek.shared.web.NotFoundException;
 
 /**
- * Préinscription: a candidate applies on the public page (SUBMITTED), the staff reviews it (UNDER_REVIEW), then
- * refuses it (REJECTED, with a reason) or accepts it (ACCEPTED): the candidate becomes a student with a pending
- * enrollment, a fee plan of the chosen payment mode and a sign-in account. Validating the enrollment (payment and
- * class) makes the request CONVERTED.
+ * Préinscription: a candidate applies on the public page (SUBMITTED), then the staff refuses it (REJECTED, with a
+ * reason) or accepts it (ACCEPTED) by placing the candidate in a study level: the candidate becomes a student with a
+ * pending enrollment in that level, a fee plan and a sign-in account. The payment mode and the class are set later,
+ * from the student's file.
  */
 @Service
 @Transactional
@@ -105,8 +103,7 @@ public class PreRegistrationService {
     /** The staff corrects a request; once accepted, the student's own record is what changes. */
     public PreRegistrationRequest update(UUID id, ApplicationData data) {
         PreRegistrationRequest request = get(id);
-        if (request.getStatus() == PreRegistrationStatus.ACCEPTED
-                || request.getStatus() == PreRegistrationStatus.CONVERTED) {
+        if (request.getStatus() == PreRegistrationStatus.ACCEPTED) {
             throw new BusinessRuleException("preRegistration.decided",
                     "This request is accepted: change the student's record instead.");
         }
@@ -115,10 +112,11 @@ public class PreRegistrationService {
     }
 
     /**
-     * Moves a request to another status. ACCEPTED needs the payment mode and admits the candidate; REJECTED needs the
-     * reason, sent to the candidate. CONVERTED only comes from validating the enrollment.
+     * Moves a request to another status. ACCEPTED needs the study level the candidate is placed in (their choice or
+     * another) and admits them; the payment mode is optional. REJECTED needs the reason, sent to the candidate. A
+     * refused request can be reopened (SUBMITTED) or accepted after all.
      */
-    public PreRegistrationRequest changeStatus(UUID id, PreRegistrationStatus target, String note,
+    public PreRegistrationRequest changeStatus(UUID id, PreRegistrationStatus target, String note, UUID studyLevelId,
             UUID paymentModeId) {
         PreRegistrationRequest request = get(id);
         PreRegistrationStatus from = request.getStatus();
@@ -126,11 +124,8 @@ public class PreRegistrationService {
             return request;
         }
         boolean allowed = switch (target) {
-            case SUBMITTED -> from == PreRegistrationStatus.UNDER_REVIEW;
-            case UNDER_REVIEW -> from == PreRegistrationStatus.SUBMITTED || from == PreRegistrationStatus.REJECTED;
-            case ACCEPTED, REJECTED -> from == PreRegistrationStatus.SUBMITTED
-                    || from == PreRegistrationStatus.UNDER_REVIEW;
-            case CONVERTED -> false;
+            case SUBMITTED, ACCEPTED -> from == PreRegistrationStatus.SUBMITTED || from == PreRegistrationStatus.REJECTED;
+            case REJECTED -> from == PreRegistrationStatus.SUBMITTED;
         };
         if (!allowed) {
             throw new BusinessRuleException("preRegistration.transition",
@@ -141,9 +136,13 @@ public class PreRegistrationService {
             throw new BusinessRuleException("preRegistration.reason", "Give the reason of the refusal.");
         }
         if (target == PreRegistrationStatus.ACCEPTED) {
-            if (paymentModeId == null) {
-                throw new BusinessRuleException("preRegistration.paymentMode", "Choose the payment mode.");
+            if (studyLevelId == null) {
+                throw new BusinessRuleException("preRegistration.acceptLevel", "Choose the study level of the student.");
             }
+            StudyLevelInfo level = parametrage.findStudyLevel(studyLevelId)
+                    .orElseThrow(() -> new NotFoundException("StudyLevel", studyLevelId));
+            request.setStudyLevelId(level.id());
+            request.setProgramId(level.programId());
             if (from == PreRegistrationStatus.REJECTED) {
                 // Re-check: another live request of the same person may exist since the refusal.
                 checkDuplicates(request);
@@ -160,12 +159,6 @@ public class PreRegistrationService {
                     request.getApplicant().email(), request.getDecisionNote()));
         }
         return request;
-    }
-
-    /** The enrollment of an accepted candidate was validated: the request is done. */
-    @EventListener
-    void on(StudentEnrolled e) {
-        requests.findByEnrollmentId(e.enrollmentId()).ifPresent(r -> r.setStatus(PreRegistrationStatus.CONVERTED));
     }
 
     private void admit(PreRegistrationRequest request, UUID paymentModeId) {

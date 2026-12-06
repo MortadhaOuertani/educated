@@ -147,7 +147,7 @@ class PedagogieDemoData implements ApplicationRunner {
                         new PlanSubjectData(english.getId(), null, null, 0, 21, 0, 0, projectAndTest))));
 
         StudyPlan fourthYearPlan = catalog.createStudyPlan(new StudyPlanData("DEMO-ING-4-S-INFO-A-S1", null,
-                class4.studyLevelId(), 1, List.of(
+                class4.studyLevelId(), 1, class4.academicYearId(), List.of(
                         new UnitData("UE-INFO", LocalizedText.of("Informatique fondamentale"), new BigDecimal("5"), 10,
                                 List.of(new PlanSubjectData(databases.getId(), null, null, 21, 0, 0, 0, examAndTest),
                                         new PlanSubjectData(networks.getId(), null, null, 21, 0, 0, 0, examAndTest),

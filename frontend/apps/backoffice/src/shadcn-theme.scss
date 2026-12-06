@@ -1,0 +1,1248 @@
+// The management space in the shadcn/ui look (same as the Étudiants page): zinc greys, the TEK-UP blue #0B5CAD as
+// the one colour that acts, Geist, 6px controls and 12px cards, thin borders, almost no shadow. It loads last, so it
+// restyles the menu, the top bar and every screen through their variables; the screens keep their content.
+
+:root {
+  --edu-font: 'Geist Variable', 'Inter', system-ui, sans-serif;
+  --edu-font-size: 0.875rem;
+  --edu-text-xl: 1.5rem;
+  --edu-text-lg: 1.0625rem;
+  --edu-text-md: 0.9375rem;
+  --edu-text-sm: 0.8125rem;
+  --edu-text-xs: 0.75rem;
+  --edu-text-2xs: 0.6875rem;
+  --edu-control: 2.25rem;
+  --edu-radius: 6px;
+  --edu-radius-lg: 12px;
+  --bo-radius-banner: 12px;
+  --edu-nav-width: 256px;
+
+  --edu-bg: #fafafa;
+  --edu-surface: #ffffff;
+  --edu-surface-2: #f4f4f5;
+  --edu-surface-hover: #f4f4f5;
+  --edu-text: #09090b;
+  --edu-muted: #63636b;
+  --edu-border: #e4e4e7;
+  --edu-border-strong: #d4d4d8;
+
+  --edu-primary: #0b5cad;
+  --edu-primary-hover: #094a8c;
+  --edu-primary-text: #fafafa;
+  --edu-primary-soft: #eaf2fb;
+  --edu-link: #0b5cad;
+  --edu-focus: #8fb3dc;
+
+  --edu-banner: #f4f4f5;
+  --edu-banner-border: #e4e4e7;
+  --edu-side: #fafafa;
+  --edu-side-text: #3f3f46;
+  --edu-side-active: #f4f4f5;
+
+  --edu-success: #15803d;
+  --edu-success-soft: #f0fdf4;
+  --edu-warning: #b45309;
+  --edu-warning-soft: #fffbeb;
+  --edu-danger: #dc2626;
+  --edu-danger-soft: #fef2f2;
+  --edu-info: #0b5cad;
+  --edu-info-soft: #eaf2fb;
+
+  --edu-chart-1: #0b5cad;
+  --edu-chart-grid: #f4f4f5;
+  --edu-hero: #09090b;
+
+  --edu-shadow-1: 0 1px 2px rgb(0 0 0 / 5%);
+  --edu-shadow-2: 0 4px 6px -1px rgb(0 0 0 / 10%), 0 2px 4px -2px rgb(0 0 0 / 10%);
+
+  --bo-tonal-text: #0b5cad;
+  --bo-tonal-hover: #f4f4f5;
+  --bo-sky: #0b5cad;
+  --bo-off: #71717a;
+  --bo-off-soft: #f4f4f5;
+  --bo-lane: #fafafa;
+  --bo-rule: #f4f4f5;
+}
+
+:root[data-theme='dark'] {
+  --edu-bg: #09090b;
+  --edu-surface: #111113;
+  --edu-surface-2: #18181b;
+  --edu-surface-hover: #1f1f23;
+  --edu-text: #fafafa;
+  --edu-muted: #a1a1aa;
+  --edu-border: #27272a;
+  --edu-border-strong: #3f3f46;
+  --edu-primary: #3b8ae0;
+  --edu-primary-hover: #5a9de6;
+  --edu-primary-text: #09090b;
+  --edu-primary-soft: #14233a;
+  --edu-link: #6aa6ea;
+  --edu-focus: #3b8ae0;
+  --edu-banner: #18181b;
+  --edu-banner-border: #27272a;
+  --edu-side: #0c0c0e;
+  --edu-side-text: #d4d4d8;
+  --edu-side-active: #1f1f23;
+  --edu-success: #4ade80;
+  --edu-success-soft: #0f2418;
+  --edu-warning: #fbbf24;
+  --edu-warning-soft: #2a1f0a;
+  --edu-danger: #f87171;
+  --edu-danger-soft: #2b1214;
+  --edu-info: #6aa6ea;
+  --edu-info-soft: #14233a;
+  --bo-tonal-text: #8fbdf0;
+  --bo-tonal-hover: #1f1f23;
+  --bo-off: #a1a1aa;
+  --bo-off-soft: #18181b;
+  --bo-lane: #0c0c0e;
+  --bo-rule: #18181b;
+}
+
+body {
+  font-family: var(--edu-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--edu-focus);
+  outline-offset: 2px;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--edu-border-strong);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--edu-primary) 18%, transparent);
+}
+
+// ---- Side menu: a quiet column, the screen open in the primary colour on a grey ground ----
+
+.edu-side {
+  border-inline-end: 1px solid var(--edu-border);
+  background: var(--edu-side);
+}
+
+.edu-side-brand {
+  border-block-end: 1px solid var(--edu-border);
+}
+
+.edu-side-foot {
+  border-block-start: 1px solid var(--edu-border);
+}
+
+.edu-brand {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.edu-nav > .edu-nav-section > a,
+.edu-nav-folder > summary {
+  min-height: 2.25rem;
+  border-radius: var(--edu-radius);
+  color: var(--edu-side-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.edu-nav a:hover,
+.edu-side-action:hover,
+.edu-nav-folder > summary:hover {
+  background: var(--edu-surface-hover);
+  color: var(--edu-text);
+}
+
+.edu-nav a.active {
+  background: var(--edu-side-active);
+  color: var(--edu-primary);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.edu-nav-folder:has(a.active) > summary {
+  color: var(--edu-text);
+  font-weight: 600;
+}
+
+.edu-app:not(.edu-app-collapsed) .edu-nav-folder-items a {
+  min-height: 2rem;
+  border-radius: var(--edu-radius);
+  font-size: 0.8125rem;
+}
+
+.edu-logout {
+  border-radius: var(--edu-radius);
+}
+
+// ---- Top bar: white with a bottom border; its controls are outline buttons ----
+
+.edu-topbar {
+  border-block-end: 1px solid var(--edu-border);
+  background: var(--edu-surface);
+}
+
+.edu-topbar-button,
+.edu-search-trigger,
+.edu-year-chip {
+  height: 2.25rem;
+  border: 1px solid var(--edu-border);
+  border-radius: var(--edu-radius);
+  background: var(--edu-surface);
+  box-shadow: var(--edu-shadow-1);
+}
+
+.edu-topbar-button {
+  width: 2.25rem;
+}
+
+.edu-topbar-button:hover,
+.edu-search-trigger:hover,
+.edu-year-chip:hover {
+  background: var(--edu-surface-hover);
+}
+
+.edu-menu-toggle {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.edu-main {
+  padding: 1.25rem 1.5rem 3rem;
+}
+
+// ---- Buttons: primary, outline, destructive (shadcn) ----
+
+.btn {
+  min-height: 2.25rem;
+  border-radius: var(--edu-radius);
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: var(--edu-shadow-1);
+}
+
+.btn-sm {
+  min-height: 2rem;
+  font-size: 0.8125rem;
+}
+
+.btn-secondary,
+.btn-ghost {
+  border: 1px solid var(--edu-border);
+  background: var(--edu-surface);
+  color: var(--edu-text);
+}
+
+.btn-secondary:hover,
+.btn-ghost:hover {
+  border-color: var(--edu-border);
+  background: var(--edu-surface-hover);
+  color: var(--edu-text);
+}
+
+.btn-ghost {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.btn-danger {
+  border-color: transparent;
+  background: var(--edu-danger);
+  color: #fff;
+}
+
+.btn:active {
+  transform: none;
+}
+
+// ---- The lists in the « ax » design (Classes, Préinscriptions, Inscriptions, états…): the same palette and shapes ----
+
+.ax {
+  --ax-surface: var(--edu-surface);
+  --ax-text: var(--edu-text);
+  --ax-text-2: #3f3f46;
+  --ax-muted: var(--edu-muted);
+  --ax-faint: var(--edu-muted);
+  --ax-placeholder: #8a8a93;
+  --ax-border: var(--edu-border);
+  --ax-line: var(--edu-border);
+  --ax-input: var(--edu-border);
+  --ax-input-hover: var(--edu-border-strong);
+  --ax-head: transparent;
+  --ax-hover: #fafafa;
+  --ax-ghost-hover: #f4f4f5;
+  --ax-detail: #fafafa;
+  --ax-bar: #f4f4f5;
+  --ax-dashed: var(--edu-border);
+  --ax-ink: var(--edu-text);
+  --ax-blue: var(--edu-primary);
+  --ax-blue-hover: var(--edu-primary-hover);
+  --ax-blue-text: var(--edu-primary);
+  --ax-link: var(--edu-primary);
+  --ax-blue-soft: var(--edu-primary-soft);
+  --ax-blue-tint: #f5f9fd;
+  --ax-blue-pill: var(--edu-primary-soft);
+  --ax-blue-card: color-mix(in oklch, var(--edu-primary) 45%, white);
+  --ax-blue-select: color-mix(in oklch, var(--edu-primary) 30%, white);
+  --ax-kpi-hover: var(--edu-border-strong);
+  --ax-focus: var(--edu-primary);
+  --ax-green: #16a34a;
+  --ax-green-text: #15803d;
+  --ax-green-soft: #f0fdf4;
+  --ax-red: #dc2626;
+  --ax-red-dot: #dc2626;
+  --ax-red-hover: #b91c1c;
+  --ax-red-soft: #fef2f2;
+  --ax-amber-text: #b45309;
+  --ax-amber-soft: #fffbeb;
+
+  font-family: var(--edu-font);
+
+  h1 {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  // Controls: 6px like shadcn; cards and panels: 12px with a hairline shadow.
+  .ax-btn-primary,
+  .ax-btn-line,
+  .ax-btn-ghost,
+  .ax-icon-btn,
+  .ax-bulk-btn,
+  .ax-chip,
+  .ax-field select,
+  .ax-field input,
+  .ax-input-icon input,
+  .ax-page-btn,
+  .ax-pager select {
+    border-radius: 6px;
+  }
+
+  .ax-btn-primary,
+  .ax-btn-line {
+    min-height: 36px;
+    font-weight: 500;
+  }
+
+  .ax-btn-line {
+    box-shadow: var(--edu-shadow-1);
+  }
+
+  .ax-kpi,
+  .ax-panel,
+  .ax-card,
+  .ax-banner {
+    border-radius: 12px;
+    box-shadow: var(--edu-shadow-1);
+  }
+
+  .ax-chip.on {
+    border-color: var(--edu-primary);
+    background: var(--edu-primary);
+    color: #fafafa;
+  }
+
+  .ax-table th,
+  .ax-table thead {
+    background: transparent;
+    color: var(--edu-muted);
+    font-weight: 500;
+  }
+}
+
+:root[data-theme='dark'] .ax {
+  --ax-text-2: #d4d4d8;
+  --ax-hover: #18181b;
+  --ax-ghost-hover: #1f1f23;
+  --ax-detail: #0c0c0e;
+  --ax-bar: #1f1f23;
+  --ax-blue-tint: #111827;
+  --ax-green-soft: #0f2418;
+  --ax-red-soft: #2b1214;
+  --ax-amber-soft: #2a1f0a;
+}
+
+// ---- Shared pieces of the other screens ----
+
+.card,
+.list-panel,
+.panel {
+  border-radius: var(--edu-radius-lg);
+}
+
+table.data th {
+  background: transparent;
+  color: var(--edu-muted);
+  font-weight: 500;
+}
+
+// Page titles like the Étudiants page: 26px, semibold.
+.ax .ax-head h1,
+.ax h1 {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.ax .ax-head p {
+  font-size: 14px;
+  color: var(--edu-muted);
+}
+
+// ---- « ax » lists: filters closed until « Filtres »; the search stays; columns hidden from « Colonnes » ----
+
+// First row: the search (and a month picker), then « Filtres » and « Colonnes » on the right; the other fields always
+// start on a row of their own below, so the buttons never move when the filters open.
+.ax .ax-filters {
+  flex-wrap: wrap;
+  align-items: flex-end;
+
+  > * {
+    order: 3;
+  }
+
+  > .ax-grow,
+  > .ax-keep {
+    order: 0;
+  }
+
+  > .ax-grow {
+    flex: 1 1 18rem;
+  }
+
+  > .ax-filters-toggle {
+    order: 1;
+    margin-inline-start: auto;
+  }
+
+  > .ax-filters-cols {
+    order: 2;
+  }
+
+  &::after {
+    content: '';
+    order: 2;
+    flex-basis: 100%;
+    height: 0;
+  }
+}
+
+.ax .ax-filters:not(.open)::after {
+  display: none;
+}
+
+.ax .ax-filters:not(.open) > .ax-field:not(.ax-grow, .ax-keep),
+.ax .ax-filters:not(.open) > .ax-more-filters {
+  display: none;
+}
+
+.ax .ax-filters-toggle {
+  height: 42px;
+}
+
+.ax .ax-filters-cols .ui-btn {
+  width: 42px;
+  height: 42px;
+}
+
+.ax .ax-filters.open .ax-filters-toggle {
+  border-color: var(--edu-primary);
+  color: var(--edu-primary);
+}
+
+.ax-grid-wrap[data-hide~='2'] .ax-grid > :nth-child(2) {
+  display: none;
+}
+
+.ax-grid-wrap[data-hide~='3'] .ax-grid > :nth-child(3) {
+  display: none;
+}
+
+.ax-grid-wrap[data-hide~='4'] .ax-grid > :nth-child(4) {
+  display: none;
+}
+
+.ax-grid-wrap[data-hide~='5'] .ax-grid > :nth-child(5) {
+  display: none;
+}
+
+.ax-grid-wrap[data-hide~='6'] .ax-grid > :nth-child(6) {
+  display: none;
+}
+
+.ax-grid-wrap[data-hide~='7'] .ax-grid > :nth-child(7) {
+  display: none;
+}
+
+.ax-grid-wrap[data-hide~='8'] .ax-grid > :nth-child(8) {
+  display: none;
+}
+
+.ax-grid-wrap[data-hide~='9'] .ax-grid > :nth-child(9) {
+  display: none;
+}
+
+.ax-grid-wrap[data-hide~='10'] .ax-grid > :nth-child(10) {
+  display: none;
+}
+
+.ax-grid-wrap[data-hide~='11'] .ax-grid > :nth-child(11) {
+  display: none;
+}
+
+.ax-grid-wrap[data-hide~='12'] .ax-grid > :nth-child(12) {
+  display: none;
+}
+
+.ax-grid-wrap[data-hide~='13'] .ax-grid > :nth-child(13) {
+  display: none;
+}
+
+.ax-grid-wrap[data-hide~='14'] .ax-grid > :nth-child(14) {
+  display: none;
+}
+
+// Every list takes the whole width beside the menu, as Étudiants does: the four tables line up.
+.ax {
+  max-width: none;
+  margin: 0;
+  gap: 16px;
+}
+
+// ---- Pop-ups: wider and as tall as the screen allows, so their content fits without a scroll bar inside; forms go
+// two to three fields per line. A scroll bar only shows on a screen too small for the whole content. ----
+
+.edu-modal {
+  width: min(44rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  border-radius: 12px;
+  box-shadow:
+    0 20px 25px -5px rgb(0 0 0 / 10%),
+    0 8px 10px -6px rgb(0 0 0 / 10%);
+}
+
+.edu-modal-wide {
+  width: min(72rem, calc(100vw - 2rem));
+}
+
+.edu-modal-xl {
+  width: min(88rem, calc(100vw - 2rem));
+}
+
+.edu-modal-wide .form,
+.edu-modal-xl .form {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+}
+
+.edu-modal-body {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.edu-modal::backdrop {
+  background: rgb(0 0 0 / 45%);
+  backdrop-filter: none;
+}
+
+// ---- Side menu, modern: a light column, the brand on top, a search field, modules with their screens on a guide
+// line, the screen open as a tinted pill in the TEK-UP blue ----
+
+.edu-side {
+  border-inline-end: 1px solid var(--edu-border);
+  background: var(--edu-side);
+}
+
+.edu-side-brand {
+  gap: 10px;
+  min-height: 3.5rem;
+  padding: 0 16px;
+  border-block-end: 0;
+
+  .edu-logo {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    box-shadow: 0 0 0 1px var(--edu-border);
+  }
+}
+
+.edu-brand {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.edu-side-portal {
+  font-size: 0.75rem;
+}
+
+.edu-nav-search {
+  margin: 4px 12px 4px;
+
+  input {
+    height: 2.125rem;
+    border-radius: 8px;
+    background: var(--edu-surface);
+    box-shadow: var(--edu-shadow-1);
+
+    &:focus {
+      border-color: var(--edu-border-strong);
+      box-shadow: 0 0 0 3px color-mix(in oklch, var(--edu-primary) 16%, transparent);
+    }
+  }
+}
+
+.edu-nav {
+  gap: 2px;
+  padding: 8px 12px 12px;
+}
+
+.edu-nav > .edu-nav-section > a,
+.edu-nav-folder > summary {
+  min-height: 2.125rem;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--edu-side-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+
+  .edu-icon {
+    width: 1rem;
+    height: 1rem;
+    color: var(--edu-muted);
+  }
+}
+
+.edu-nav-folder[open] > summary,
+.edu-nav-folder:has(a.active) > summary {
+  color: var(--edu-text);
+  font-weight: 600;
+
+  .edu-icon {
+    color: var(--edu-text);
+  }
+}
+
+.edu-app:not(.edu-app-collapsed) .edu-nav-folder-items {
+  gap: 1px;
+  margin: 2px 0 6px 18px;
+  padding: 0 0 0 10px;
+  border-inline-start: 1px solid var(--edu-border);
+
+  a {
+    min-height: 2rem;
+    padding: 0 10px;
+    border-radius: 8px;
+    color: var(--edu-muted);
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  a:hover {
+    background: var(--edu-surface-hover);
+    color: var(--edu-text);
+  }
+}
+
+.edu-nav a.active,
+.edu-app:not(.edu-app-collapsed) .edu-nav-folder-items a.active {
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+  font-weight: 600;
+  box-shadow: none;
+
+  .edu-icon {
+    color: var(--edu-primary);
+  }
+}
+
+.edu-side-foot {
+  padding: 12px;
+  border-block-start: 1px solid var(--edu-border);
+}
+
+.edu-side-action {
+  border-radius: 8px;
+}
+
+// ---- Top bar, modern: white with a hairline, a wide search field, quiet icon buttons ----
+
+.edu-topbar {
+  height: 3.5rem;
+  border-block-end: 1px solid var(--edu-border);
+  background: color-mix(in oklch, var(--edu-surface) 92%, transparent);
+  backdrop-filter: saturate(1.4) blur(8px);
+}
+
+.edu-topbar-button {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--edu-muted);
+
+  &:hover {
+    background: var(--edu-surface-hover);
+    color: var(--edu-text);
+  }
+}
+
+.edu-search-trigger {
+  width: min(26rem, 40vw);
+  height: 2.25rem;
+  justify-content: flex-start;
+  border: 1px solid var(--edu-border);
+  border-radius: 8px;
+  background: var(--edu-bg);
+  box-shadow: none;
+  color: var(--edu-muted);
+
+  kbd {
+    margin-inline-start: auto;
+    padding: 1px 6px;
+    border: 1px solid var(--edu-border);
+    border-radius: 4px;
+    background: var(--edu-surface);
+    font-size: 0.6875rem;
+  }
+
+  &:hover {
+    border-color: var(--edu-border-strong);
+    background: var(--edu-surface);
+  }
+}
+
+.edu-year-chip {
+  height: 2.25rem;
+  border: 1px solid var(--edu-border);
+  border-radius: 8px;
+  background: var(--edu-surface);
+  box-shadow: var(--edu-shadow-1);
+}
+
+.edu-school {
+  gap: 8px;
+}
+
+.edu-school-mark {
+  border-radius: 8px;
+}
+
+.edu-bell-count {
+  box-shadow: 0 0 0 2px var(--edu-surface);
+}
+
+// Wide pop-ups: five fields per line on a large screen, tighter rows, a long field on two columns, so a whole file
+// (identity, contact, schooling) fits on the screen.
+.edu-modal-wide {
+  width: min(80rem, calc(100vw - 2rem));
+}
+
+.edu-modal-wide .form,
+.edu-modal-xl .form {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));
+  gap: 10px 16px;
+}
+
+.edu-modal .form .field {
+  gap: 4px;
+}
+
+.edu-modal .form .form-section {
+  margin: 4px 0 0;
+  padding-bottom: 4px;
+  font-size: 0.875rem;
+}
+
+.edu-modal .form .form-section:first-child {
+  margin-top: 0;
+}
+
+.edu-modal-wide .form .field.field-wide,
+.edu-modal-xl .form .field.field-wide {
+  grid-column: span 2;
+}
+
+.edu-modal-body {
+  padding: 16px 20px;
+}
+
+@media (max-width: 720px) {
+  .edu-modal-wide .form .field.field-wide,
+  .edu-modal-xl .form .field.field-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+// Square corners everywhere in the back office (asked by the school): this file loads last, so it wins. The
+// The student portal (.edu-app-top), Emploi du temps screens, the alerts (pop-ups and notices) and the tags (status, access…) keep their rounded corners.
+$rounded: 'edu-timetables-page, edu-timetable-list-page, edu-planning-page, edu-assignments-page, edu-time-slots-page, edu-slot-control-page, edu-university-calendar-page, .edu-toast, p.edu-error, p.edu-success, .ui-badge, .ax-pill, .ax-tag, .badge, .rd-ring, .rt-swatch, .hm-ring, .edu-app-top';
+
+*:not(:is(#{$rounded}), :is(#{$rounded}) *),
+*:not(:is(#{$rounded}), :is(#{$rounded}) *)::before,
+*:not(:is(#{$rounded}), :is(#{$rounded}) *)::after {
+  border-radius: 0 !important;
+}
+
+// A grey status chip keeps a tint like the coloured ones (the table head token it borrowed is transparent here).
+.ax .ax-pill-grey {
+  background: var(--ax-ghost-hover);
+}
+
+// No sentence under the page titles: the title says enough (a line that carries data keeps .edu-keep).
+.edu-main h1 + p:not(.edu-keep),
+.edu-main .lead {
+  display: none;
+}
+
+// Administration screens: no box around the header; title on the left, actions on the right (like the other lists).
+.adm-head {
+  padding: 0;
+  background: none;
+}
+
+.adm-head-icon {
+  display: none;
+}
+
+// ---- Phones: everything in the top bar fits (search as an icon, the year kept but compact, no school name), and the
+// key figures go two by two instead of one per screen.
+@media (max-width: 720px) {
+  .edu-topbar {
+    gap: 6px;
+  }
+
+  .edu-school {
+    display: none;
+  }
+
+  .edu-search-trigger {
+    flex: none;
+    justify-content: center;
+    width: 2.25rem;
+    padding: 0;
+
+    .edu-search-label,
+    kbd {
+      display: none;
+    }
+  }
+
+  .edu-topbar-end {
+    gap: 2px;
+  }
+
+  .edu-topbar-extra {
+    display: flex;
+  }
+
+  .edu-year-chip {
+    gap: 4px;
+    padding: 0 8px;
+
+    .edu-year-label {
+      display: none;
+    }
+  }
+
+  .ax .ax-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .ax .ax-kpis > * {
+    padding: 12px;
+  }
+
+  .ax-head-actions,
+  .page-actions {
+    flex-wrap: wrap;
+  }
+}
+
+// ---- Tablets and small laptops (the side menu still shown): the top bar gives way instead of pushing its buttons out.
+@media (max-width: 1100px) {
+  .edu-search-trigger {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 2.25rem;
+    max-width: 18rem;
+
+    kbd {
+      display: none;
+    }
+  }
+
+  .edu-search-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .edu-school-name,
+  .edu-year-label {
+    display: none;
+  }
+}
+
+// Hidden screen-reader texts (absolutely placed) inside a scrolling table stay inside it, not past the page edge.
+.table-scroll,
+.st-table-scroll,
+.ax-scroll,
+.sd-scroll {
+  position: relative;
+}
+
+// Filters use the whole width once opened: each field grows to share the row, its list fills the field.
+.ax .ax-filters.open > .ax-field:not(.ax-grow) {
+  flex: 1 1 12rem;
+  min-width: 0;
+
+  > edu-combobox,
+  > select,
+  > input {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+.ax .ax-more-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.ax .ax-more-grid .ax-field edu-combobox {
+  width: 100%;
+  min-width: 0;
+}
+
+// Class detail: « Rattachement » (read from the level, pre-filled) then the class's own fields, in one grid.
+.cd-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cd-title {
+  margin: 4px 0 0;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.form.cd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 12px 16px;
+
+  input[readonly] {
+    background: var(--edu-surface-2, var(--ax-ghost-hover));
+    color: var(--edu-text);
+    cursor: default;
+    text-overflow: ellipsis;
+  }
+}
+
+.cd-group-cell edu-combobox {
+  display: block;
+  min-width: 10rem;
+  max-width: 13rem;
+}
+
+.cd-formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+}
+
+// Jury form: one line per member (role, teacher or external name).
+.nature-docs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    width: 100%;
+    margin-bottom: 0.35rem;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
+
+.jury-members {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: 0.35rem;
+    font-weight: 600;
+  }
+}
+
+.jury-member {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: center;
+
+  @media (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Stages: the bar over the requests (selection count, hand-out, export), the detail and the hand-out preview.
+.ip-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.75rem;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+}
+
+.ip-bulk-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ip-bulk-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ip-empty {
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.ip-help {
+  margin: 0 0 0.75rem;
+  max-width: 70ch;
+}
+
+.ip-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem 1.25rem;
+  margin: 0;
+
+  dt {
+    color: var(--edu-muted);
+    font-size: 12px;
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-weight: 500;
+  }
+
+  .ip-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.ip-sub {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.ip-missing {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+  color: var(--edu-danger);
+}
+
+.ip-docs {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--edu-border);
+    border-radius: 8px;
+
+    > edu-icon {
+      color: var(--edu-success);
+    }
+
+    label.btn {
+      cursor: pointer;
+    }
+  }
+
+  .ip-doc-none > edu-icon {
+    color: var(--edu-muted);
+  }
+
+  .ip-doc-missing {
+    border-color: color-mix(in oklch, var(--edu-danger) 35%, var(--edu-border));
+
+    > edu-icon {
+      color: var(--edu-danger);
+    }
+  }
+}
+
+.ip-doc-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 12rem;
+  font-size: 13px;
+}
+
+.ip-doc-remove {
+  color: var(--edu-danger);
+}
+
+.ip-history {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  font-size: var(--edu-text-sm);
+
+  span {
+    margin-inline-start: 0.5rem;
+  }
+}
+
+.ip-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+  }
+}
+
+.ip-assign-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+
+  edu-combobox {
+    flex: 1;
+    min-width: 14rem;
+  }
+}
+
+.ip-share {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-height: 18rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+
+  > li {
+    border: 1px solid var(--edu-border);
+  }
+
+  summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.5rem;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+
+  details[open] .ip-share-caret {
+    transform: rotate(90deg);
+  }
+}
+
+.ip-share-caret {
+  color: var(--edu-muted);
+  transition: transform var(--edu-duration) var(--edu-ease);
+}
+
+.ip-share-requests {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.25rem 0.5rem 0.5rem 2rem;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.3rem 0;
+    border-top: 1px solid var(--edu-border);
+  }
+
+  select {
+    width: auto;
+    max-width: 16rem;
+    margin-inline-start: auto;
+  }
+}
+
+.ip-share-request {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 10rem;
+  font-size: 13px;
+}
+
+.ip-check {
+  width: 2.5rem;
+  text-align: center;
+}

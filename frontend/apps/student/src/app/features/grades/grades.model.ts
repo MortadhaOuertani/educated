@@ -1,3 +1,6 @@
+export { GRADE_REASON } from '../../shared/grades';
+export type { Grade } from '../../shared/grades';
+
 export interface Exam {
   id: string;
   subjectName: string;
@@ -8,14 +11,6 @@ export interface Exam {
   roomCodes: string[];
 }
 
-export interface Grade {
-  subjectCode: string;
-  subjectName: string;
-  assessmentType: string;
-  score: number | null;
-  maxScore: number;
-  reason: string | null;
-}
 
 export interface ReportCard {
   id: string;
@@ -31,11 +26,3 @@ export interface ReportCard {
     validated: boolean;
   }[];
 }
-
-/** Why there is no score, as shown to the student. */
-export const GRADE_REASON: Record<string, string> = {
-  JUSTIFIED_ABSENCE: 'Absence justifiée',
-  UNJUSTIFIED_ABSENCE: 'Absence non justifiée',
-  EXEMPTED: 'Dispensé(e)',
-  FRAUD: 'Fraude',
-};

@@ -16,12 +16,15 @@ export interface Account {
     paidAmount: number;
     status: string;
     installments: Installment[];
+    scholarshipAmount?: number | null;
+    scholarshipPercent?: number | null;
   }[];
   payments: {
     id: string;
     amount: number;
     paidAt: string;
     method: string;
+    reference?: string | null;
     receiptNumber: string;
   }[];
 }
@@ -55,4 +58,24 @@ export function installmentTiles(installments: { number: number; status: string 
         return { state: 'empty', label: `Échéance ${i.number} à venir` };
     }
   });
+}
+
+/** The sums of an account: fees, bourse, paid, left to pay, and the next installment not fully paid. */
+export function accountSums(account: Account): {
+  total: number;
+  scholarship: number;
+  paid: number;
+  rest: number;
+  next: Installment | null;
+} {
+  const round = (n: number) => Math.round(n * 1000) / 1000;
+  const total = round(account.plans.reduce((t, p) => t + p.totalAmount, 0));
+  const scholarship = round(account.plans.reduce((t, p) => t + (p.scholarshipAmount ?? 0), 0));
+  const paid = round(account.plans.reduce((t, p) => t + p.paidAmount, 0));
+  const next =
+    account.plans
+      .flatMap((p) => p.installments)
+      .filter((i) => i.status !== 'PAID')
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0] ?? null;
+  return { total, scholarship, paid, rest: Math.max(0, round(total - scholarship - paid)), next };
 }

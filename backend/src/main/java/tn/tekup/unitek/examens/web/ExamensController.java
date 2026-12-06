@@ -144,8 +144,16 @@ class ExamensController {
     @GetMapping("/grade-grids")
     @PreAuthorize("@perm.can('GradeGrid', 'READ')")
     @Transactional(readOnly = true)
-    List<GridDto> grids(@RequestParam UUID schoolClassId, @RequestParam UUID academicPeriodId) {
-        return grades.gridsOf(schoolClassId, academicPeriodId).stream().map(views::grid).toList();
+    List<GridDto> grids(@RequestParam(required = false) UUID schoolClassId,
+            @RequestParam(required = false) UUID academicPeriodId,
+            @RequestParam(required = false) List<UUID> academicPeriodIds) {
+        // One class and semester, or every grid of the semesters given (the « all grids » list, filtered on screen).
+        List<tn.tekup.unitek.examens.domain.GradeGrid> found = schoolClassId != null && academicPeriodId != null
+                ? grades.gridsOf(schoolClassId, academicPeriodId)
+                : grades.gridsOfPeriods(academicPeriodId != null ? List.of(academicPeriodId)
+                        : academicPeriodIds == null ? List.of() : academicPeriodIds).stream()
+                        .filter(g -> schoolClassId == null || schoolClassId.equals(g.getSchoolClassId())).toList();
+        return found.stream().map(views::grid).toList();
     }
 
     /** Every assessment of the given periods (a year's semesters), with its figures but not its grades. */

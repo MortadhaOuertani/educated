@@ -3,20 +3,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiService, ASSESSMENT_TYPE, LocalizedText, SessionService, errorMessage } from '@edu/core';
-import {
-  ComboboxComponent,
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  ModalComponent,
-  RecordCard,
-  RecordViewsComponent,
-  RowAction,
-  RowActionsComponent,
-  applyFilters,
-  optionsOf,
-} from '@edu/ui';
+import { ComboboxComponent, FilterBarComponent, FilterField, FilterValues, IconComponent, ModalComponent, RecordCard, RecordViewsComponent, RowAction, RowActionsComponent, applyFilters, optionsOf, toastSignal } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
 import { toneOfBadge } from '../../shared/record-text';
 import { Evaluation, GRID_STATUS } from './exams.model';
@@ -59,7 +46,7 @@ export class EvaluationsPage {
   protected readonly statuses = GRID_STATUS;
   /** Null while loading. */
   protected readonly evaluations = signal<Evaluation[] | null>(null);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
   protected readonly filters = signal<FilterValues>({});
   protected readonly page = signal(0);
   protected readonly pageSize = PAGE_SIZE;

@@ -3,21 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { ApiService, PageResponse, SessionService, errorMessage, isoDate } from '@edu/core';
-import {
-  RowAction,
-  RowActionsComponent,
-  RecordActionsDirective,
-  RecordViewsComponent,
-  RecordCard,
-  ComboboxComponent,
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  ModalComponent,
-  applyFilters,
-  optionsOf,
-} from '@edu/ui';
+import { RowAction, RowActionsComponent, RecordActionsDirective, RecordViewsComponent, RecordCard, ComboboxComponent, FilterBarComponent, FilterField, FilterValues, IconComponent, ModalComponent, applyFilters, optionsOf, toastSignal } from '@edu/ui';
 import {
   ACCESS_METHOD,
   AccessEvent,
@@ -72,8 +58,8 @@ export class CampusServicesPage {
   protected readonly visits = signal<Visit[]>([]);
   protected readonly points = signal<AccessPoint[]>([]);
   protected readonly events = signal<AccessEvent[]>([]);
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
 
   protected readonly names = computed(() => studentNames(this.students()));
 

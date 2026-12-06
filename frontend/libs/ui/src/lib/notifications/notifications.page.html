@@ -1,75 +1,97 @@
-<h1>Notifications</h1>
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-<div class="actions">
-  <button type="button" class="btn btn-secondary" (click)="markAllRead()" [disabled]="unread() === 0">
-    Tout marquer comme lu
-  </button>
-  <button
-    type="button"
-    class="btn btn-secondary"
-    (click)="showSettings.set(!showSettings())"
-    [attr.aria-expanded]="showSettings()"
-  >
-    Réglages
-  </button>
-</div>
-
-@if (showSettings()) {
-  <section class="card" aria-labelledby="settings-title">
-    <h2 id="settings-title">Notifications affichées</h2>
-    <p class="edu-muted">
-      Décochez ce que vous ne voulez plus voir. L'envoi par e-mail ou SMS n'est pas encore disponible.
-    </p>
-    <div class="check-grid">
-      @for (t of typeLabel | keyvalue: keepOrder; track t.key) {
-        <label class="choice">
-          <input type="checkbox" [checked]="shown(t.key)" (change)="setShown(t.key, $any($event.target).checked)" />
-          {{ t.value }}
-        </label>
-      }
-    </div>
-  </section>
-}
-
-@if (loading()) {
-  <p class="edu-muted">Chargement…</p>
-} @else if (notifications().length === 0) {
-  <p class="edu-muted">Aucune notification.</p>
-} @else {
-  <ul class="feed">
-    @for (n of notifications(); track n.id) {
-      <li class="feed-item" [class.unread]="!n.readAt">
-        <div>
-          <span class="edu-muted feed-type">{{ typeLabel[n.type] ?? 'Autres' }}</span>
-          <strong>{{ n.title }}</strong>
-          @if (n.body) {
-            <p>{{ n.body }}</p>
-          }
-          @if (linkOf(n); as link) {
-            <a [href]="link" (click)="open($event, n, link)">Ouvrir</a>
-          }
-          <span class="edu-muted">{{ n.createdAt | date: 'd MMM y, HH:mm' }}</span>
-        </div>
-        @if (!n.readAt) {
-          <button type="button" class="btn btn-secondary" (click)="markRead(n)">Marquer comme lu</button>
+<div class="nt">
+  <header class="nt-head">
+    <div>
+      <h1>Notifications</h1>
+      <p class="edu-keep">
+        @if (unread() > 0) {
+          {{ unread() }} non lue{{ unread() > 1 ? 's' : '' }}
+        } @else {
+          Vous êtes à jour.
         }
-      </li>
-    }
-  </ul>
-}
+      </p>
+    </div>
+    <div class="nt-actions">
+      <button type="button" class="btn btn-secondary" (click)="markAllRead()" [disabled]="unread() === 0">
+        <edu-icon name="check" />Tout marquer comme lu
+      </button>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        (click)="showSettings.set(!showSettings())"
+        [attr.aria-expanded]="showSettings()"
+        aria-controls="nt-settings"
+      >
+        <edu-icon name="settings" />Réglages
+      </button>
+    </div>
+  </header>
 
-<h2>Actualités</h2>
-@if (news().length === 0) {
-  <p class="edu-muted">Aucune actualité.</p>
-}
-@for (item of news(); track item.id) {
-  <article class="card">
-    <header class="card-header">
-      <strong>{{ item.title }}</strong>
-      <span class="edu-muted">{{ item.publishedAt | date: 'd MMMM y' }}</span>
-    </header>
-    <p>{{ item.body }}</p>
-  </article>
-}
+  @if (error()) {
+    <p class="edu-error" role="alert">{{ error() }}</p>
+  }
+
+  @if (showSettings()) {
+    <section class="nt-settings" id="nt-settings" aria-labelledby="nt-settings-title">
+      <h2 id="nt-settings-title">Ce que vous voulez recevoir</h2>
+      <p class="nt-muted">Décochez ce que vous ne voulez plus voir. L’envoi par e-mail ou SMS n’est pas encore disponible.</p>
+      <div class="nt-checks">
+        @for (t of typeLabel | keyvalue: keepOrder; track t.key) {
+          <label class="nt-check">
+            <input type="checkbox" [checked]="shown(t.key)" (change)="setShown(t.key, $any($event.target).checked)" />
+            <span class="nt-icon" aria-hidden="true"><edu-icon [name]="icons[t.key] ?? 'bell'" /></span>
+            {{ t.value }}
+          </label>
+        }
+      </div>
+    </section>
+  }
+
+  <div class="nt-filter" role="group" aria-label="Afficher">
+    <button type="button" [class.on]="!onlyUnread()" [attr.aria-pressed]="!onlyUnread()" (click)="onlyUnread.set(false)">Toutes</button>
+    <button type="button" [class.on]="onlyUnread()" [attr.aria-pressed]="onlyUnread()" (click)="onlyUnread.set(true)">
+      Non lues
+      @if (unread() > 0) {
+        <span class="nt-badge">{{ unread() }}</span>
+      }
+    </button>
+  </div>
+
+  @if (loading()) {
+    <p class="nt-muted" role="status">Chargement…</p>
+  } @else if (groups().length === 0) {
+    <div class="nt-empty">
+      <span class="nt-icon nt-icon-lg" aria-hidden="true"><edu-icon name="bell" /></span>
+      <strong>{{ onlyUnread() ? 'Aucune notification non lue' : 'Aucune notification' }}</strong>
+      <span>Les nouvelles notes, absences, réponses et actualités s’afficheront ici.</span>
+    </div>
+  } @else {
+    @for (g of groups(); track g.label) {
+      <section class="nt-group" [attr.aria-label]="g.label">
+        <h2 class="nt-day">{{ g.label }}</h2>
+        <ul class="nt-list">
+          @for (n of g.items; track n.id) {
+            <li class="nt-item" [class.unread]="!n.readAt">
+              <span class="nt-icon" aria-hidden="true"><edu-icon [name]="icons[n.type] ?? 'bell'" /></span>
+              <div class="nt-text">
+                <span class="nt-meta">{{ typeLabel[n.type] ?? 'Autres' }} · <time [attr.datetime]="n.createdAt" [title]="n.createdAt | date: 'd MMM y, HH:mm'">{{ ago(n.createdAt) }}</time></span>
+                @if (linkOf(n); as link) {
+                  <a class="nt-title" [href]="link" (click)="open($event, n, link)">{{ n.title }}</a>
+                } @else {
+                  <strong class="nt-title">{{ n.title }}</strong>
+                }
+                @if (n.body) {
+                  <p>{{ n.body }}</p>
+                }
+              </div>
+              @if (!n.readAt) {
+                <button type="button" class="nt-read" (click)="markRead(n)" aria-label="Marquer comme lu" title="Marquer comme lu">
+                  <span class="nt-dot" aria-hidden="true"></span>
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+</div>

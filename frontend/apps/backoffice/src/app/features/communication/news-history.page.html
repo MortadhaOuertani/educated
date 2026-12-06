@@ -7,9 +7,6 @@
     </div>
     <a class="mx-btn-primary" routerLink="/communication/nouvelle"><edu-icon name="plus" />Nouvelle actualité</a>
   </header>
-  @if (error()) {
-    <p class="mx-error" role="alert"><edu-icon name="alert" />{{ error() }}</p>
-  }
 
   <div class="mx-card mx-intro">
     <span class="mx-intro-icon" aria-hidden="true"><edu-icon name="clock" /></span>
@@ -85,7 +82,7 @@
           <dt>Notification</dt>
           <dd>{{ r.notifiedAt ? 'Envoyée le ' + day(r.notifiedAt.slice(0, 10)) : 'Pas envoyée' }}</dd>
         </dl>
-        <p class="mx-body">{{ r.body }}</p>
+        <div class="mx-body mx-rich" [innerHTML]="html(r.body)"></div>
         @if (r.videoUrl) {
           <a class="mx-file" [href]="r.videoUrl" target="_blank" rel="noopener">
             <span class="mx-ft mx-ft-video" aria-hidden="true"><edu-icon name="video" /></span>

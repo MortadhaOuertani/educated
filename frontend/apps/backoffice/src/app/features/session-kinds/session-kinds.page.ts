@@ -1,18 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService, SESSION_TYPE, SessionService, errorMessage } from '@edu/core';
-import {
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  ModalComponent,
-  applyFilters,
-  optionsOf,
-  RowAction,
-  RowActionsComponent,
-  EmptyStateComponent,
-} from '@edu/ui';
+import { FilterBarComponent, FilterField, FilterValues, IconComponent, ModalComponent, applyFilters, optionsOf, RowAction, RowActionsComponent, EmptyStateComponent, toastSignal } from '@edu/ui';
 import { LineRowComponent } from '../../shared/line-row.component';
 import { RecordActions } from '../../shared/record-actions.service';
 
@@ -57,8 +46,8 @@ export class SessionKindsPage {
   protected readonly shown = computed(() => applyFilters(this.kinds(), this.fields, this.filters()));
   protected readonly open = signal(false);
   protected readonly editId = signal<string | null>(null);
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
   protected form = { name: '', color: '#2563eb', category: 'LECTURE' };
 
   constructor() {

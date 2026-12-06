@@ -25,6 +25,9 @@ import tn.tekup.unitek.shared.web.NotFoundException;
 import tn.tekup.unitek.stages.domain.Internship;
 import tn.tekup.unitek.stages.domain.InternshipDocumentType;
 import tn.tekup.unitek.stages.service.DefenseService;
+import tn.tekup.unitek.pedagogie.api.TeachingDirectory;
+import tn.tekup.unitek.stages.web.StagesViews.CampaignDto;
+import org.springframework.web.bind.annotation.PutMapping;
 import tn.tekup.unitek.stages.service.InternshipService;
 import tn.tekup.unitek.stages.service.InternshipService.CompanyData;
 import tn.tekup.unitek.stages.service.InternshipService.InternshipData;
@@ -40,11 +43,27 @@ import tn.tekup.unitek.stages.web.StagesViews.SessionDto;
 @RestController
 class InternshipPortalController {
 
-    record InternshipOptions(List<NatureDto> natures, List<CompanyDto> companies, List<SessionDto> defenseSessions) {
+    record TeacherOption(UUID id, String name, boolean permanent) {
+    }
+
+    /**
+     * What the student picks from: the kinds of internship, the request sessions open today for their niveau, the
+     * companies, the teachers who can supervise (permanent or vacataire) and the defense sessions.
+     */
+    record InternshipOptions(List<NatureDto> natures, List<CompanyDto> companies, List<SessionDto> defenseSessions,
+            List<CampaignDto> openCampaigns, List<TeacherOption> teachers, int yearNumber) {
     }
 
     record DeclareRequest(@NotNull UUID natureId, UUID companyId, CompanyData newCompany, SupervisorData supervisor,
-            @NotBlank String title, String objectives, @NotNull LocalDate startDate, @NotNull LocalDate endDate) {
+            @NotBlank String title, String objectives, @NotNull LocalDate startDate, @NotNull LocalDate endDate,
+            UUID academicSupervisorId) {
+        InternshipData data() {
+            return new InternshipData(natureId, companyId, newCompany, supervisor, title, objectives, startDate,
+                    endDate, academicSupervisorId);
+        }
+    }
+
+    record RefuseBody(@NotBlank String reason) {
     }
 
     record DefenseRequestBody(@NotNull UUID defenseSessionId) {
@@ -55,9 +74,11 @@ class InternshipPortalController {
     private final DefenseService defenses;
     private final StagesViews views;
     private final FileStorage fileStorage;
+    private final TeachingDirectory teaching;
 
     InternshipPortalController(CurrentUserProvider currentUserProvider, InternshipService internships,
-            DefenseService defenses, StagesViews views, FileStorage fileStorage) {
+            DefenseService defenses, StagesViews views, FileStorage fileStorage, TeachingDirectory teaching) {
+        this.teaching = teaching;
         this.currentUserProvider = currentUserProvider;
         this.internships = internships;
         this.defenses = defenses;
@@ -67,11 +88,17 @@ class InternshipPortalController {
 
     /** What the student can pick from when declaring an internship or requesting a defense. */
     @GetMapping("/api/student/internship-options")
+    @Transactional(readOnly = true)
     InternshipOptions options() {
-        studentId();
+        UUID studentId = studentId();
+        List<TeacherOption> teachers = teaching.payTermsOfActiveTeachers().stream()
+                .map(t -> new TeacherOption(t.teacherId(), t.fullName(), t.permanent()))
+                .sorted(java.util.Comparator.comparing(TeacherOption::name)).toList();
         return new InternshipOptions(internships.natures().stream().map(NatureDto::from).toList(),
                 internships.companies().stream().map(CompanyDto::from).toList(),
-                defenses.sessions().stream().map(SessionDto::from).toList());
+                defenses.sessions().stream().map(SessionDto::from).toList(),
+                internships.openCampaignsFor(studentId).stream().map(c -> views.campaign(c, 0)).toList(), teachers,
+                internships.yearNumberOfStudent(studentId));
     }
 
     @GetMapping("/api/student/internships")
@@ -84,8 +111,21 @@ class InternshipPortalController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     InternshipDto declare(@Valid @RequestBody DeclareRequest r) {
-        return views.internship(internships.declare(studentId(), new InternshipData(r.natureId(), r.companyId(),
-                r.newCompany(), r.supervisor(), r.title(), r.objectives(), r.startDate(), r.endDate())), true);
+        return views.internship(internships.declare(studentId(), r.data()), true);
+    }
+
+    /** The student changes their request while it waits for approval. */
+    @PutMapping("/api/student/internships/{id}")
+    @Transactional
+    InternshipDto update(@PathVariable UUID id, @Valid @RequestBody DeclareRequest r) {
+        return views.internship(internships.updateByStudent(myInternship(id), r.data()), true);
+    }
+
+    /** PFE: asks the academic supervisor for the authorization to defend. */
+    @PostMapping("/api/student/internships/{id}/authorization-request")
+    @Transactional
+    InternshipDto requestAuthorization(@PathVariable UUID id) {
+        return views.internship(internships.requestAuthorization(myInternship(id)), true);
     }
 
     /** Dépôt du rapport, de l'attestation ou de la convention (PDF/JPG/PNG, 20 MB). */
@@ -108,7 +148,25 @@ class InternshipPortalController {
     @GetMapping("/api/teacher/internships")
     @Transactional(readOnly = true)
     List<InternshipDto> supervised() {
-        return internships.supervisedBy(teacherId()).stream().map(i -> views.internship(i, false)).toList();
+        // The internships they supervise, and the requests the office handed to them.
+        UUID teacherId = teacherId();
+        java.util.Map<UUID, Internship> all = new java.util.LinkedHashMap<>();
+        internships.assignedTo(teacherId).forEach(i -> all.put(i.getId(), i));
+        internships.supervisedBy(teacherId).forEach(i -> all.putIfAbsent(i.getId(), i));
+        return all.values().stream().map(i -> views.internship(i, false)).toList();
+    }
+
+    @PostMapping("/api/teacher/internships/{id}/approve")
+    @Transactional
+    InternshipDto approveAsTeacher(@PathVariable UUID id) {
+        return views.internship(internships.approveAsTeacher(internships.internship(id), teacherId()), false);
+    }
+
+    @PostMapping("/api/teacher/internships/{id}/refuse")
+    @Transactional
+    InternshipDto refuseAsTeacher(@PathVariable UUID id, @Valid @RequestBody RefuseBody r) {
+        return views.internship(internships.refuseAsTeacher(internships.internship(id), teacherId(), r.reason()),
+                false);
     }
 
     @PostMapping("/api/teacher/internships/{id}/authorize-defense")

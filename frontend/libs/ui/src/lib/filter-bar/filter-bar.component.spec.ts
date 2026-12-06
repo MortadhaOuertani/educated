@@ -33,6 +33,9 @@ describe('FilterBarComponent', () => {
     fixture.componentInstance.values.set(values);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
+    // The fields are closed at first; « Filtres » shows them.
+    (el.querySelector('.filter-toggle') as HTMLButtonElement).click();
+    fixture.detectChanges();
     const field = (label: string) => {
       const found = Array.from(el.querySelectorAll('label')).find((l) => l.textContent?.trim() === label);
       return el.querySelector(`[id="${found?.htmlFor}"]`) as HTMLInputElement;
@@ -46,6 +49,15 @@ describe('FilterBarComponent', () => {
       Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === text);
     return { fixture, el, field, type, button };
   }
+
+  it('keeps the fields closed until « Filtres », which counts the filters in use', () => {
+    const fixture = TestBed.configureTestingModule({ imports: [HostComponent] }).createComponent(HostComponent);
+    fixture.componentInstance.values.set({ q: 'ali', status: 'DRAFT' });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.filter-fields')).toBeNull();
+    expect(el.querySelector('.filter-toggle-count')?.textContent).toBe('1');
+  });
 
   it('shows every field with its label and value, the ones in use marked', () => {
     const { field, el } = render({ status: 'PUBLISHED', date: '2026-11-22' });

@@ -15,13 +15,6 @@
   }
 </header>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-@if (notice()) {
-  <p class="edu-success" role="status">{{ notice() }}</p>
-}
-
 <section class="list-panel" aria-label="Jours sans cours">
   <edu-filter-bar [fields]="filterFields" [(values)]="filters" placeholder="Rechercher">
     @if (closures()) {
@@ -32,6 +25,7 @@
     <table class="data">
       <thead>
         <tr>
+          <th scope="col" class="num">#</th>
           <th scope="col">Libellé</th>
           <th scope="col">Type</th>
           <th scope="col">Période</th>
@@ -43,6 +37,7 @@
         @if (closures()) {
           @for (c of shown(); track c.id) {
             <tr>
+              <td class="num tnum">{{ $any(c).recordNumber ?? $any(c).code ?? $index + 1 }}</td>
               <td>
                 <strong>{{ c.label }}</strong>
               </td>
@@ -68,7 +63,7 @@
             </tr>
           } @empty {
             <tr>
-              <td colspan="5" class="list-empty">
+              <td colspan="6" class="list-empty">
                 <edu-empty-state icon="calendar" title="Aucun jour férié ni vacances" />
               </td>
             </tr>

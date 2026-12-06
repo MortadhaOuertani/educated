@@ -45,8 +45,13 @@ public class CatalogService {
             List<PlanSubjectData> subjects) {
     }
 
+    /** A new study plan; academicYearId null means the establishment's current year. */
     public record StudyPlanData(String code, String description, UUID studyLevelId, int semesterNumber,
-            List<UnitData> units) {
+            UUID academicYearId, List<UnitData> units) {
+    }
+
+    /** What a copy of plans did: plans made in the target year, and level/semester pairs it already had. */
+    public record CopyResult(int copied, int skipped) {
     }
 
     /** The rules of a subject inside its unit, and how it shows on report cards and counts in averages. */
@@ -199,7 +204,14 @@ public class CatalogService {
         if (!parametrage.studyLevelExists(data.studyLevelId())) {
             throw new NotFoundException("StudyLevel", data.studyLevelId());
         }
+        UUID yearId = yearOrCurrent(data.academicYearId());
+        if (studyPlans.existsByStudyLevelIdAndSemesterNumberAndAcademicYearId(data.studyLevelId(),
+                data.semesterNumber(), yearId)) {
+            throw new BusinessRuleException("studyPlan.exists",
+                    "This level already has a study plan for this semester in this academic year.");
+        }
         StudyPlan plan = new StudyPlan();
+        plan.setAcademicYearId(yearId);
         plan.setCode(data.code());
         plan.setDescription(data.description());
         plan.setStudyLevelId(data.studyLevelId());
@@ -223,23 +235,76 @@ public class CatalogService {
     }
 
     /**
-     * Adds an empty unit to the study plan of a level and a semester, making that plan (a draft named after the level,
-     * "ING-1-S1") when the level has none for the semester yet.
+     * Adds an empty unit to the study plan of a level and a semester in an academic year (null: the current one),
+     * making that plan (a draft named after the level and the year, "ING-1-S1-2026") when there is none yet.
      */
-    public StudyPlan addUnit(UUID studyLevelId, int semesterNumber, UnitData unitData) {
-        StudyPlan plan = studyPlans.findFirstByStudyLevelIdAndSemesterNumberOrderByCode(studyLevelId, semesterNumber)
-                .orElseGet(() -> newPlan(studyLevelId, semesterNumber));
+    public StudyPlan addUnit(UUID studyLevelId, int semesterNumber, UUID academicYearId, UnitData unitData) {
+        UUID yearId = yearOrCurrent(academicYearId);
+        StudyPlan plan = studyPlans.findFirstByStudyLevelIdAndSemesterNumberAndAcademicYearIdOrderByCode(studyLevelId,
+                semesterNumber, yearId).orElseGet(() -> newPlan(studyLevelId, semesterNumber, yearId));
         return addUnit(plan.getId(), unitData);
     }
 
-    private StudyPlan newPlan(UUID studyLevelId, int semesterNumber) {
+    /**
+     * Copies the study plans of one academic year into another (a new year starts from the programme of the year
+     * before, then only what changes is edited). A level and semester that already has a plan in the target year is
+     * left as it is. The copies are drafts.
+     */
+    public CopyResult copyPlans(UUID fromYearId, UUID toYearId) {
+        if (fromYearId.equals(toYearId)) {
+            throw new BusinessRuleException("studyPlan.copySameYear", "Choose another year to copy from.");
+        }
+        yearOrCurrent(fromYearId);
+        yearOrCurrent(toYearId);
+        int copied = 0;
+        int skipped = 0;
+        for (StudyPlan source : studyPlans.findAllByAcademicYearId(fromYearId)) {
+            if (studyPlans.existsByStudyLevelIdAndSemesterNumberAndAcademicYearId(source.getStudyLevelId(),
+                    source.getSemesterNumber(), toYearId)) {
+                skipped++;
+                continue;
+            }
+            StudyPlan plan = newPlan(source.getStudyLevelId(), source.getSemesterNumber(), toYearId);
+            plan.setDescription(source.getDescription());
+            for (TeachingUnit sourceUnit : source.getUnits()) {
+                TeachingUnit unit = new TeachingUnit();
+                unit.setStudyPlan(plan);
+                unit.setCode(sourceUnit.getCode());
+                unit.setName(sourceUnit.getName());
+                unit.setCoefficient(sourceUnit.getCoefficient());
+                unit.setCredits(sourceUnit.getCredits());
+                unit.setOrderIndex(sourceUnit.getOrderIndex());
+                sourceUnit.getSubjects().forEach(subject -> unit.getSubjects().add(subject.copyInto(unit)));
+                plan.getUnits().add(unit);
+            }
+            copied++;
+        }
+        return new CopyResult(copied, skipped);
+    }
+
+    /** The given academic year, checked, or the establishment's current year. */
+    private UUID yearOrCurrent(UUID academicYearId) {
+        if (academicYearId == null) {
+            return parametrage.currentAcademicYear().map(y -> y.id()).orElseThrow(() -> new BusinessRuleException(
+                    "studyPlan.noYear", "Create the academic year first."));
+        }
+        parametrage.findAcademicYear(academicYearId)
+                .orElseThrow(() -> new NotFoundException("AcademicYear", academicYearId));
+        return academicYearId;
+    }
+
+    private StudyPlan newPlan(UUID studyLevelId, int semesterNumber, UUID academicYearId) {
         String levelCode = parametrage.studyLevelCode(studyLevelId)
                 .orElseThrow(() -> new NotFoundException("StudyLevel", studyLevelId));
-        String code = levelCode + "-S" + semesterNumber;
+        String yearStart = parametrage.findAcademicYear(academicYearId)
+                .map(y -> "-" + y.startDate().getYear()).orElse("");
+        String base = levelCode + "-S" + semesterNumber + yearStart;
+        String code = base;
         for (int n = 2; studyPlans.findByCode(code).isPresent(); n++) {
-            code = levelCode + "-S" + semesterNumber + "-" + n;
+            code = base + "-" + n;
         }
         StudyPlan plan = new StudyPlan();
+        plan.setAcademicYearId(academicYearId);
         plan.setCode(code);
         plan.setStudyLevelId(studyLevelId);
         plan.setSemesterNumber(semesterNumber);

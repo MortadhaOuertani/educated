@@ -5,20 +5,20 @@ import { initialsOf } from '../shell/shell.model';
 import {
   Picker,
   PickerOption,
-  PickerSection,
   Reach,
   norm,
   plural,
   reachBreakdown,
 } from './mail.model';
 
-/** How many people of a searchable list show at once. */
-const SHOWN = 8;
+/** How many choices the « À » list shows at once. */
+const SHOWN = 30;
 
 /**
- * The recipients of a message or an actualité: the chosen ones as chips, and a panel to add more, by kind (tabs),
- * then by group, level, class or person (a searchable list). Only what the signed-in person may choose is offered
- * (GET /me/recipients). Under it, how many different people will receive it: each person once.
+ * The recipients of a message or an actualité, at the top of the form: « Pour » picks the kind (students,
+ * teachers, staff…), « À » is a field with a drop-down list to search any group or person of that kind, and
+ * « Groupes » offers its levels, specialities and classes in drop-down lists. Only what the signed-in person may
+ * choose is offered (GET /me/recipients). Under it, how many different people will receive it: each person once.
  */
 @Component({
   selector: 'edu-recipient-picker',
@@ -35,9 +35,10 @@ export class RecipientPickerComponent {
   readonly error = input<string | null>(null);
   readonly labelId = input('to-label');
 
-  protected readonly open = signal(true);
   protected readonly tab = signal<string | null>(null);
-  protected readonly queries = signal<Record<string, string>>({});
+  protected readonly q = signal('');
+  protected readonly listOpen = signal(false);
+  protected readonly active = signal(0);
   protected readonly reach = signal<Reach | null>(null);
   protected readonly initials = initialsOf;
 
@@ -56,6 +57,50 @@ export class RecipientPickerComponent {
     const tabs = this.tabs();
     return tabs.find((t) => t.id === this.tab()) ?? tabs[0] ?? null;
   });
+
+  /** The sections of the current kind offered as drop-down lists or buttons (groups, levels, classes). */
+  protected readonly groupSections = computed(() => (this.currentTab()?.sections ?? []).filter((s) => s.kind === 'chips'));
+
+  protected readonly searchHint = computed(() => {
+    const people = this.currentTab()?.sections.find((s) => s.kind === 'search');
+    return people?.placeholder ?? 'Rechercher un nom, un groupe, une classe…';
+  });
+
+  /**
+   * What the « À » list shows: the choices of the current kind; once something is typed, every kind is searched
+   * (a name is found without choosing « Pour » first), each section named with its kind.
+   */
+  private readonly matches = computed(() => {
+    const words = norm(this.q().trim()).split(/\s+/).filter(Boolean);
+    const tabs = words.length ? this.tabs() : this.currentTab() ? [this.currentTab()!] : [];
+    const many = words.length > 0 && tabs.length > 1;
+    return tabs.flatMap((tab) => tab.sections.map((s) => ({
+      title: many ? `${tab.label} · ${s.title}` : s.title,
+      items: s.items.filter((o) => {
+        const text = norm(o.label + ' ' + (o.detail ?? ''));
+        return words.every((w) => text.includes(w));
+      }),
+    })));
+  });
+
+  protected readonly groups = computed(() => {
+    let index = 0;
+    let room = SHOWN;
+    const out: { title: string; items: { option: PickerOption; index: number }[] }[] = [];
+    for (const s of this.matches()) {
+      const items = s.items.slice(0, room).map((option) => ({ option, index: index++ }));
+      room -= items.length;
+      if (items.length) {
+        out.push({ title: s.title, items });
+      }
+    }
+    return out;
+  });
+
+  protected readonly flat = computed(() => this.groups().flatMap((g) => g.items.map((i) => i.option)));
+  protected readonly more = computed(() =>
+    Math.max(0, this.matches().reduce((t, s) => t + s.items.length, 0) - this.flat().length),
+  );
 
   protected readonly chips = computed(() =>
     this.selected().map((key) => {
@@ -103,24 +148,41 @@ export class RecipientPickerComponent {
     return this.selected().filter((k) => keys.has(k)).length;
   }
 
-  protected query(section: PickerSection): string {
-    return this.queries()[section.title] ?? '';
+  protected pick(o: PickerOption): void {
+    this.toggle(o.key);
+    this.q.set('');
+    this.active.set(0);
   }
 
-  protected setQuery(section: PickerSection, value: string): void {
-    this.queries.update((q) => ({ ...q, [section.title]: value }));
+  protected addFromSelect(select: HTMLSelectElement): void {
+    if (select.value && !this.isOn(select.value)) {
+      this.toggle(select.value);
+    }
+    select.value = '';
   }
 
-  /** The people of a searchable list matching its search, chosen ones first. */
-  protected found(section: PickerSection): { shown: PickerOption[]; more: number } {
-    const q = norm(this.query(section).trim());
-    const all = section.items.filter((o) => !q || norm(o.label + ' ' + (o.detail ?? '')).includes(q));
-    const sorted = [...all.filter((o) => this.isOn(o.key)), ...all.filter((o) => !this.isOn(o.key))];
-    return { shown: sorted.slice(0, SHOWN), more: Math.max(0, sorted.length - SHOWN) };
+  protected key(event: KeyboardEvent): void {
+    const list = this.flat();
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.listOpen.set(true);
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      this.active.set((this.active() + step + list.length) % Math.max(list.length, 1));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const o = list[this.active()];
+      if (this.listOpen() && o) {
+        this.pick(o);
+      }
+    } else if (event.key === 'Escape') {
+      this.listOpen.set(false);
+    } else if (event.key === 'Backspace' && !this.q() && this.selected().length) {
+      this.remove(this.selected()[this.selected().length - 1]);
+    }
   }
 
   protected optionMeta(o: PickerOption): string {
-    return o.person ? (o.detail ?? '') : String(o.count);
+    return o.person ? (o.detail ?? '') : plural(o.count, 'personne', 'personnes');
   }
 
   protected totalText(r: Reach): string {

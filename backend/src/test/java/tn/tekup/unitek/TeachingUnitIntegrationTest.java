@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.jayway.jsonpath.JsonPath;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -84,6 +86,55 @@ class TeachingUnitIntegrationTest extends IntegrationTest {
                         .content(body.replace("UE-S7", "UE-S7B")))
                 .andExpect(jsonPath("$.id").value(planId))
                 .andExpect(jsonPath("$.units.length()").value(2));
+    }
+
+    @Test
+    void eachYearHasItsOwnPlanCopiedFromTheYearBefore() throws Exception {
+        String levelId = read(body(mvc.perform(get("/api/parametrage/study-levels").with(as("superadmin")))), "$[0].id");
+        String current = only(body(mvc.perform(get("/api/parametrage/academic-years").with(as("superadmin")))),
+                "$[?(@.current == true)].id");
+        String other = read(body(mvc.perform(post("/api/parametrage/academic-years").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"code": "2020-2021", "startDate": "2020-09-01", "endDate": "2021-07-31",
+                                 "periods": [{"code": "S1", "name": "Semestre 1", "startDate": "2020-09-01",
+                                              "endDate": "2021-01-31"}]}"""))
+                .andExpect(status().isCreated())), "$.id");
+        String unit = "{\"studyLevelId\": \"" + levelId + "\", \"semesterNumber\": 9, \"academicYearId\": \"%s\","
+                + " \"unit\": {\"code\": \"UE-S9\", \"name\": \"Unité du neuvième semestre\", \"coefficient\": 2}}";
+        String first = body(mvc.perform(post("/api/pedagogie/units").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content(unit.formatted(other)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.academicYearId").value(other)));
+        String firstId = read(first, "$.id");
+
+        // The plan of 2020-2021 is not a plan of the current year.
+        mvc.perform(get("/api/pedagogie/study-plans").param("academicYearId", current).param("semesterNumber", "9")
+                        .with(as("superadmin")))
+                .andExpect(jsonPath("$.length()").value(0));
+
+        // Copied into the current year: a new plan with the same units; copying again keeps it.
+        String copy = "{\"fromYearId\": \"" + other + "\", \"toYearId\": \"" + current + "\"}";
+        mvc.perform(post("/api/pedagogie/study-plans/copy").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content(copy))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.copied").value(1));
+        String copied = body(mvc.perform(get("/api/pedagogie/study-plans").param("academicYearId", current)
+                .param("semesterNumber", "9").with(as("superadmin"))));
+        assertThat(only(copied, "$[*].id")).isNotEqualTo(firstId);
+        assertThat(only(copied, "$[0].units[*].code")).isEqualTo("UE-S9");
+        mvc.perform(post("/api/pedagogie/study-plans/copy").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content(copy))
+                .andExpect(jsonPath("$.copied").value(0))
+                .andExpect(jsonPath("$.skipped").value(1));
+
+        // Changing the current year's copy leaves 2020-2021 as it was.
+        String copiedUnit = only(copied, "$[0].units[*].id");
+        mvc.perform(put("/api/pedagogie/units/" + copiedUnit).with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\": \"UE-S9\", \"name\": \"Unité du neuvième semestre\", \"coefficient\": 5}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/pedagogie/study-plans/" + firstId).with(as("superadmin")))
+                .andExpect(jsonPath("$.units[0].coefficient").value(2));
     }
 
     private static String only(String json, String path) {

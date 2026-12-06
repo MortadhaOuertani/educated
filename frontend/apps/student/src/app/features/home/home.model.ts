@@ -113,3 +113,62 @@ export function mentionOf(score: number, maxScore: number): { label: string; ton
   }
   return { label: 'Insuffisant', tone: 'tone-red' };
 }
+
+/** GET /api/me/academic-calendar: the year's semesters, exam sessions, vacations and days without classes. */
+export interface AcademicCalendar {
+  yearCode: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  events: CalendarEvent[];
+}
+
+export type CalendarKind = 'SEMESTER' | 'EXAMS' | 'VACATION' | 'PUBLIC_HOLIDAY' | 'OTHER';
+
+export interface CalendarEvent {
+  kind: CalendarKind;
+  label: string;
+  startDate: string;
+  endDate: string;
+}
+
+export const CALENDAR_KIND: Record<CalendarKind, string> = {
+  SEMESTER: 'Semestre',
+  EXAMS: 'Examens',
+  VACATION: 'Vacances',
+  PUBLIC_HOLIDAY: 'Jour férié',
+  OTHER: 'Fête',
+};
+
+/** Where an event sits on the year's line, in % of its width (clipped to the year). */
+export function calendarBar(
+  event: Pick<CalendarEvent, 'startDate' | 'endDate'>,
+  yearStart: string,
+  yearEnd: string,
+): { left: number; width: number } {
+  const day = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86_400_000;
+  const total = day(yearEnd) - day(yearStart) + 1;
+  const from = Math.max(day(event.startDate), day(yearStart)) - day(yearStart);
+  const to = Math.min(day(event.endDate), day(yearEnd)) - day(yearStart) + 1;
+  const left = Math.max(0, Math.min(100, (from / total) * 100));
+  return { left, width: Math.max(0.6, Math.min(100 - left, ((to - from) / total) * 100)) };
+}
+
+/** The events not over yet (today or later), soonest first. */
+export function comingEvents(events: CalendarEvent[], today: string, limit: number): CalendarEvent[] {
+  return events
+    .filter((e) => e.endDate >= today)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate))
+    .slice(0, limit);
+}
+
+/** Unjustified absences over the sessions held, in % (one decimal), with the worst level reached. */
+export function absenceRate(statistics: HomeStatistic[]): {
+  rate: number;
+  absences: number;
+  sessions: number;
+  worst: 'OK' | 'AT_RISK' | 'CRITICAL';
+} {
+  const t = attendanceTotals(statistics);
+  const rate = t.sessions === 0 ? 0 : Math.round((t.absences / t.sessions) * 1000) / 10;
+  return { rate, absences: t.absences, sessions: t.sessions, worst: t.worst };
+}

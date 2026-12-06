@@ -114,7 +114,7 @@ public class FeeService {
                 .ifPresent(this::createPlan);
     }
 
-    private Optional<StudentFeePlan> createPlan(EnrollmentInfo enrollment) {
+    Optional<StudentFeePlan> createPlan(EnrollmentInfo enrollment) {
         if (plans.findByEnrollmentId(enrollment.enrollmentId()).isPresent()) {
             throw new BusinessRuleException("feePlan.exists", "This enrollment already has a fee plan.");
         }

@@ -9,4 +9,6 @@ public interface CourseJournalEntryRepository extends JpaRepository<CourseJourna
     List<CourseJournalEntry> findAllByTeachingAssignment_IdOrderByCreatedAtDesc(UUID teachingAssignmentId);
 
     boolean existsBySessionOccurrenceId(UUID sessionOccurrenceId);
+
+    void deleteAllBySessionOccurrenceIdIn(java.util.Collection<UUID> sessionOccurrenceIds);
 }

@@ -7,14 +7,4 @@
     }
   </div>
   <div class="adm-head-actions"><ng-content /></div>
-  @if (figures().length > 0) {
-    <div class="adm-figures" role="group" aria-label="Filtrer">
-      @for (f of figures(); track f.key) {
-        <button type="button" [attr.aria-pressed]="f.key === chosen()" (click)="pick.emit(f.key)">
-          <strong>{{ f.value }}</strong>
-          <span>{{ f.label }}</span>
-        </button>
-      }
-    </div>
-  }
 </header>

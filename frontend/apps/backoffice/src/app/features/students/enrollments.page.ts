@@ -11,9 +11,18 @@ import {
   SessionService,
   errorMessage,
 } from '@edu/core';
-import { ConfirmService, ModalComponent } from '@edu/ui';
+import { ComboboxComponent, ConfirmService, ModalComponent, toastSignal, UiColumns } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
-import { AX_ICON, avatarOf, downloadCsv, pageWindow, plural, shortDate, today } from '../../shared/ax-list';
+import {
+  AX_ICON,
+  avatarOf,
+  downloadCsv,
+  pageWindow,
+  plural,
+  shortDate,
+  today,
+  columnLayout,
+} from '../../shared/ax-list';
 
 /** GET /api/scolarite/enrollments: one enrollment with its student and current class. */
 interface EnrollmentRow {
@@ -56,7 +65,14 @@ interface FeePlan {
   paidAmount: number;
   status: string;
   paymentModeId: string | null;
-  installments: { number: number; dueDate: string | null; amount: number; paidAmount: number; status: string; deferred: boolean }[];
+  installments: {
+    number: number;
+    dueDate: string | null;
+    amount: number;
+    paidAmount: number;
+    status: string;
+    deferred: boolean;
+  }[];
   /** The level's fees the total adds up. */
   fees: { feeType: string; amount: number }[];
 }
@@ -94,7 +110,12 @@ const PILL: Record<Status, string> = {
   CANCELLED: 'ax-pill-red',
   TRANSFERRED_OUT: 'ax-pill-blue',
 };
-const DOT: Record<Status, string> = { PENDING: '#D99A1E', ENROLLED: '#1E8E5A', CANCELLED: '#C8323C', TRANSFERRED_OUT: '#2C5AD6' };
+const DOT: Record<Status, string> = {
+  PENDING: '#D99A1E',
+  ENROLLED: '#1E8E5A',
+  CANCELLED: '#C8323C',
+  TRANSFERRED_OUT: '#2C5AD6',
+};
 
 /**
  * Inscriptions of the year chosen in the top bar, in the « États de réalisation » design, paged on the server. An
@@ -104,7 +125,7 @@ const DOT: Record<Status, string> = { PENDING: '#D99A1E', ENROLLED: '#1E8E5A', C
  */
 @Component({
   selector: 'edu-enrollments-page',
-  imports: [FormsModule, ModalComponent, RouterLink],
+  imports: [ComboboxComponent, FormsModule, ModalComponent, RouterLink, UiColumns],
   templateUrl: './enrollments.page.html',
 })
 export class EnrollmentsPage {
@@ -120,7 +141,19 @@ export class EnrollmentsPage {
   protected readonly pill = PILL;
   protected readonly avatar = avatarOf;
   protected readonly date = shortDate;
-  protected readonly cols = '38px 52px 104px minmax(190px, 1.5fr) minmax(130px, 1fr) 120px 104px 100px 104px 150px';
+  /** Columns shown (« Colonnes » button) and the filters, closed until « Filtres » is clicked. */
+  protected readonly columnDefs = HEADS.map((h, i) => ({ key: h.key, label: h.label, fixed: i === 1 }));
+  protected readonly visibleCols = signal(HEADS.map((h) => h.key));
+  private readonly layout = computed(() =>
+    columnLayout(
+      '38px 52px 104px minmax(190px, 1.5fr) minmax(130px, 1fr) 120px 104px 100px 104px 150px',
+      HEADS.map((h) => h.key),
+      this.visibleCols(),
+    ),
+  );
+  protected readonly cols = computed(() => this.layout().cols);
+  protected readonly hiddenCols = computed(() => this.layout().hide || null);
+  protected readonly filtersOpen = signal(false);
 
   protected readonly year = this.workingYear.year;
   protected readonly levels = signal<Level[]>([]);
@@ -129,8 +162,8 @@ export class EnrollmentsPage {
   protected readonly rows = signal<EnrollmentRow[] | null>(null);
   protected readonly total = signal(0);
   protected readonly counts = signal<Record<string, number>>({});
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
   protected readonly busy = signal(false);
 
   protected readonly q = signal('');
@@ -186,17 +219,50 @@ export class EnrollmentsPage {
   protected readonly kpis = computed(() => {
     const c = this.counts();
     return [
-      { id: 'all' as Filter, label: 'Inscriptions', value: c['all'] ?? 0, hint: this.year()?.code ?? '', icon: AX_ICON.users, tone: 'blue' },
-      { id: 'PENDING' as Filter, label: 'À valider', value: c['PENDING'] ?? 0, hint: 'Paiement et classe à vérifier', icon: AX_ICON.clock, tone: 'amber' },
-      { id: 'ENROLLED' as Filter, label: 'Inscrits', value: c['ENROLLED'] ?? 0, hint: 'Dans une classe', icon: AX_ICON.check, tone: 'green' },
-      { id: 'CANCELLED' as Filter, label: 'Annulées', value: c['CANCELLED'] ?? 0, hint: 'Ont quitté leur classe', icon: AX_ICON.refuse, tone: 'red' },
+      {
+        id: 'all' as Filter,
+        label: 'Inscriptions',
+        value: c['all'] ?? 0,
+        hint: this.year()?.code ?? '',
+        icon: AX_ICON.users,
+        tone: 'blue',
+      },
+      {
+        id: 'PENDING' as Filter,
+        label: 'À valider',
+        value: c['PENDING'] ?? 0,
+        hint: 'Paiement et classe à vérifier',
+        icon: AX_ICON.clock,
+        tone: 'amber',
+      },
+      {
+        id: 'ENROLLED' as Filter,
+        label: 'Inscrits',
+        value: c['ENROLLED'] ?? 0,
+        hint: 'Dans une classe',
+        icon: AX_ICON.check,
+        tone: 'green',
+      },
+      {
+        id: 'CANCELLED' as Filter,
+        label: 'Annulées',
+        value: c['CANCELLED'] ?? 0,
+        hint: 'Ont quitté leur classe',
+        icon: AX_ICON.refuse,
+        tone: 'red',
+      },
     ];
   });
   protected readonly chips = computed(() => {
     const c = this.counts();
     return [
       { id: 'all' as Filter, label: 'Toutes', dot: '#8A93A6', count: c['all'] ?? 0 },
-      ...(Object.keys(PILL) as Status[]).map((s) => ({ id: s as Filter, label: this.statusLabel[s], dot: DOT[s], count: c[s] ?? 0 })),
+      ...(Object.keys(PILL) as Status[]).map((s) => ({
+        id: s as Filter,
+        label: this.statusLabel[s],
+        dot: DOT[s],
+        count: c[s] ?? 0,
+      })),
     ];
   });
 
@@ -208,12 +274,16 @@ export class EnrollmentsPage {
     return pending.length > 0 && new Set(pending.map((e) => e.studyLevelId)).size === 1 ? pending : [];
   });
   protected readonly selCancel = computed(() => this.selection().filter((e) => e.status === 'ENROLLED'));
-  protected readonly selDelete = computed(() => this.selection().filter((e) => e.status === 'PENDING' || e.status === 'CANCELLED'));
+  protected readonly selDelete = computed(() =>
+    this.selection().filter((e) => e.status === 'PENDING' || e.status === 'CANCELLED'),
+  );
   protected readonly allChecked = computed(() => {
     const rows = this.rows() ?? [];
     return rows.length > 0 && rows.every((r) => this.selected()[r.id]);
   });
-  protected readonly anyFilter = computed(() => !!(this.q() || this.levelFilter() || this.typeFilter() || this.filter() !== 'all'));
+  protected readonly anyFilter = computed(
+    () => !!(this.q() || this.levelFilter() || this.typeFilter() || this.filter() !== 'all'),
+  );
   protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize())));
   protected readonly pages = computed(() => pageWindow(this.page(), this.pageCount()));
   protected readonly pageText = computed(() => {
@@ -227,7 +297,9 @@ export class EnrollmentsPage {
 
   constructor() {
     this.api.get<Level[]>('/parametrage/study-levels').subscribe({ next: (l) => this.levels.set(l) });
-    this.api.get<PaymentMode[]>('/finances/payment-modes').subscribe({ next: (m) => this.modes.set(m), error: () => this.modes.set([]) });
+    this.api
+      .get<PaymentMode[]>('/finances/payment-modes')
+      .subscribe({ next: (m) => this.modes.set(m), error: () => this.modes.set([]) });
     this.workingYear.load();
     effect(() => {
       const id = this.year()?.id;
@@ -235,7 +307,9 @@ export class EnrollmentsPage {
         untracked(() => {
           this.selected.set({});
           this.page.set(1);
-          this.api.get<SchoolClass[]>('/parametrage/school-classes', { academicYearId: id }).subscribe((c) => this.classes.set(c));
+          this.api
+            .get<SchoolClass[]>('/parametrage/school-classes', { academicYearId: id })
+            .subscribe((c) => this.classes.set(c));
           this.reload();
         });
       }
@@ -431,17 +505,24 @@ export class EnrollmentsPage {
     this.busy.set(true);
     forkJoin(
       rows.map((e) =>
-        this.api.post(`/scolarite/enrollments/${e.id}/validate`, { schoolClassId: this.validateClassId, date: this.validateDate }).pipe(
-          map(() => null as string | null),
-          catchError((err) => of(`${e.studentName} : ${errorMessage(err)}`)),
-        ),
+        this.api
+          .post(`/scolarite/enrollments/${e.id}/validate`, {
+            schoolClassId: this.validateClassId,
+            date: this.validateDate,
+          })
+          .pipe(
+            map(() => null as string | null),
+            catchError((err) => of(`${e.studentName} : ${errorMessage(err)}`)),
+          ),
       ),
     ).subscribe((results) => {
       this.busy.set(false);
       this.selected.set({});
       const failed = results.filter((r): r is string => !!r);
       const done = results.length - failed.length;
-      this.notice.set(`${plural(done, 'inscription')} validée${done > 1 ? 's' : ''} : ${done > 1 ? 'les étudiants sont' : 'l’étudiant est'} dans la classe.`);
+      this.notice.set(
+        `${plural(done, 'inscription')} validée${done > 1 ? 's' : ''} : ${done > 1 ? 'les étudiants sont' : 'l’étudiant est'} dans la classe.`,
+      );
       this.error.set(failed.length ? failed.join(' ; ') : null);
       this.reload();
     });
@@ -460,20 +541,24 @@ export class EnrollmentsPage {
     if (!e || !this.moveClassId) {
       return;
     }
-    this.api.post(`/scolarite/enrollments/${e.id}/change-class`, { schoolClassId: this.moveClassId, date: this.moveDate }).subscribe({
-      next: () => {
-        this.moving.set(null);
-        this.notice.set(`${e.studentName} change de classe.`);
-        this.reload();
-      },
-      error: (err) => this.error.set(errorMessage(err)),
-    });
+    this.api
+      .post(`/scolarite/enrollments/${e.id}/change-class`, { schoolClassId: this.moveClassId, date: this.moveDate })
+      .subscribe({
+        next: () => {
+          this.moving.set(null);
+          this.notice.set(`${e.studentName} change de classe.`);
+          this.reload();
+        },
+        error: (err) => this.error.set(errorMessage(err)),
+      });
   }
 
   protected async cancel(rows: EnrollmentRow[]): Promise<void> {
     const ok = await this.confirm.ask({
-      title: rows.length === 1 ? `Annuler l’inscription de ${rows[0].studentName}` : `Annuler ${rows.length} inscriptions`,
-      message: 'Les étudiants quittent leur classe dès aujourd’hui. L’inscription reste dans l’historique et peut être rétablie.',
+      title:
+        rows.length === 1 ? `Annuler l’inscription de ${rows[0].studentName}` : `Annuler ${rows.length} inscriptions`,
+      message:
+        'Les étudiants quittent leur classe dès aujourd’hui. L’inscription reste dans l’historique et peut être rétablie.',
       confirmLabel: 'Annuler l’inscription',
       danger: true,
     });
@@ -505,8 +590,12 @@ export class EnrollmentsPage {
 
   protected async remove(rows: EnrollmentRow[]): Promise<void> {
     const ok = await this.confirm.ask({
-      title: rows.length === 1 ? `Supprimer l’inscription de ${rows[0].studentName}` : `Supprimer ${rows.length} inscriptions`,
-      message: 'Seules les inscriptions en attente ou annulées sans paiement sont supprimées ; leurs frais sont annulés.',
+      title:
+        rows.length === 1
+          ? `Supprimer l’inscription de ${rows[0].studentName}`
+          : `Supprimer ${rows.length} inscriptions`,
+      message:
+        'Seules les inscriptions en attente ou annulées sans paiement sont supprimées ; leurs frais sont annulés.',
       confirmLabel: 'Supprimer',
       danger: true,
     });

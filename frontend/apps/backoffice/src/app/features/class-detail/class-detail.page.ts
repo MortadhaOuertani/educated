@@ -12,20 +12,9 @@ import {
   errorMessage,
   activeOnly,
 } from '@edu/core';
-import {
-  RecordViewsComponent,
-  RecordCard,
-  ComboboxComponent,
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  applyFilters,
-  toneOf,
-  RowAction,
-  RowActionsComponent,
-  EmptyStateComponent,
-} from '@edu/ui';
+import { RecordViewsComponent, RecordCard, ComboboxComponent, ConfirmService, FilterBarComponent, FilterField, FilterValues, IconComponent, ModalComponent, applyFilters, toneOf, RowAction, RowActionsComponent, EmptyStateComponent, toastSignal } from '@edu/ui';
+import { downloadCsv } from '../../shared/download-csv';
+import { downloadXlsx } from '../../shared/download-xlsx';
 import { ArchiveService } from '../../shared/archive.service';
 import { AssignmentBoardComponent, BoardTeacher } from './assignment-board.component';
 import { Assignment, Plan } from './assignment-board.model';
@@ -79,6 +68,7 @@ type Tab = 'students' | 'teachers' | 'groups';
     FilterBarComponent,
     FormsModule,
     IconComponent,
+    ModalComponent,
     RouterLink,
   ],
   templateUrl: './class-detail.page.html',
@@ -145,8 +135,8 @@ export class ClassDetailPage implements OnInit {
       .map((g) => g.code)
       .filter(Boolean),
   );
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
 
   protected form = {
     code: '',
@@ -165,11 +155,11 @@ export class ClassDetailPage implements OnInit {
     const program = this.programs().find((p) => p.id === level?.programId);
     const specialization = this.specializations().find((s) => s.id === level?.specializationId);
     return [
-      { label: 'Diplôme', value: program?.diplomaTitle ?? '—' },
-      { label: 'Filière', value: program ? nameOf(program) : '—' },
-      { label: 'Spécialité', value: specialization ? nameOf(specialization) : '—' },
-      { label: 'Niveau', value: level ? nameOf(level) : '—' },
-      { label: 'Année', value: this.years().find((y) => y.id === c?.academicYearId)?.code ?? '—' },
+      { key: 'diploma', label: 'Diplôme', value: program?.diplomaTitle ?? '—' },
+      { key: 'program', label: 'Filière', value: program ? nameOf(program) : '—' },
+      { key: 'speciality', label: 'Spécialité', value: specialization ? nameOf(specialization) : '—' },
+      { key: 'level', label: 'Niveau', value: level ? `${level.code} · ${nameOf(level)}` : '—' },
+      { key: 'year', label: 'Année', value: this.years().find((y) => y.id === c?.academicYearId)?.code ?? '—' },
     ];
   });
 
@@ -179,15 +169,20 @@ export class ClassDetailPage implements OnInit {
       (e) => e.schoolClassId === this.id() && e.status !== 'CANCELLED' && e.status !== 'TRANSFERRED_OUT',
     ),
   );
-  protected readonly studentFields: FilterField[] = [
+  protected readonly studentFields = computed<FilterField[]>(() => [
     { key: 'studentName', label: 'Étudiant' },
     { key: 'matricule', label: 'Matricule' },
     { key: 'idNumber', label: 'N° pièce ident.' },
-    { key: 'groupCode', label: 'Groupe' },
-  ];
+    {
+      key: 'groupCode',
+      label: 'Groupe',
+      type: 'select',
+      options: this.groups().filter((g) => g.code).map((g) => ({ value: g.code, label: g.code })),
+    },
+  ]);
   protected readonly studentFilters = signal<FilterValues>({});
   protected readonly shownStudents = computed(() =>
-    applyFilters(this.students(), this.studentFields, this.studentFilters()),
+    applyFilters(this.students(), this.studentFields(), this.studentFilters()),
   );
   protected readonly studentCard = (s: ReturnType<typeof this.shownStudents>[number]): RecordCard => ({
     title: s.studentName,
@@ -209,6 +204,88 @@ export class ClassDetailPage implements OnInit {
       .sort((a, b) => (a.code || '~').localeCompare(b.code || '~'));
   });
 
+  // ---- Groups (practical work, its exams) and the export of the list ----
+  private readonly confirm = inject(ConfirmService);
+  protected readonly canGroup = this.session.can('ClassAssignment', 'CREATE');
+  protected readonly busy = signal(false);
+  /** The groups offered for a student: « Groupe 1 » and « Groupe 2 », and any other already used. */
+  protected readonly groupChoices = computed(() =>
+    [...new Set(['Groupe 1', 'Groupe 2', ...this.groupCodes()])].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })),
+  );
+  protected readonly exportOpen = signal(false);
+  protected exportGroup = '*';
+  protected exportFormat: 'xlsx' | 'csv' = 'xlsx';
+
+  protected setGroup(s: EnrollmentRow, group: string): void {
+    if ((s.groupCode ?? '') !== group) {
+      this.saveGroups({ [s.id]: group }, group ? `${s.studentName} est dans ${group}.` : `${s.studentName} n’a plus de groupe.`);
+    }
+  }
+
+  /** Puts the students in two groups by name: the first half in « Groupe 1 », the rest in « Groupe 2 ». */
+  protected async splitInTwo(): Promise<void> {
+    const list = [...this.students()].sort((a, b) => a.studentName.localeCompare(b.studentName, 'fr'));
+    const half = Math.ceil(list.length / 2);
+    const ok = await this.confirm.ask({
+      title: 'Répartir en 2 groupes',
+      message: `Les ${list.length} étudiants, par ordre alphabétique : les ${half} premiers dans « Groupe 1 », les ${list.length - half} autres dans « Groupe 2 ». Les groupes actuels sont remplacés ; vous pourrez changer un étudiant de groupe ensuite.`,
+      confirmLabel: 'Répartir',
+    });
+    if (ok) {
+      const groups = Object.fromEntries(list.map((s, i) => [s.id, i < half ? 'Groupe 1' : 'Groupe 2']));
+      this.saveGroups(groups, `Classe répartie : ${half} en Groupe 1, ${list.length - half} en Groupe 2.`);
+    }
+  }
+
+  protected startExport(group: string): void {
+    this.exportGroup = group || '-';
+    this.exportOpen.set(true);
+  }
+
+  /** The list of the class, or of one group, or every group in its own tab, as Excel or CSV. */
+  protected exportList(classCode: string): void {
+    const header = ['N°', 'Étudiant', 'Matricule', 'N° pièce d’identité', 'Groupe'];
+    const sorted = [...this.students()].sort((a, b) => a.studentName.localeCompare(b.studentName, 'fr'));
+    const rowsOf = (list: EnrollmentRow[]) =>
+      list.map((s, i) => [i + 1, s.studentName, s.matricule, s.idNumber ?? '', s.groupCode ?? '']);
+    const pick = this.exportGroup;
+    const slug = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9-]+/g, '-');
+    if (pick === '**') {
+      downloadXlsx(`${classCode}-groupes.xlsx`,
+        this.groups().map((g) => ({ name: g.code || 'Sans groupe', header, rows: rowsOf(sorted.filter((s) => (s.groupCode ?? '') === g.code)) })));
+    } else {
+      const list = pick === '*' ? sorted : sorted.filter((s) => (s.groupCode || '-') === pick);
+      const label = pick === '*' ? '' : pick === '-' ? '-sans-groupe' : '-' + slug(pick);
+      const name = `${classCode}${label}`;
+      if (this.exportFormat === 'csv') {
+        const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+        downloadCsv(`${name}.csv`, [header, ...rowsOf(list)].map((r) => r.map(cell).join(';')).join('\r\n'));
+      } else {
+        downloadXlsx(`${name}.xlsx`, [{ name: pick === '*' ? classCode : pick === '-' ? 'Sans groupe' : pick, header, rows: rowsOf(list) }]);
+      }
+    }
+    this.exportOpen.set(false);
+  }
+
+  private saveGroups(groups: Record<string, string>, done: string): void {
+    const c = this.schoolClass();
+    if (!c) {
+      return;
+    }
+    this.busy.set(true);
+    this.api.put(`/scolarite/school-classes/${c.id}/groups`, { groups }).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.notice.set(done);
+        this.load<EnrollmentRow[]>('/scolarite/enrollments', this.enrollments, { academicYearId: c.academicYearId });
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.error.set(errorMessage(e));
+      },
+    });
+  }
+
   ngOnInit(): void {
     this.api.get<SchoolClass>(`/parametrage/school-classes/${this.id()}`).subscribe({
       next: (c) => {
@@ -216,6 +293,10 @@ export class ClassDetailPage implements OnInit {
         this.resetForm(c);
         if (this.session.can('Enrollment', 'READ')) {
           this.load<EnrollmentRow[]>('/scolarite/enrollments', this.enrollments, { academicYearId: c.academicYearId });
+        }
+        // The class follows the study plans of its own year.
+        if (this.session.can('StudyPlan', 'READ')) {
+          this.load<Plan[]>('/pedagogie/study-plans', this.plans, { academicYearId: c.academicYearId });
         }
       },
       error: (e) => this.error.set(errorMessage(e)),
@@ -228,9 +309,6 @@ export class ClassDetailPage implements OnInit {
       this.load<Teacher[]>('/pedagogie/teachers', this.teachers);
     }
     this.loadAssignments();
-    if (this.session.can('StudyPlan', 'READ')) {
-      this.load<Plan[]>('/pedagogie/study-plans', this.plans);
-    }
   }
 
   protected toggleSemester(semester: number): void {

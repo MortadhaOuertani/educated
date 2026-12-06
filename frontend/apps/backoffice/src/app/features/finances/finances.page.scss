@@ -1,0 +1,208 @@
+// Compte d'un apprenant: the search with suggestions, who the student is, the sums, then the plan and the lists.
+
+.fin-find {
+  padding: 4px 0;
+
+  &.fin-find-compact {
+    padding: 0;
+  }
+}
+
+.fin-search {
+  position: relative;
+  max-width: 40rem;
+  margin-inline: auto;
+
+  .fin-find-compact & {
+    max-width: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+}
+
+.fin-searching {
+  position: absolute;
+  inset-inline-end: 12px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--edu-border);
+  border-block-start-color: var(--edu-primary);
+  border-radius: 50%;
+  animation: fin-spin 0.7s linear infinite;
+}
+
+@keyframes fin-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fin-searching {
+    animation: none;
+  }
+}
+
+.fin-sugg-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fin-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: var(--edu-primary-soft);
+  color: var(--edu-link);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.fin-avatar-lg {
+  width: 52px;
+  height: 52px;
+  font-size: 18px;
+}
+
+.fin-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 20px;
+  padding: 18px 20px;
+
+  h2 {
+    margin: 0 0 6px;
+  }
+}
+
+.fin-who-text {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+.fin-ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 0;
+
+  div {
+    display: flex;
+    gap: 6px;
+  }
+
+  dt {
+    color: var(--edu-muted);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.fin-who-actions,
+.fin-plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fin-sums {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 1px;
+  margin: 0 0 1rem;
+  border: 1px solid var(--edu-border);
+  background: var(--edu-border);
+
+  div {
+    padding: 14px 16px;
+    background: var(--edu-surface);
+  }
+
+  dt {
+    color: var(--edu-muted);
+    font-size: var(--edu-text-xs);
+  }
+
+  dd {
+    margin: 4px 0 0;
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+}
+
+.fin-sub {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+  font-weight: 400;
+}
+
+.fin-good {
+  color: var(--edu-success);
+}
+
+.fin-bad {
+  color: var(--edu-danger);
+}
+
+.fin-plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+}
+
+.fin-plan-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+
+.fin-label {
+  margin-inline-end: 6px;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-xs);
+}
+
+.fin-hint {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+}
+
+.fin-preview {
+  display: block;
+  padding-block: 8px;
+  font-size: 1.125rem;
+}
+
+// The name of a student in the list opens their account.
+.fin-row-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover strong {
+    color: var(--edu-link);
+    text-decoration: underline;
+  }
+}

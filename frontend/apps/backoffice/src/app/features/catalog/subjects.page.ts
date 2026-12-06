@@ -1,25 +1,17 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService, SessionService, errorMessage } from '@edu/core';
-import {
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  ModalComponent,
-  applyFilters,
-  optionsOf,
-  RowAction,
-  RowActionsComponent,
-  EmptyStateComponent,
-} from '@edu/ui';
+import { FilterBarComponent, FilterField, FilterValues, IconComponent, ModalComponent, applyFilters, optionsOf, RowAction, RowActionsComponent, EmptyStateComponent, toastSignal } from '@edu/ui';
 import { LineRowComponent } from '../../shared/line-row.component';
 import { RecordActions } from '../../shared/record-actions.service';
-import { SUBJECT_NATURE, Subject } from './catalog.model';
+import { Subject } from './catalog.model';
 
 const YES_NO = { true: 'Oui', false: 'Non' };
 
-/** Matières: the subjects that units are made of, with their report-card label, nature and usual hours. */
+/**
+ * Matières: the subjects that units are made of, with their report-card label. Nature, coefficient, credits and hours
+ * are not set here: they differ from one level to another, so the study plan holds them (editing keeps stored ones).
+ */
 @Component({
   selector: 'edu-subjects-page',
   imports: [
@@ -38,32 +30,18 @@ export class SubjectsPage {
   protected readonly act = inject(RecordActions);
   private readonly api = inject(ApiService);
 
-  protected readonly natures = SUBJECT_NATURE;
-  protected readonly natureKeys = Object.keys(SUBJECT_NATURE);
   protected readonly subjects = signal<Subject[] | null>(null);
   protected readonly filters = signal<FilterValues>({});
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
   protected readonly fields: FilterField[] = [
     { key: 'code', label: 'Code' },
     { key: 'name.fr', label: 'Libellé matière' },
     { key: 'reportLabel', label: 'Libellé bulletin' },
     { key: 'name.ar', label: 'Deuxième langue' },
-    { key: 'nature', label: 'Nature', type: 'select', options: optionsOf(SUBJECT_NATURE) },
-    { key: 'defaultCoefficient', label: 'Coefficient' },
-    { key: 'defaultHours', label: 'Nb. heures' },
     { key: 'active', label: 'Active', type: 'select', options: optionsOf(YES_NO) },
   ];
   protected readonly shown = computed(() => applyFilters(this.subjects() ?? [], this.fields, this.filters()));
-
-  protected cells(s: Subject): [string, string | number | null | undefined][] {
-    return [
-      ['Nature', s.nature ? (SUBJECT_NATURE[s.nature] ?? s.nature) : null],
-      ['Coef.', s.defaultCoefficient],
-      ['Crédits', s.defaultCredits],
-      ['Nb. heures', s.defaultHours],
-    ];
-  }
 
   protected readonly editing = signal<'new' | Subject | null>(null);
   protected form = emptyForm();

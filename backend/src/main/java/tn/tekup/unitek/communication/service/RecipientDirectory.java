@@ -86,6 +86,25 @@ public class RecipientDirectory {
         return new Catalogue(me);
     }
 
+    /**
+     * The targets that reach this student, without building the whole catalogue: everyone, their class, its
+     * spécialité and niveau, and themselves. Like the catalogue, a student in no class of the current year has none.
+     */
+    public Set<String> targetsReachingStudent(UUID studentId) {
+        var year = parametrage.currentAcademicYear().orElse(null);
+        UUID classId = students.currentClassId(studentId).orElse(null);
+        if (year == null || classId == null) {
+            return Set.of();
+        }
+        Set<String> keys = new LinkedHashSet<>(List.of("etu:all", "etu:" + studentId, "etu:cls:" + classId));
+        parametrage.schoolClassesOf(year.id()).stream().filter(c -> c.id().equals(classId)).findFirst()
+                .map(SchoolClassInfo::studyLevelId).ifPresent(levelId -> {
+                    keys.add("etu:lvl:" + levelId);
+                    parametrage.studyLevelCode(levelId).ifPresent(code -> keys.add("etu:yr:" + yearOf(code)));
+                });
+        return keys;
+    }
+
     /** "adm", "ens" or "etu": the kind of person behind an account. */
     public String roleOf(UUID userId) {
         return accounts.findAccount(userId).map(a -> roleOf(a.personType())).orElse("adm");

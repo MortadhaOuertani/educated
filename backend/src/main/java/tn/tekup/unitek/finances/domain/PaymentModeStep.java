@@ -21,6 +21,11 @@ public class PaymentModeStep extends TenantEntity {
     @JoinColumn(name = "payment_mode_id")
     private PaymentMode paymentMode;
 
+    /** The tranche this step applies to (its dates); the due fields below are copied from it. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "period_id")
+    private PaymentPeriod period;
+
     @Column(nullable = false)
     private int position;
 
@@ -92,5 +97,13 @@ public class PaymentModeStep extends TenantEntity {
 
     public void setMonthsAfterGraduation(Integer monthsAfterGraduation) {
         this.monthsAfterGraduation = monthsAfterGraduation;
+    }
+
+    public PaymentPeriod getPeriod() {
+        return period;
+    }
+
+    public void setPeriod(PaymentPeriod period) {
+        this.period = period;
     }
 }

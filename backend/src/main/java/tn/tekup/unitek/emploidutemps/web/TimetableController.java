@@ -32,6 +32,8 @@ import org.springframework.web.bind.annotation.RestController;
 import tn.tekup.unitek.emploidutemps.domain.SessionOccurrence;
 import tn.tekup.unitek.emploidutemps.domain.Timetable;
 import tn.tekup.unitek.shared.web.BusinessRuleException;
+import tn.tekup.unitek.shared.security.CurrentUserProvider;
+import org.springframework.security.access.AccessDeniedException;
 import tn.tekup.unitek.emploidutemps.domain.TimeSlotTemplate;
 import tn.tekup.unitek.emploidutemps.domain.TimeSlotType;
 import tn.tekup.unitek.emploidutemps.domain.WeekPattern;
@@ -108,10 +110,29 @@ class TimetableController {
 
     private final TimetableService timetables;
     private final SessionViews views;
+    private final CurrentUserProvider currentUser;
 
-    TimetableController(TimetableService timetables, SessionViews views) {
+    TimetableController(TimetableService timetables, SessionViews views, CurrentUserProvider currentUser) {
         this.timetables = timetables;
         this.views = views;
+        this.currentUser = currentUser;
+    }
+
+    record DeletedDto(int sessions) {
+    }
+
+    /**
+     * Super admin only: deletes a timetable whatever its state, with every session it produced (past ones too) and
+     * what the other modules kept on them. The ordinary delete (archive) stays for drafts that never ran.
+     */
+    @PostMapping("/timetables/{id}/delete-everything")
+    @PreAuthorize("@perm.can('Timetable', 'DELETE')")
+    @Transactional
+    DeletedDto deleteEverything(@PathVariable UUID id) {
+        if (!currentUser.require().administrative()) {
+            throw new AccessDeniedException("Réservé au super administrateur.");
+        }
+        return new DeletedDto(timetables.deleteEverything(id));
     }
 
     @GetMapping("/time-slots")

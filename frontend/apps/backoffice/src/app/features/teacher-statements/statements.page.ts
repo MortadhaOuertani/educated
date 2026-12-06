@@ -13,7 +13,7 @@ import {
   semesterMonths,
   shiftMonth,
 } from '@edu/core';
-import { ModalComponent } from '@edu/ui';
+import { ComboboxComponent, ModalComponent, toastSignal } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
 import {
   FEE_KEYS,
@@ -71,7 +71,7 @@ const ICON = {
  */
 @Component({
   selector: 'edu-statements-page',
-  imports: [RouterLink, ModalComponent],
+  imports: [ComboboxComponent, RouterLink, ModalComponent],
   templateUrl: './statements.page.html',
 })
 export class StatementsPage {
@@ -91,13 +91,15 @@ export class StatementsPage {
 
   private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
   /** The month shown (its semester with it), or the whole semester when {@link all} is on. */
+  /** The filters other than the search show once « Filtres » is pressed. */
+  protected readonly filtersOpen = signal(false);
   protected readonly month = signal(this.query.get('mois') ?? this.thisMonth);
   protected readonly all = signal(this.query.get('tout') === '1');
 
   /** The états of the semester's started months, by month ("2026-11"); null while loading. */
   protected readonly byMonth = signal<Record<string, StatementSummary[]> | null>(null);
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
   protected readonly busy = signal(false);
   protected readonly confirmAll = signal(false);
 

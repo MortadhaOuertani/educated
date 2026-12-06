@@ -27,25 +27,20 @@
   </header>
 }
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-@if (notice()) {
-  <p class="edu-success" role="status">{{ notice() }}</p>
-}
-
 @if (schoolClass()) {
   <section class="list-panel" aria-label="Informations de la classe">
-    <div class="panel-body">
-      <dl class="record-facts">
+    <div class="panel-body cd-body">
+      <h2 class="cd-title">Rattachement</h2>
+      <div class="form cd-grid">
         @for (f of facts(); track f.label) {
-          <div>
-            <dt>{{ f.label }}</dt>
-            <dd>{{ f.value }}</dd>
+          <div class="field">
+            <label [for]="'cd-' + f.key">{{ f.label }}</label>
+            <input [id]="'cd-' + f.key" [value]="f.value" readonly [title]="f.value" />
           </div>
         }
-      </dl>
-      <form id="class-form" class="form" (ngSubmit)="save()">
+      </div>
+      <h2 class="cd-title">Classe</h2>
+      <form id="class-form" class="form cd-grid" (ngSubmit)="save()">
         <fieldset class="fieldset-contents" [disabled]="!session.can('SchoolClass', 'WRITE')">
           <div class="field">
             <label for="class-name">Classe</label><input id="class-name" name="name" [(ngModel)]="form.name" />
@@ -132,7 +127,16 @@
           [card]="studentCard"
           [views]="['table']"
         >
-          <edu-filter-bar [fields]="studentFields" [(values)]="studentFilters" placeholder="Rechercher un étudiant" />
+          <edu-filter-bar [fields]="studentFields()" [(values)]="studentFilters" placeholder="Rechercher un étudiant">
+            @if (canGroup) {
+              <button type="button" class="btn btn-secondary btn-sm" (click)="splitInTwo()" [disabled]="students().length < 2 || busy()">
+                <edu-icon name="users" /> Répartir en 2 groupes
+              </button>
+            }
+            <button type="button" class="btn btn-sm" (click)="exportOpen.set(true)" [disabled]="students().length === 0">
+              <edu-icon name="download" /> Exporter
+            </button>
+          </edu-filter-bar>
           <div class="table-scroll" recordTable>
             <table class="data">
               <thead>
@@ -162,7 +166,22 @@
                     </td>
                     <td>{{ s.matricule }}</td>
                     <td>{{ s.idNumber || '—' }}</td>
-                    <td>{{ s.groupCode || '—' }}</td>
+                    <td class="cd-group-cell">
+                      @if (canGroup) {
+                        <edu-combobox
+                          [ariaLabel]="'Groupe de ' + s.studentName"
+                          [value]="s.groupCode ?? ''"
+                          (valueChange)="setGroup(s, $event)"
+                        >
+                          <option value="">Sans groupe</option>
+                          @for (g of groupChoices(); track g) {
+                            <option [value]="g">{{ g }}</option>
+                          }
+                        </edu-combobox>
+                      } @else {
+                        {{ s.groupCode || '—' }}
+                      }
+                    </td>
                     <td class="row-actions-cell">
                       <edu-row-actions [actions]="studentActions(s)" [of]="s.studentName" />
                     </td>
@@ -274,6 +293,7 @@
                 <th scope="col" class="num">#</th>
                 <th scope="col">Groupe</th>
                 <th scope="col" class="num">Nombre d'étudiants</th>
+                <th scope="col" class="row-actions-cell">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -284,10 +304,15 @@
                     <strong>{{ g.code || 'Sans groupe' }}</strong>
                   </td>
                   <td class="num">{{ g.count }}</td>
+                  <td class="row-actions-cell">
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="startExport(g.code)">
+                      <edu-icon name="download" /> Exporter
+                    </button>
+                  </td>
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="3" class="list-empty"><edu-empty-state icon="users" title="Aucun groupe" /></td>
+                  <td colspan="4" class="list-empty"><edu-empty-state icon="users" title="Aucun groupe" /></td>
                 </tr>
               }
             </tbody>
@@ -310,4 +335,34 @@
     [startWith]="boardStart()"
     (changed)="loadAssignments()"
   />
+}
+
+@if (schoolClass(); as c) {
+  <edu-modal icon="download" title="Exporter la liste" [open]="exportOpen()" (openChange)="!$event && exportOpen.set(false)">
+    <form id="export-form" class="form" (ngSubmit)="exportList(c.code)">
+      <div class="field field-wide">
+        <label for="cd-export-group">Étudiants</label>
+        <edu-combobox inputId="cd-export-group" name="group" [(ngModel)]="exportGroup">
+          <option value="*">Toute la classe ({{ students().length }})</option>
+          @if (groups().length > 1) {
+            <option value="**">Un onglet par groupe (Excel)</option>
+          }
+          @for (g of groups(); track g.code) {
+            <option [value]="g.code || '-'">{{ g.code || 'Sans groupe' }} ({{ g.count }})</option>
+          }
+        </edu-combobox>
+      </div>
+      <fieldset class="field field-wide cd-formats">
+        <legend>Format</legend>
+        <label class="choice"><input type="radio" name="format" value="xlsx" [(ngModel)]="exportFormat" /> Excel (.xlsx)</label>
+        <label class="choice">
+          <input type="radio" name="format" value="csv" [(ngModel)]="exportFormat" [disabled]="exportGroup === '**'" /> CSV
+        </label>
+      </fieldset>
+    </form>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="exportOpen.set(false)">Annuler</button>
+      <button type="submit" class="btn" form="export-form"><edu-icon name="download" /> Télécharger</button>
+    </div>
+  </edu-modal>
 }

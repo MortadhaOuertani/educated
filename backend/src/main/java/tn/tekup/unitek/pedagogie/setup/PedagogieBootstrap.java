@@ -126,7 +126,7 @@ class PedagogieBootstrap implements ApplicationRunner {
                 new AssessmentData(AssessmentType.EXAM, new BigDecimal("60"), null),
                 new AssessmentData(AssessmentType.TEST, new BigDecimal("40"), null));
         StudyPlan plan = catalog.createStudyPlan(new StudyPlanData("DEMO-" + schoolClass.code() + "-S1", null,
-                schoolClass.studyLevelId(), 1, List.of(new UnitData("UE-GL", LocalizedText.of("Génie logiciel"),
+                schoolClass.studyLevelId(), 1, schoolClass.academicYearId(), List.of(new UnitData("UE-GL", LocalizedText.of("Génie logiciel"),
                         new BigDecimal("3.5"), 7, List.of(
                                 new PlanSubjectData(architecture.getId(), null, null, 21, 0, 0, 0, examAndTest),
                                 new PlanSubjectData(jee.getId(), null, null, 0, 0, 21, 0, examAndTest))))));

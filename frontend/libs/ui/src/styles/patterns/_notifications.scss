@@ -1,0 +1,242 @@
+// Notifications page: a header with the unread count and the actions, a Toutes / Non lues switch, then the
+// notifications under day headings. Unread ones carry a blue dot (click to mark read) and a tinted ground.
+
+.nt {
+  max-width: 52rem;
+}
+
+.nt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block-end: 1.25rem;
+
+  h1 {
+    margin: 0;
+  }
+
+  p {
+    margin: 0.3rem 0 0;
+    color: var(--edu-muted);
+  }
+}
+
+.nt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.nt-muted {
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+}
+
+.nt-settings {
+  margin-block-end: 1.25rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--edu-border);
+  border-radius: 14px;
+  background: var(--edu-surface);
+
+  h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
+}
+
+.nt-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+
+.nt-check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--edu-border);
+  border-radius: 10px;
+  font-size: var(--edu-text-sm);
+  cursor: pointer;
+
+  &:has(input:checked) {
+    border-color: var(--edu-primary);
+  }
+
+  .nt-icon {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+}
+
+.nt-filter {
+  display: inline-flex;
+  margin-block-end: 1rem;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--edu-surface-hover);
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0.4rem 0.9rem;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--edu-muted);
+    font: inherit;
+    font-size: var(--edu-text-sm);
+    font-weight: 600;
+    cursor: pointer;
+
+    &.on {
+      background: var(--edu-surface);
+      color: var(--edu-text);
+      box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+    }
+  }
+}
+
+.nt-badge {
+  min-width: 1.25rem;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--edu-primary);
+  color: var(--edu-primary-text);
+  font-size: 11px;
+  line-height: 1.25rem;
+  text-align: center;
+}
+
+.nt-group + .nt-group {
+  margin-top: 1.25rem;
+}
+
+.nt-day {
+  margin: 0 0 0.5rem;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+  font-weight: 600;
+}
+
+.nt-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--edu-border);
+  border-radius: 14px;
+  background: var(--edu-surface);
+  list-style: none;
+}
+
+.nt-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.9rem;
+  padding: 0.95rem 1.1rem;
+
+  & + & {
+    border-top: 1px solid var(--edu-border);
+  }
+
+  &.unread {
+    background: color-mix(in oklch, var(--edu-primary-soft) 55%, var(--edu-surface));
+  }
+}
+
+.nt-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 10px;
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+
+  edu-icon {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+}
+
+.nt-icon-lg {
+  width: 3rem;
+  height: 3rem;
+}
+
+.nt-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  p {
+    margin: 2px 0 0;
+    color: var(--edu-muted);
+    font-size: var(--edu-text-sm);
+  }
+}
+
+.nt-meta {
+  color: var(--edu-muted);
+  font-size: 12px;
+}
+
+.nt-title {
+  color: var(--edu-text);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+a.nt-title:hover {
+  color: var(--edu-primary);
+  text-decoration: underline;
+}
+
+.nt-read {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--edu-surface-hover);
+  }
+}
+
+.nt-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--edu-primary);
+}
+
+.nt-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 3rem 1rem;
+  border: 1px dashed var(--edu-border);
+  border-radius: 14px;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+  text-align: center;
+
+  strong {
+    color: var(--edu-text);
+  }
+}

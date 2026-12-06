@@ -15,6 +15,10 @@ public interface StudentRepository extends JpaRepository<Student, UUID>, JpaSpec
 
     boolean existsByPerson_NationalIdNumber(String number);
 
+    boolean existsByPerson_EmailIgnoreCase(String email);
+
+    boolean existsByPerson_EmailIgnoreCaseAndIdNot(String email, java.util.UUID id);
+
     boolean existsByPerson_PassportNumber(String number);
 
     /** The highest matricule with this prefix, archived students included (their matricule stays theirs). */

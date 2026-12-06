@@ -1,68 +1,81 @@
-<h1>Mes cours</h1>
+<header class="st-head">
+  <div>
+    <h1>Mes cours</h1>
+    <p>Vos matières de l’année, les supports publiés par vos enseignants et les devoirs à rendre.</p>
+  </div>
+</header>
 @if (error()) {
-  <p class="edu-error">{{ error() }}</p>
+  <p class="edu-error" role="alert">{{ error() }}</p>
 }
-<h2>Matières</h2>
-<table class="data">
-  <thead>
-    <tr>
-      <th>Matière</th>
-      <th>Type</th>
-      <th>Heures</th>
-      <th>Enseignant</th>
-    </tr>
-  </thead>
-  <tbody>
+
+<section class="co-section" aria-labelledby="co-subjects">
+  <h2 id="co-subjects" class="co-title">Matières <span class="st-count">{{ subjects().length }}</span></h2>
+  <ul class="co-subjects">
     @for (s of subjects(); track s.id) {
-      <tr>
-        <td>
-          {{ s.subjectName.fr }}
-          <span class="edu-muted">{{ s.subjectCode }}</span>
-        </td>
-        <td>{{ sessionTypes[s.sessionType] ?? s.sessionType }}</td>
-        <td>{{ s.plannedHours }}</td>
-        <td>{{ s.teacherName ?? '—' }}</td>
-      </tr>
+      <li class="co-subject">
+        <span class="co-type">{{ sessionTypes[s.sessionType] ?? s.sessionType }}</span>
+        <strong>{{ s.subjectName.fr }}</strong>
+        <span class="edu-muted">{{ s.subjectCode }}</span>
+        <span class="co-meta">
+          <span><edu-icon name="user" />{{ s.teacherName ?? 'Enseignant à venir' }}</span>
+          @if (s.plannedHours) {
+            <span><edu-icon name="clock" />{{ s.plannedHours }} h</span>
+          }
+        </span>
+      </li>
+    } @empty {
+      <li class="st-panel st-empty co-wide"><edu-icon name="book" /><strong>Aucune matière pour le moment</strong></li>
     }
-  </tbody>
-</table>
+  </ul>
+</section>
 
-<h2>Supports de cours</h2>
-@if (materials().length === 0) {
-  <p class="edu-muted">Aucun support publié.</p>
-}
-<table class="data">
-  <tbody>
-    @for (m of materials(); track m.id) {
-      <tr>
-        <td>
-          <strong>{{ m.title }}</strong>
-          <div class="edu-muted">{{ m.subjectName.fr }} · {{ m.materialType }}</div>
-        </td>
-        <td>{{ m.publishedAt | date: 'dd/MM/yyyy' }}</td>
-        <td>
-          <button type="button" class="btn btn-secondary" (click)="download(m)">Télécharger</button>
-        </td>
-      </tr>
-    }
-  </tbody>
-</table>
+<div class="st-grid co-grid">
+  <section class="st-panel st-panel-flush" aria-labelledby="co-materials">
+    <div class="st-panel-head">
+      <h2 id="co-materials">Supports de cours <span class="st-count">{{ materials().length }}</span></h2>
+    </div>
+    <ul class="st-rows">
+      @for (m of materials(); track m.id) {
+        <li class="st-row">
+          <span class="st-icon"><edu-icon name="file" /></span>
+          <span class="st-row-main">
+            <strong>{{ m.title }}</strong>
+            <span>{{ m.subjectName.fr }} · {{ m.materialType }}{{ m.publishedAt ? ' · ' + (m.publishedAt | date: 'd MMM') : '' }}</span>
+          </span>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="download(m)" [attr.aria-label]="'Télécharger ' + m.title">
+            <edu-icon name="download" />Télécharger
+          </button>
+        </li>
+      } @empty {
+        <li class="st-empty"><edu-icon name="file" /><strong>Aucun support publié</strong><span>Vos enseignants les déposeront ici.</span></li>
+      }
+    </ul>
+  </section>
 
-<h2>Devoirs</h2>
-@if (homework().length === 0) {
-  <p class="edu-muted">Aucun devoir.</p>
-}
-<table class="data">
-  <tbody>
-    @for (h of homework(); track h.id) {
-      <tr>
-        <td>
-          <strong>{{ h.title }}</strong>
-          <div class="edu-muted">{{ h.subjectName.fr }}</div>
-          <div>{{ h.description }}</div>
-        </td>
-        <td>Pour le {{ h.dueDate | date: 'dd/MM/yyyy' }}</td>
-      </tr>
-    }
-  </tbody>
-</table>
+  <section class="st-panel st-panel-flush" aria-labelledby="co-homework">
+    <div class="st-panel-head">
+      <h2 id="co-homework">Devoirs <span class="st-count">{{ homework().length }}</span></h2>
+    </div>
+    <ul class="st-rows">
+      @for (h of homework(); track h.id) {
+        <li class="st-row co-hw">
+          @if (h.dueDate) {
+            <span class="st-date"><strong>{{ h.dueDate | date: 'd' }}</strong><span>{{ h.dueDate | date: 'MMM' }}</span></span>
+          } @else {
+            <span class="st-icon"><edu-icon name="clipboard" /></span>
+          }
+          <span class="st-row-main">
+            <strong>{{ h.title }}</strong>
+            <span>{{ h.subjectName.fr }}</span>
+            @if (h.description) {
+              <p>{{ h.description }}</p>
+            }
+          </span>
+          <span></span>
+        </li>
+      } @empty {
+        <li class="st-empty"><edu-icon name="clipboard" /><strong>Aucun devoir</strong><span>Rien à rendre pour l’instant.</span></li>
+      }
+    </ul>
+  </section>
+</div>

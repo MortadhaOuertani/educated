@@ -40,10 +40,6 @@
   }
 </div>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-
 <div class="control-tiles" role="tablist" aria-label="À corriger">
   @for (t of tiles; track t.view) {
     <button
@@ -159,6 +155,7 @@
       <table class="data">
         <thead>
           <tr>
+            <th scope="col" class="num">#</th>
             <th scope="col">Date</th>
             <th scope="col">Horaire</th>
             <th scope="col">Classe</th>
@@ -170,6 +167,7 @@
         <tbody>
           @for (s of sessionsOfView(); track s.id) {
             <tr>
+              <td class="num tnum">{{ $any(s).recordNumber ?? $any(s).code ?? $index + 1 }}</td>
               <td>{{ s.date | date: 'EEE d MMM' }}</td>
               <td class="time">{{ time(s.startTime) }} – {{ time(s.endTime) }}</td>
               <td>{{ s.classCode }}</td>
@@ -191,7 +189,7 @@
             </tr>
           } @empty {
             <tr>
-              <td colspan="6" class="list-empty">
+              <td colspan="7" class="list-empty">
                 <edu-empty-state icon="approve" title="Aucune séance à corriger" />
               </td>
             </tr>

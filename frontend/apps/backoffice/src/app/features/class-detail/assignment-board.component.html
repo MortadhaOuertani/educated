@@ -32,6 +32,7 @@
         [value]="subjectCode()"
         (valueChange)="subjectCode.set($event)"
         allLabel="Toutes"
+        [suggestOnType]="true"
       />
     </div>
     <div class="tt-field">
@@ -51,6 +52,7 @@
         [value]="teacherId()"
         (valueChange)="teacherId.set($event)"
         allLabel="Tous"
+        [suggestOnType]="true"
       />
     </div>
     <div class="tt-field">

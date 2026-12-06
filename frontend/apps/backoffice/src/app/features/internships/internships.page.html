@@ -1,188 +1,379 @@
 <header class="page-head">
   <div class="page-head-text">
     <h1>
-      Stages
-      @if (internships(); as list) {
+      {{ title }}
+      @if (tab() === 'requests' && internships(); as list) {
         <span class="page-count">{{ list.length }}</span>
       }
     </h1>
   </div>
+  <div class="page-actions">
+    @if (tab() === 'campaigns' && canCreate) {
+      <button type="button" class="btn" (click)="openCampaign()"><edu-icon name="plus" />Nouvelle session</button>
+    }
+    @if (tab() === 'natures' && session.can('InternshipNature', 'CREATE')) {
+      <button type="button" class="btn" (click)="openNature()"><edu-icon name="plus" />Nouveau type</button>
+    }
+  </div>
 </header>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-
-<section class="list-panel" aria-label="Liste des stages">
-  <edu-record-views
-    name="stages"
-    emptyText="Aucun stage"
-    emptyIcon="briefcase"
-    [loading]="!internships()"
-    [rows]="shown()"
-    [card]="card"
-    [views]="['table']"
-  >
-    <edu-filter-bar [fields]="filterFields" [(values)]="filters" placeholder="Rechercher un stage">
-      <label class="filter-inline" for="internships-status">
-        Statut
-        <select id="internships-status" [value]="status" (change)="show($any($event.target).value)">
-          @for (tab of tabs; track tab.value) {
-            <option [value]="tab.value">{{ tab.label }}</option>
-          }
-        </select>
-      </label>
+@if (tab() === 'requests') {
+  <section class="list-panel" aria-label="Demandes de stage">
+    <edu-filter-bar [fields]="filterFields()" [(values)]="filters" placeholder="Rechercher un apprenant, un sujet, une référence…">
       @if (internships()) {
         <span class="filter-result">{{ shown().length }} sur {{ internships()?.length }}</span>
       }
     </edu-filter-bar>
 
-    <div class="table-scroll" recordTable>
+    <div class="ip-bulk" role="toolbar" aria-label="Actions sur les demandes">
+      <span class="ip-bulk-count">
+        @if (selected().size) {
+          <strong>{{ selected().size }}</strong> sélectionnée{{ selected().size > 1 ? 's' : '' }}
+          <button type="button" class="btn btn-ghost btn-sm" (click)="clearSelection()">Désélectionner</button>
+        } @else {
+          Cochez des demandes pour les affecter ou les exporter.
+        }
+      </span>
+      <span class="ip-bulk-actions">
+        @if (canWrite) {
+          <button type="button" class="btn btn-sm" [disabled]="!selected().size" (click)="startAssign(selectedRows())">
+            <edu-icon name="users" />Affecter / répartir
+          </button>
+        }
+        <button type="button" class="btn btn-secondary btn-sm" (click)="dialog.set('export')" [disabled]="!shown().length">
+          <edu-icon name="download" />Exporter
+        </button>
+      </span>
+    </div>
+
+    <div class="table-scroll">
       <table class="data">
         <thead>
           <tr>
+            <th scope="col" class="ip-check">
+              <input type="checkbox" aria-label="Tout sélectionner" [checked]="allChecked()" (change)="toggleAll()" />
+            </th>
             <th scope="col">Apprenant</th>
-            <th scope="col">Sujet</th>
+            <th scope="col">Stage</th>
             <th scope="col" class="hide-phone">Période</th>
+            <th scope="col" class="hide-phone">Encadrement</th>
             <th scope="col">Statut</th>
             <th scope="col" class="row-actions-cell">Actions</th>
           </tr>
         </thead>
         <tbody>
-          @if (internships(); as list) {
+          @if (internships()) {
             @for (i of shown(); track i.id) {
-              <tr>
+              <tr [class.row-selected]="selected().has(i.id)">
+                <td class="ip-check">
+                  <input type="checkbox" [attr.aria-label]="'Sélectionner ' + (i.studentName ?? i.referenceNumber)" [checked]="selected().has(i.id)" (change)="toggle(i.id)" />
+                </td>
                 <td>
                   <span class="cell-person">
-                    <span class="initials {{ tone(i.id) }}" aria-hidden="true">{{
-                      initials(i.studentName ?? '')
-                    }}</span>
+                    <span class="initials {{ tone(i.id) }}" aria-hidden="true">{{ initials(i.studentName ?? '') }}</span>
                     <span class="cell-person-text">
                       <span>{{ i.studentName ?? '—' }}</span>
-                      <span class="cell-person-detail">{{ i.matricule }}</span>
+                      <span class="cell-person-detail">{{ i.matricule }}{{ i.yearNumber ? ' · ' + yearLabel(i.yearNumber) : '' }}</span>
                     </span>
                   </span>
                 </td>
                 <td>
                   {{ i.title }}
-                  <div class="cell-person-detail">{{ i.companyName }} · {{ i.referenceNumber }}</div>
+                  <div class="cell-person-detail">{{ i.nature.fr ?? i.natureCode }} · {{ i.companyName }} · {{ i.referenceNumber }}</div>
                 </td>
+                <td class="hide-phone">{{ i.startDate | date: 'dd/MM/yy' }} → {{ i.endDate | date: 'dd/MM/yy' }}</td>
                 <td class="hide-phone">
-                  {{ i.startDate | date: 'dd/MM/yyyy' }} → {{ i.endDate | date: 'dd/MM/yyyy' }}
+                  @if (i.academicSupervisorName) {
+                    <div>{{ i.academicSupervisorName }}</div>
+                  }
+                  @if (i.followUpTeacherName) {
+                    <div class="cell-person-detail">Affectée à {{ i.followUpTeacherName }}</div>
+                  } @else if (i.status === 'PENDING_APPROVAL') {
+                    <div class="cell-person-detail">Non affectée</div>
+                  }
                 </td>
                 <td>
                   <span class="badge {{ tones[i.status] ?? '' }}">{{ statuses[i.status] ?? i.status }}</span>
-                  @if (i.academicSupervisorName) {
-                    <div class="cell-person-detail">{{ i.academicSupervisorName }}</div>
+                  @if (i.authorizationRequestedAt && i.status === 'APPROVED') {
+                    <div class="cell-person-detail">Autorisation demandée</div>
                   }
                 </td>
                 <td class="row-actions-cell">
-                  <ng-container *ngTemplateOutlet="stagesActions; context: { $implicit: i }" />
+                  <edu-row-actions [actions]="internshipActions(i)" [of]="i.studentName" />
                 </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="edu-muted ip-empty">Aucune demande ne correspond.</td>
               </tr>
             }
           } @else {
             @for (row of [1, 2, 3, 4, 5]; track row) {
               <tr class="skeleton-row" aria-hidden="true">
-                <td></td>
-                <td></td>
-                <td class="hide-phone"></td>
-                <td></td>
-                <td></td>
+                <td></td><td></td><td></td><td class="hide-phone"></td><td class="hide-phone"></td><td></td><td></td>
               </tr>
             }
           }
         </tbody>
       </table>
     </div>
-    <ng-template eduRecordActions let-i #stagesActions>
-      <edu-row-actions [actions]="internshipActions(i)" [of]="i.studentName" />
-    </ng-template>
-  </edu-record-views>
-</section>
-
-@if (session.can('InternshipNature', 'READ')) {
-  <section class="list-panel" aria-labelledby="natures-title">
-    <div class="panel-head">
-      <h2 id="natures-title">Natures de stage</h2>
-      @if (session.can('InternshipNature', 'CREATE')) {
-        <button type="button" class="btn btn-sm" (click)="openNature()">
-          <edu-icon name="plus" /> Nouvelle nature
-        </button>
-      }
-    </div>
-    <edu-record-views
-      name="natures-stage"
-      emptyText="Aucune nature de stage"
-      emptyIcon="briefcase"
-      [rows]="shownNatures()"
-      [card]="natureCard"
-      [views]="['ladder', 'table']"
-    >
-      <edu-filter-bar [fields]="natureFields" [(values)]="natureFilters" placeholder="Rechercher une nature" />
-      <div class="table-scroll" recordTable>
-        <table class="data">
-          <thead>
-            <tr>
-              <th scope="col">Nature</th>
-              <th scope="col">Soutenance</th>
-              <th scope="col" class="num">Durée minimale</th>
-              <th scope="col" class="row-actions-cell">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (n of shownNatures(); track n.id) {
-              <tr>
-                <td>
-                  {{ n.label.fr ?? n.code }} <code class="edu-muted">{{ n.code }}</code>
-                </td>
-                <td>{{ n.requiresDefense ? 'Oui' : 'Non' }}</td>
-                <td class="num">{{ n.minWeeks ? n.minWeeks + ' semaines' : '—' }}</td>
-                <td class="row-actions-cell">
-                  <ng-container *ngTemplateOutlet="naturesActions; context: { $implicit: n }" />
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      <ng-template eduRecordActions let-n #naturesActions>
-        <edu-row-actions [actions]="natureActions(n)" [of]="n.code" />
-      </ng-template>
-    </edu-record-views>
   </section>
 }
 
-<edu-modal icon="approve" title="Valider le stage" [(open)]="approveOpen">
+@if (tab() === 'campaigns') {
+  <section class="list-panel" aria-label="Sessions de demande">
+    <div class="table-scroll">
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col" class="num">#</th>
+            <th scope="col">Session</th>
+            <th scope="col">Niveau</th>
+            <th scope="col">Type de stage</th>
+            <th scope="col">Période</th>
+            <th scope="col" class="num">Demandes</th>
+            <th scope="col">État</th>
+            <th scope="col" class="row-actions-cell">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of campaigns(); track c.id) {
+            <tr>
+              <td class="num tnum">{{ c.recordNumber ?? $index + 1 }}</td>
+              <td>{{ c.name }}</td>
+              <td>{{ yearLabel(c.yearNumber) }}</td>
+              <td>{{ c.nature.fr ?? c.natureCode }}</td>
+              <td>{{ c.opensOn | date: 'dd/MM/yyyy' }} → {{ c.closesOn | date: 'dd/MM/yyyy' }}</td>
+              <td class="num tnum">{{ c.requests }}</td>
+              <td><span class="badge {{ campaignStates[c.state].badge }}">{{ campaignStates[c.state].label }}</span></td>
+              <td class="row-actions-cell"><edu-row-actions [actions]="campaignActions(c)" [of]="c.name" /></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="8" class="edu-muted ip-empty">Aucune session. Créez-en une pour que les étudiants déposent leurs demandes.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
+
+@if (tab() === 'natures') {
+  <section class="list-panel" aria-label="Types de stage">
+    <div class="table-scroll">
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Type de stage</th>
+            <th scope="col">Code</th>
+            <th scope="col" class="num">Durée minimale</th>
+            <th scope="col">Soutenance</th>
+            <th scope="col">Documents à déposer</th>
+            <th scope="col" class="row-actions-cell">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (n of natures(); track n.id) {
+            <tr>
+              <td>{{ n.label.fr ?? n.code }}</td>
+              <td><code class="edu-muted">{{ n.code }}</code></td>
+              <td class="num">{{ n.minWeeks ? n.minWeeks + ' semaines' : '—' }}</td>
+              <td>{{ n.requiresDefense ? 'Oui (note et mention)' : 'Non' }}</td>
+              <td>{{ requiredDocuments(n) }}</td>
+              <td class="row-actions-cell"><edu-row-actions [actions]="natureActions(n)" [of]="n.code" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
+
+<!-- Detail -->
+<edu-modal icon="eye" title="Demande de stage" [open]="isOpen('view')" (openChange)="close($event)">
   @if (current(); as i) {
-    <p>
-      <strong>{{ i.title }}</strong> · {{ i.studentName }} ({{ i.matricule }}), {{ i.companyName }}.
-    </p>
+    <dl class="ip-facts">
+      <div><dt>Apprenant</dt><dd>{{ i.studentName }} · {{ i.matricule }}</dd></div>
+      <div><dt>Niveau</dt><dd>{{ yearLabel(i.yearNumber) }}</dd></div>
+      <div><dt>Type</dt><dd>{{ i.nature.fr ?? i.natureCode }}</dd></div>
+      <div><dt>Session</dt><dd>{{ i.campaignName ?? '—' }}</dd></div>
+      <div class="ip-wide"><dt>Sujet</dt><dd>{{ i.title }}</dd></div>
+      @if (i.objectives) {
+        <div class="ip-wide"><dt>Objectifs</dt><dd>{{ i.objectives }}</dd></div>
+      }
+      <div><dt>Période</dt><dd>{{ i.startDate | date: 'dd/MM/yyyy' }} → {{ i.endDate | date: 'dd/MM/yyyy' }}</dd></div>
+      <div><dt>Entreprise</dt><dd>{{ i.companyName }}</dd></div>
+      <div>
+        <dt>Encadrant professionnel</dt>
+        <dd>
+          @if (i.supervisor; as s) {
+            {{ s.firstName }} {{ s.lastName }}{{ s.position ? ' · ' + s.position : '' }}
+            <div class="edu-muted">{{ s.email ?? '' }} {{ s.phone ?? '' }}</div>
+          } @else {
+            —
+          }
+        </dd>
+      </div>
+      <div><dt>Encadrant académique</dt><dd>{{ i.academicSupervisorName ?? '—' }}</dd></div>
+      <div><dt>Enseignant affecté</dt><dd>{{ i.followUpTeacherName ?? 'Non affectée' }}</dd></div>
+      <div><dt>Statut</dt><dd><span class="badge {{ tones[i.status] ?? '' }}">{{ statuses[i.status] ?? i.status }}</span></dd></div>
+      @if (i.refusalReason) {
+        <div class="ip-wide"><dt>Motif du refus</dt><dd>{{ i.refusalReason }}</dd></div>
+      }
+    </dl>
+    <h3 class="ip-sub">Documents</h3>
+    @if (missingOf(i); as missing) {
+      @if (i.status !== 'VALIDATED' && i.status !== 'REFUSED') {
+        <p class="edu-muted ip-missing"><edu-icon name="alert" /> Validation impossible tant que {{ missing }} manque.</p>
+      }
+    }
+    <ul class="ip-docs">
+      @for (row of documentsOf(i); track row.type) {
+        <li [class.ip-doc-missing]="row.required && !row.document" [class.ip-doc-none]="!row.document">
+          <edu-icon [name]="row.document ? 'check' : 'file'" />
+          <span class="ip-doc-name">
+            <strong>{{ row.label }}</strong>
+            <span class="edu-muted">
+              {{ row.required ? 'Exigé' : 'Facultatif' }} ·
+              {{ row.document ? 'déposé le ' + (row.document.createdAt | date: 'dd/MM/yyyy') : 'non déposé' }}
+            </span>
+          </span>
+          @if (row.document) {
+            <button type="button" class="btn btn-secondary btn-sm" (click)="openDocument(i, row)"><edu-icon name="eye" />Ouvrir</button>
+          }
+          @if (canWrite && i.status !== 'VALIDATED') {
+            <label class="btn btn-secondary btn-sm" [for]="'ip-doc-' + row.type">
+              <edu-icon name="upload" />{{ row.document ? 'Remplacer' : 'Déposer' }}
+              <input
+                class="visually-hidden"
+                [id]="'ip-doc-' + row.type"
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png"
+                (change)="uploadDocument(i, row, $event)"
+              />
+            </label>
+            @if (row.document) {
+              <button type="button" class="btn btn-ghost btn-sm ip-doc-remove" (click)="removeDocument(i, row)" [attr.aria-label]="'Supprimer ' + row.label">
+                <edu-icon name="trash" />
+              </button>
+            }
+          }
+        </li>
+      }
+    </ul>
+    <h3 class="ip-sub">Historique</h3>
+    <ol class="ip-history">
+      @for (h of i.history; track $index) {
+        <li>
+          <strong>{{ statuses[h.toStatus] ?? h.toStatus }}</strong>
+          <span class="edu-muted">{{ h.at | date: 'dd/MM/yyyy HH:mm' }}{{ h.comment ? ' · ' + h.comment : '' }}</span>
+        </li>
+      }
+    </ol>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Fermer</button>
+    @if (current(); as i) {
+      <button type="button" class="btn" (click)="openEdit(i)" [disabled]="i.status === 'VALIDATED'"><edu-icon name="edit" />Modifier</button>
+    }
+  </div>
+</edu-modal>
+
+<!-- Edit -->
+<edu-modal icon="edit" title="Modifier la demande" [open]="isOpen('edit')" (openChange)="close($event)">
+  <form id="ip-edit" class="form" (ngSubmit)="saveEdit()">
+    <div class="field">
+      <label for="ip-nature">Type de stage</label>
+      <edu-combobox inputId="ip-nature" name="nature" [(ngModel)]="form.natureId" required>
+        @for (n of natures(); track n.id) {
+          <option [value]="n.id">{{ n.label.fr ?? n.code }}{{ n.minWeeks ? ' (' + n.minWeeks + ' sem. min.)' : '' }}</option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field">
+      <label for="ip-academic">Encadrant académique</label>
+      <edu-combobox inputId="ip-academic" name="academic" [(ngModel)]="form.academicSupervisorId">
+        <option value="">Aucun</option>
+        @for (t of teachers(); track t.id) {
+          <option [value]="t.id">{{ teacherName(t) }} · {{ t.employmentType === 'PERMANENT' ? 'permanent' : 'vacataire' }}</option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field field-wide">
+      <label for="ip-title">Sujet</label>
+      <input id="ip-title" name="title" [(ngModel)]="form.title" required maxlength="500" />
+    </div>
+    <div class="field field-wide">
+      <label for="ip-objectives">Objectifs</label>
+      <textarea id="ip-objectives" name="objectives" rows="2" [(ngModel)]="form.objectives"></textarea>
+    </div>
+    <div class="field">
+      <label for="ip-start">Début</label>
+      <input id="ip-start" name="start" type="date" [(ngModel)]="form.startDate" required />
+    </div>
+    <div class="field">
+      <label for="ip-end">Fin</label>
+      <input id="ip-end" name="end" type="date" [(ngModel)]="form.endDate" required />
+    </div>
+    <div class="field">
+      <label for="ip-company">Entreprise</label>
+      <edu-combobox inputId="ip-company" name="company" [(ngModel)]="form.companyId">
+        <option value="">Nouvelle entreprise…</option>
+        @for (c of companies(); track c.id) {
+          <option [value]="c.id">{{ c.name }}</option>
+        }
+      </edu-combobox>
+    </div>
+    @if (!form.companyId) {
+      <div class="field">
+        <label for="ip-new-company">Nom de la nouvelle entreprise</label>
+        <input id="ip-new-company" name="newCompany" [(ngModel)]="form.newCompany" />
+      </div>
+    }
+    <fieldset class="field-wide ip-fieldset">
+      <legend>Encadrant professionnel</legend>
+      <div class="form">
+        <div class="field"><label for="ip-s-first">Prénom</label><input id="ip-s-first" name="sFirst" [(ngModel)]="form.supervisor.firstName" /></div>
+        <div class="field"><label for="ip-s-last">Nom</label><input id="ip-s-last" name="sLast" [(ngModel)]="form.supervisor.lastName" /></div>
+        <div class="field"><label for="ip-s-email">E-mail</label><input id="ip-s-email" name="sEmail" type="email" [(ngModel)]="form.supervisor.email" /></div>
+        <div class="field"><label for="ip-s-phone">Téléphone</label><input id="ip-s-phone" name="sPhone" type="tel" [(ngModel)]="form.supervisor.phone" /></div>
+        <div class="field field-wide"><label for="ip-s-position">Fonction</label><input id="ip-s-position" name="sPosition" [(ngModel)]="form.supervisor.position" /></div>
+      </div>
+    </fieldset>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="ip-edit" [disabled]="!form.title.trim() || !form.startDate || !form.endDate || (!form.companyId && !form.newCompany.trim())">
+      Enregistrer
+    </button>
+  </div>
+</edu-modal>
+
+<!-- Approve -->
+<edu-modal icon="approve" title="Valider le stage" [open]="isOpen('approve')" (openChange)="close($event)">
+  @if (current(); as i) {
+    <p><strong>{{ i.title }}</strong> · {{ i.studentName }} ({{ i.matricule }}), {{ i.companyName }}.</p>
     <form id="approve-internship-form" (ngSubmit)="approve()">
       <div class="field">
         <label for="supervisor">Encadrant académique</label>
         <edu-combobox inputId="supervisor" name="supervisor" [(ngModel)]="supervisorId" required>
           <option value="">Choisir…</option>
           @for (t of teachers(); track t.id) {
-            <option [value]="t.id">{{ t.person.lastName }} {{ t.person.firstName }}</option>
+            <option [value]="t.id">{{ teacherName(t) }}</option>
           }
         </edu-combobox>
       </div>
     </form>
   }
   <div modalFoot>
-    <button type="button" class="btn btn-secondary" (click)="approveOpen.set(false)">Annuler</button>
-    <button type="submit" class="btn" form="approve-internship-form" [disabled]="!supervisorId">
-      Valider le stage
-    </button>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="approve-internship-form" [disabled]="!supervisorId">Valider le stage</button>
   </div>
 </edu-modal>
 
-<edu-modal icon="refuse" title="Refuser le stage" [(open)]="refuseOpen">
+<!-- Refuse -->
+<edu-modal icon="refuse" title="Refuser le stage" [open]="isOpen('refuse')" (openChange)="close($event)">
   @if (current(); as i) {
-    <p>
-      <strong>{{ i.title }}</strong> · {{ i.studentName }} ({{ i.matricule }}). L'apprenant verra ce motif.
-    </p>
+    <p><strong>{{ i.title }}</strong> · {{ i.studentName }} ({{ i.matricule }}). L'apprenant verra ce motif.</p>
     <form id="refuse-internship-form" (ngSubmit)="refuse()">
       <div class="field">
         <label for="refusal">Motif du refus</label>
@@ -191,19 +382,164 @@
     </form>
   }
   <div modalFoot>
-    <button type="button" class="btn btn-secondary" (click)="refuseOpen.set(false)">Annuler</button>
-    <button type="submit" class="btn btn-danger" form="refuse-internship-form" [disabled]="!refusalReason.trim()">
-      Refuser le stage
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="submit" class="btn btn-danger" form="refuse-internship-form" [disabled]="!refusalReason.trim()">Refuser le stage</button>
+  </div>
+</edu-modal>
+
+<!-- Change status -->
+<edu-modal icon="edit" title="Changer le statut" [open]="isOpen('status')" (openChange)="close($event)">
+  @if (current(); as i) {
+    <p>{{ i.studentName }} · {{ i.title }}. Le changement est gardé dans l’historique et l’apprenant est notifié.</p>
+    <form id="ip-status" class="form" (ngSubmit)="changeStatus()">
+      <div class="field">
+        <label for="ip-new-status">Nouveau statut</label>
+        <edu-combobox inputId="ip-new-status" name="status" [(ngModel)]="newStatus" required>
+          @for (s of statuses | keyvalue: keepOrder; track s.key) {
+            <option [value]="s.key">{{ s.value }}</option>
+          }
+        </edu-combobox>
+      </div>
+      <div class="field field-wide">
+        <label for="ip-status-comment">{{ newStatus === 'REFUSED' ? 'Motif du refus' : 'Commentaire' }}</label>
+        <textarea id="ip-status-comment" name="comment" rows="2" [(ngModel)]="statusComment"></textarea>
+      </div>
+    </form>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="ip-status" [disabled]="!newStatus || (newStatus === 'REFUSED' && !statusComment.trim())">Changer le statut</button>
+  </div>
+</edu-modal>
+
+<!-- Assign / share out -->
+<edu-modal icon="users" title="Affecter les demandes" [open]="isOpen('assign')" (openChange)="close($event)">
+  <p>
+    <strong>{{ selected().size }}</strong> demande{{ selected().size > 1 ? 's' : '' }} à confier. Avec un enseignant, il les
+    reçoit toutes ; avec plusieurs, elles sont réparties à tour de rôle. Ouvrez un enseignant pour déplacer une demande
+    vers un autre. Chacun est notifié.
+  </p>
+  <div class="ip-assign-pick">
+    <label for="ip-assign" class="visually-hidden">Ajouter un enseignant permanent</label>
+    <edu-combobox inputId="ip-assign" name="assign" [ngModel]="assignPick" (ngModelChange)="addAssignTeacher($event)">
+      <option value="">Ajouter un enseignant permanent…</option>
+      @for (t of permanentTeachers(); track t.id) {
+        <option [value]="t.id">{{ teacherName(t) }}</option>
+      }
+    </edu-combobox>
+    <button type="button" class="btn btn-secondary btn-sm" (click)="addAllPermanent()">Tous les permanents ({{ permanentTeachers().length }})</button>
+  </div>
+  @if (preview().length) {
+    <ul class="ip-share">
+      @for (p of preview(); track p.teacherId) {
+        <li>
+          <details>
+            <summary>
+              <edu-icon name="chevron-right" class="ip-share-caret" />
+              <span>{{ p.name }}</span>
+              <strong class="tnum">{{ p.requests.length }} demande{{ p.requests.length > 1 ? 's' : '' }}</strong>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="$event.preventDefault(); removeAssignTeacher(p.teacherId)" [attr.aria-label]="'Retirer ' + p.name">
+                <edu-icon name="close" />
+              </button>
+            </summary>
+            <ul class="ip-share-requests">
+              @for (r of p.requests; track r.id) {
+                <li>
+                  <span class="ip-share-request">
+                    <strong>{{ r.studentName }}</strong>
+                    <span class="edu-muted">{{ r.title }}</span>
+                  </span>
+                  @if (preview().length > 1) {
+                    <select
+                      [attr.aria-label]="'Confier la demande de ' + r.studentName + ' à'"
+                      [ngModel]="p.teacherId"
+                      (ngModelChange)="moveRequest(r.id, $event)"
+                    >
+                      @for (t of preview(); track t.teacherId) {
+                        <option [value]="t.teacherId">{{ t.teacherId === p.teacherId ? 'Garder : ' : 'Déplacer vers ' }}{{ t.name }}</option>
+                      }
+                    </select>
+                  }
+                </li>
+              } @empty {
+                <li class="edu-muted">Aucune demande : déplacez-en depuis un autre enseignant.</li>
+              }
+            </ul>
+          </details>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="edu-muted">Choisissez un ou plusieurs enseignants permanents.</p>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="button" class="btn" (click)="assign()" [disabled]="!assignTeachers.length || !selected().size">
+      {{ assignTeachers.length > 1 ? 'Répartir' : 'Affecter' }}
     </button>
   </div>
 </edu-modal>
 
-<edu-modal
-  [icon]="natureId ? 'edit' : 'plus'"
-  [title]="natureId ? 'Modifier la nature de stage' : 'Nouvelle nature de stage'"
-  [(open)]="natureOpen"
->
+<!-- Export -->
+<edu-modal icon="download" title="Exporter les demandes" [open]="isOpen('export')" (openChange)="close($event)">
+  <p>
+    {{ exportRows().length }} demande{{ exportRows().length > 1 ? 's' : '' }}
+    {{ selected().size ? 'sélectionnée' + (selected().size > 1 ? 's' : '') : 'affichée' + (exportRows().length > 1 ? 's' : '') + ' (avec les filtres)' }}.
+  </p>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="export('csv')"><edu-icon name="download" />CSV</button>
+    <button type="button" class="btn" (click)="export('xlsx')"><edu-icon name="download" />Excel</button>
+  </div>
+</edu-modal>
+
+<!-- Request session -->
+<edu-modal [icon]="campaignId ? 'edit' : 'plus'" [title]="campaignId ? 'Modifier la session' : 'Nouvelle session de demande'" [open]="isOpen('campaign')" (openChange)="close($event)">
+  <form id="ip-campaign" class="form" (ngSubmit)="saveCampaign()">
+    <div class="field field-wide">
+      <label for="c-name">Nom</label>
+      <input id="c-name" name="name" [(ngModel)]="campaignForm.name" required placeholder="Ex. Stages d’été 2e année" />
+    </div>
+    <div class="field">
+      <label for="c-year">Niveau</label>
+      <edu-combobox inputId="c-year" name="year" [(ngModel)]="campaignForm.yearNumber" required>
+        @for (y of years; track y.value) {
+          <option [value]="y.value">{{ y.label }}</option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field">
+      <label for="c-nature">Type de stage</label>
+      <edu-combobox inputId="c-nature" name="nature" [(ngModel)]="campaignForm.natureId" required>
+        <option value="">Choisir…</option>
+        @for (n of natures(); track n.id) {
+          <option [value]="n.id">{{ n.label.fr ?? n.code }}</option>
+        }
+      </edu-combobox>
+    </div>
+    <div class="field">
+      <label for="c-open">Ouverture</label>
+      <input id="c-open" name="open" type="date" [(ngModel)]="campaignForm.opensOn" required />
+    </div>
+    <div class="field">
+      <label for="c-close">Clôture</label>
+      <input id="c-close" name="close" type="date" [min]="campaignForm.opensOn" [(ngModel)]="campaignForm.closesOn" required />
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="ip-campaign" [disabled]="!campaignForm.name.trim() || !campaignForm.natureId || !campaignForm.opensOn || !campaignForm.closesOn">
+      {{ campaignId ? 'Enregistrer' : 'Créer la session' }}
+    </button>
+  </div>
+</edu-modal>
+
+<!-- Kind of internship -->
+<edu-modal [icon]="natureId ? 'edit' : 'plus'" [title]="natureId ? 'Modifier le type de stage' : 'Nouveau type de stage'" [open]="isOpen('nature')" (openChange)="close($event)">
   <form id="nature-form" class="form" (ngSubmit)="saveNature()">
+    <div class="field field-wide">
+      <label for="nature-label">Type de stage</label>
+      <input id="nature-label" name="label" [(ngModel)]="natureForm.label" required placeholder="Ex. Stage d’été" />
+    </div>
     <div class="field">
       <label for="nature-code">Code</label>
       <input id="nature-code" name="code" [(ngModel)]="natureForm.code" required maxlength="40" />
@@ -212,23 +548,19 @@
       <label for="nature-weeks">Durée minimale (semaines)</label>
       <input id="nature-weeks" name="weeks" type="number" min="1" [(ngModel)]="natureForm.minWeeks" />
     </div>
-    <div class="field field-wide">
-      <label for="nature-label">Nature</label>
-      <input id="nature-label" name="label" [(ngModel)]="natureForm.label" required />
-    </div>
     <label class="choice field-wide">
-      <input type="checkbox" name="defense" [(ngModel)]="natureForm.requiresDefense" /> Se termine par une soutenance
+      <input type="checkbox" name="defense" [(ngModel)]="natureForm.requiresDefense" /> Se termine par une soutenance (PFE : note et mention)
     </label>
+    <fieldset class="field-wide nature-docs">
+      <legend>Documents déposés par l’étudiant</legend>
+      <label class="choice"><input type="checkbox" name="report" [(ngModel)]="natureForm.requiresReport" /> Rapport de stage</label>
+      <label class="choice"><input type="checkbox" name="certificate" [(ngModel)]="natureForm.requiresCertificate" /> Attestation de stage</label>
+    </fieldset>
   </form>
   <div modalFoot>
-    <button type="button" class="btn btn-secondary" (click)="natureOpen.set(false)">Annuler</button>
-    <button
-      type="submit"
-      class="btn"
-      form="nature-form"
-      [disabled]="!natureForm.code.trim() || !natureForm.label.trim()"
-    >
-      {{ natureId ? 'Enregistrer' : 'Ajouter la nature' }}
+    <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+    <button type="submit" class="btn" form="nature-form" [disabled]="!natureForm.code.trim() || !natureForm.label.trim()">
+      {{ natureId ? 'Enregistrer' : 'Ajouter le type' }}
     </button>
   </div>
 </edu-modal>

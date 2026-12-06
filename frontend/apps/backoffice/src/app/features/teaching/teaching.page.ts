@@ -11,21 +11,7 @@ import {
   LiveService,
   activeOnly,
 } from '@edu/core';
-import {
-  RowAction,
-  RowActionsComponent,
-  RecordActionsDirective,
-  RecordViewsComponent,
-  RecordCard,
-  ComboboxComponent,
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  IconComponent,
-  ModalComponent,
-  applyFilters,
-  optionsOf,
-} from '@edu/ui';
+import { RowAction, RowActionsComponent, RecordActionsDirective, RecordViewsComponent, RecordCard, ComboboxComponent, FilterBarComponent, FilterField, FilterValues, IconComponent, ModalComponent, applyFilters, optionsOf, toastSignal } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
 import { MakeUpRequest, Teacher, TeacherGrade, Workload, workloadText } from './teaching.model';
 import { RecordActions } from '../../shared/record-actions.service';
@@ -64,8 +50,8 @@ export class TeachingPage {
   protected readonly grades = signal<TeacherGrade[]>([]);
   protected readonly workloads = signal<Record<string, Workload>>({});
   protected readonly makeUps = signal<MakeUpRequest[]>([]);
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
 
   protected readonly makeUpFields: FilterField[] = [
     { key: 'teacherName', label: 'Enseignant' },

@@ -1,196 +1,817 @@
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
 @if (student(); as s) {
-  <header class="record-head">
-    <a class="record-back" routerLink="/apprenants" aria-label="Retour aux étudiants" title="Retour aux étudiants">
-      <edu-icon name="chevron-left" />
-    </a>
-    <div class="record-head-text">
-      <h1>
-        {{ s.person.lastName?.toUpperCase() }} {{ s.person.firstName }}
-        <span class="badge" [class]="'badge ' + statusTone[s.status]">{{ statuses[s.status] }}</span>
-      </h1>
-      <p>
-        {{ s.matricule }}
-        @if (s.person.email) {
-          · {{ s.person.email }}
+  <div class="ui-theme sd">
+    <header eduCard class="sd-head">
+      <a class="sd-back" routerLink="/apprenants" aria-label="Retour aux étudiants" title="Retour aux étudiants">
+        <edu-icon name="chevron-left" />
+      </a>
+      <span class="sd-avatar" aria-hidden="true">{{ initials(s) }}</span>
+      <div class="sd-head-text">
+        <h1>{{ s.person.firstName }} {{ s.person.lastName?.toUpperCase() }}</h1>
+        <div class="sd-head-meta">
+          <edu-ui-badge [tone]="statusBadge(s.status)">{{ statuses[s.status] }}</edu-ui-badge>
+          <span class="tnum">{{ s.matricule }}</span>
+          @if (s.person.email) {
+            <a [href]="'mailto:' + s.person.email">{{ s.person.email }}</a>
+          }
+          @if (s.person.mobile) {
+            <a class="tnum" [href]="'tel:' + s.person.mobile">{{ s.person.mobile }}</a>
+          }
+        </div>
+      </div>
+      @if (session.can('Student', 'WRITE')) {
+        <div class="sd-head-actions">
+          <button eduButton variant="outline" type="button" (click)="newStatus = s.status; dialog.set('status')">
+            Changer le statut
+          </button>
+          <button eduButton type="button" (click)="startEdit(s)">
+            <edu-icon name="edit" /> Modifier les informations
+          </button>
+        </div>
+      }
+    </header>
+
+    @if (actionError()) {
+      <p class="edu-error" role="alert">{{ actionError() }}</p>
+    }
+
+    <div class="sd-kpis">
+      <button eduCard type="button" class="sd-kpi" (click)="show('enrollments')">
+        <span class="sd-kpi-label">Scolarité</span>
+        @if (currentEnrollment(); as e) {
+          <strong>{{ levelName(e.studyLevelId) }}</strong>
+          <span class="sd-kpi-hint"
+            >{{ yearCode(e.academicYearId) }} ·
+            {{ currentClass() ?? (e.status === 'PENDING' ? 'classe à choisir' : 'sans classe') }}</span
+          >
+        } @else {
+          <strong>Non inscrit</strong>
+          <span class="sd-kpi-hint">Aucune inscription en cours</span>
         }
-        @if (s.person.mobile) {
-          · {{ s.person.mobile }}
-        }
-      </p>
+      </button>
+      @if (session.can('StudentFeePlan', 'READ')) {
+        <button eduCard type="button" class="sd-kpi" (click)="show('payments')">
+          <span class="sd-kpi-label">Reste à payer</span>
+          <strong class="tnum" [class.sd-bad]="owed().late > 0">{{ money(owed().due) }}</strong>
+          <span class="sd-kpi-hint">{{ owed().late > 0 ? money(owed().late) + ' en retard' : 'Aucun retard' }}</span>
+        </button>
+      }
+      @if (absences()) {
+        <button eduCard type="button" class="sd-kpi" (click)="show('attendance')">
+          <span class="sd-kpi-label">Assiduité</span>
+          <strong class="tnum">{{ attendanceRate() === null ? '—' : attendanceRate() + ' %' }}</strong>
+          <span class="sd-kpi-hint">{{ absences()!.absences.length }} absence(s) ou retard(s)</span>
+        </button>
+      }
+      @if (session.can('Internship', 'READ')) {
+        <button eduCard type="button" class="sd-kpi" (click)="show('internship')">
+          <span class="sd-kpi-label">Stage</span>
+          @if (lastInternship(); as i) {
+            <strong>{{ internshipStatus[i.status] ?? i.status }}</strong>
+            <span class="sd-kpi-hint">{{ i.companyName ?? i.title ?? '' }}</span>
+          } @else {
+            <strong>Aucun stage</strong>
+            <span class="sd-kpi-hint">Pas encore déclaré</span>
+          }
+        </button>
+      }
     </div>
-    @if (session.can('Student', 'WRITE')) {
-      <button type="button" class="btn record-quiet" (click)="newStatus = s.status; dialog.set('status')">
-        Changer le statut
-      </button>
-      <button type="button" class="btn" (click)="startEdit(s)">Modifier les informations</button>
-    }
-  </header>
 
-  @if (notice()) {
-    <p class="edu-success" role="status">{{ notice() }}</p>
-  }
-  @if (actionError()) {
-    <p class="edu-error" role="alert">{{ actionError() }}</p>
-  }
-
-  <nav class="record-nav" aria-label="Parties du dossier">
-    @for (part of sections(); track part.key) {
-      <button type="button" [attr.aria-current]="shownSection() === part.key ? 'page' : null" (click)="show(part.key)">
-        <strong>{{ part.count ?? 'Dossier' }}</strong>
-        <span>{{ part.label }}</span>
-      </button>
-    }
-  </nav>
-
-  <div class="record-layout">
-    <div class="record-body">
-      @switch (shownSection()) {
-        @case ('info') {
-          <div class="record-facts">
-            <section class="list-panel" aria-labelledby="identity-title">
-              <div class="panel-head"><h2 id="identity-title">Informations personnelles</h2></div>
-              <dl class="facts">
-                <div>
-                  <dt>Nom</dt>
-                  <dd>{{ s.person.lastName || '—' }}</dd>
-                </div>
-                <div>
-                  <dt>Prénom</dt>
-                  <dd>{{ s.person.firstName || '—' }}</dd>
-                </div>
-                @if (s.person.lastNameAr || s.person.firstNameAr) {
-                  <div>
-                    <dt>Nom en arabe</dt>
-                    <dd dir="rtl" lang="ar">{{ s.person.lastNameAr }} {{ s.person.firstNameAr }}</dd>
-                  </div>
-                }
-                <div>
-                  <dt>Sexe</dt>
-                  <dd>{{ s.person.gender ? genders[s.person.gender] : '—' }}</dd>
-                </div>
-                <div>
-                  <dt>Né(e) le</dt>
-                  <dd>{{ s.person.birthDate ? (s.person.birthDate | date: 'd MMMM y') : '—' }}</dd>
-                </div>
-                <div>
-                  <dt>Lieu de naissance</dt>
-                  <dd>{{ s.person.birthPlace || '—' }}</dd>
-                </div>
-                <div>
-                  <dt>Nationalité</dt>
-                  <dd>{{ s.person.nationality || '—' }}</dd>
-                </div>
-                <div>
-                  <dt>N° CIN</dt>
-                  <dd>{{ s.person.nationalIdNumber || '—' }}</dd>
-                </div>
-                <div>
-                  <dt>N° passeport</dt>
-                  <dd>{{ s.person.passportNumber || '—' }}</dd>
-                </div>
-              </dl>
-            </section>
-
-            <section class="list-panel" aria-labelledby="contact-title">
-              <div class="panel-head"><h2 id="contact-title">Contact</h2></div>
-              <dl class="facts">
-                <div>
-                  <dt>E-mail</dt>
-                  <dd>
-                    @if (s.person.email) {
-                      <a [href]="'mailto:' + s.person.email">{{ s.person.email }}</a>
-                    } @else {
-                      —
-                    }
-                  </dd>
-                </div>
-                <div>
-                  <dt>Mobile</dt>
-                  <dd>
-                    @if (s.person.mobile) {
-                      <a [href]="'tel:' + s.person.mobile">{{ s.person.mobile }}</a>
-                    } @else {
-                      —
-                    }
-                  </dd>
-                </div>
-                <div>
-                  <dt>Téléphone fixe</dt>
-                  <dd>{{ s.person.phone || '—' }}</dd>
-                </div>
-                <div>
-                  <dt>Adresse</dt>
-                  <dd>{{ addressLine(s.person.address) ?? '—' }}</dd>
-                </div>
-              </dl>
-            </section>
-
-            <section class="list-panel" aria-labelledby="schooling-title">
-              <div class="panel-head"><h2 id="schooling-title">Scolarité</h2></div>
-              <dl class="facts">
-                <div>
-                  <dt>Matricule</dt>
-                  <dd>{{ s.matricule }}</dd>
-                </div>
-                <div>
-                  <dt>Statut</dt>
-                  <dd>{{ statuses[s.status] }}</dd>
-                </div>
-                <div>
-                  <dt>Admis le</dt>
-                  <dd>{{ s.admissionDate ? (s.admissionDate | date: 'd MMMM y') : '—' }}</dd>
-                </div>
-                <div>
-                  <dt>Baccalauréat</dt>
-                  <dd>{{ baccalaureate(s) ?? '—' }}</dd>
-                </div>
-                <div>
-                  <dt>Établissement précédent</dt>
-                  <dd>{{ s.previousInstitution || '—' }}</dd>
-                </div>
-              </dl>
-            </section>
-          </div>
+    <div class="sd-layout">
+      <nav class="sd-nav" aria-label="Parties du dossier">
+        @for (part of sections(); track part.key) {
+          <button
+            type="button"
+            [class.on]="shownSection() === part.key"
+            [attr.aria-current]="shownSection() === part.key ? 'page' : null"
+            (click)="show(part.key)"
+          >
+            <span>{{ part.label }}</span>
+            @if (part.count !== null) {
+              <span class="sd-nav-count tnum">{{ part.count }}</span>
+            }
+          </button>
         }
-        @case ('attendance') {
-          @if (absences(); as a) {
-            <section class="list-panel" aria-labelledby="attendance-title">
+      </nav>
+
+      <div class="sd-body">
+        @switch (shownSection()) {
+          @case ('overview') {
+            <div class="sd-grid">
+              <section eduCard class="sd-card" aria-labelledby="ov-id">
+                <h2 id="ov-id">Identité</h2>
+                <dl class="sd-facts">
+                  <div>
+                    <dt>Né(e) le</dt>
+                    <dd>{{ s.person.birthDate ? (s.person.birthDate | date: 'd MMMM y') : '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Lieu de naissance</dt>
+                    <dd>{{ s.person.birthPlace || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Nationalité</dt>
+                    <dd>{{ s.person.nationality || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Pièce</dt>
+                    <dd class="tnum">{{ s.person.nationalIdNumber || s.person.passportNumber || '—' }}</dd>
+                  </div>
+                </dl>
+                <button eduButton variant="ghost" size="sm" type="button" (click)="show('info')">Tout voir</button>
+              </section>
+              <section eduCard class="sd-card" aria-labelledby="ov-school">
+                <h2 id="ov-school">Scolarité</h2>
+                <dl class="sd-facts">
+                  <div>
+                    <dt>Admis le</dt>
+                    <dd>{{ s.admissionDate ? (s.admissionDate | date: 'd MMMM y') : '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Inscription</dt>
+                    <dd>{{ currentEnrollment() ? (enrollmentStatus[currentEnrollment()!.status] ?? '') : '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Classe</dt>
+                    <dd>{{ currentClass() ?? '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Baccalauréat</dt>
+                    <dd>{{ baccalaureate(s) ?? '—' }}</dd>
+                  </div>
+                </dl>
+                <button eduButton variant="ghost" size="sm" type="button" (click)="show('enrollments')">
+                  Voir les inscriptions
+                </button>
+              </section>
+              @if (account(); as acc) {
+                <section eduCard class="sd-card" aria-labelledby="ov-pay">
+                  <h2 id="ov-pay">Finances</h2>
+                  <dl class="sd-facts">
+                    <div>
+                      <dt>Reste à payer</dt>
+                      <dd class="tnum">{{ money(owed().due) }}</dd>
+                    </div>
+                    <div>
+                      <dt>Dont en retard</dt>
+                      <dd class="tnum" [class.sd-bad]="owed().late > 0">{{ money(owed().late) }}</dd>
+                    </div>
+                    <div>
+                      <dt>Déjà payé</dt>
+                      <dd class="tnum">{{ money(owed().paid) }}</dd>
+                    </div>
+                    <div>
+                      <dt>Paiements</dt>
+                      <dd class="tnum">{{ acc.payments.length }}</dd>
+                    </div>
+                  </dl>
+                  <button eduButton variant="ghost" size="sm" type="button" (click)="show('payments')">
+                    Voir les paiements
+                  </button>
+                </section>
+              }
+              <section eduCard class="sd-card" aria-labelledby="ov-contact">
+                <h2 id="ov-contact">Contact</h2>
+                <dl class="sd-facts">
+                  <div>
+                    <dt>E-mail</dt>
+                    <dd>{{ s.person.email || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Mobile</dt>
+                    <dd class="tnum">{{ s.person.mobile || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Adresse</dt>
+                    <dd>{{ addressLine(s.person.address) ?? '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Responsables</dt>
+                    <dd>{{ guardians().length }}</dd>
+                  </div>
+                </dl>
+                <button eduButton variant="ghost" size="sm" type="button" (click)="show('guardians')">
+                  Voir les responsables
+                </button>
+              </section>
+            </div>
+            @if (life().length > 0) {
+              <section eduCard class="sd-card sd-life" aria-labelledby="life-title">
+                <h2 id="life-title">Fil du dossier</h2>
+                <ol>
+                  @for (e of life(); track $index) {
+                    <li>
+                      <button type="button" (click)="show(e.section)">
+                        <span [class]="'sd-dot sd-dot-' + e.tone" aria-hidden="true"></span>
+                        <span class="sd-life-date tnum">{{ e.date | date: 'd MMM y' }}</span>
+                        <strong>{{ e.title }}</strong>
+                        <span class="sd-muted">{{ e.detail }}</span>
+                      </button>
+                    </li>
+                  }
+                </ol>
+              </section>
+            }
+          }
+          @case ('payments') {
+            @if (account(); as acc) {
+              @for (plan of acc.plans; track plan.id) {
+                <section eduCard class="sd-card" [attr.aria-label]="'Frais'">
+                  <div class="sd-card-head">
+                    <h2>Frais · {{ money(plan.totalAmount) }}</h2>
+                    @if (plan.status === 'ACTIVE') {
+                      <div class="sd-head-actions">
+                        @if (session.can('StudentFeePlan', 'WRITE')) {
+                          <button eduButton variant="outline" size="sm" type="button" (click)="startScholarship(plan)">
+                            Bourse
+                          </button>
+                          <button eduButton variant="outline" size="sm" type="button" (click)="startPlanMode(plan)">
+                            Mode de paiement
+                          </button>
+                        }
+                        @if (session.can('Payment', 'CREATE') && restOf(plan) > 0) {
+                          <button eduButton size="sm" type="button" (click)="startPay()">Encaisser un paiement</button>
+                        }
+                      </div>
+                    }
+                  </div>
+                  @if (plan.fees.length > 0) {
+                    <p class="sd-muted sd-fees">
+                      @for (f of plan.fees; track f.feeType; let last = $last) {
+                        {{ feeTypes[f.feeType] ?? f.feeType }} {{ money(f.amount) }}{{ last ? '' : ' + ' }}
+                      }
+                    </p>
+                  }
+                  <dl class="sd-sums">
+                    <div>
+                      <dt>Frais de l'année</dt>
+                      <dd class="tnum">{{ money(plan.totalAmount) }}</dd>
+                    </div>
+                    <div>
+                      <dt>Bourse{{ plan.scholarshipPercent > 0 ? ' · ' + plan.scholarshipPercent + ' %' : '' }}</dt>
+                      <dd class="tnum">
+                        {{ plan.scholarshipAmount > 0 ? '− ' + money(plan.scholarshipAmount) : 'Aucune' }}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Mode</dt>
+                      <dd>{{ planModeName(plan) }}</dd>
+                    </div>
+                    <div>
+                      <dt>Payé</dt>
+                      <dd class="tnum">{{ money(plan.paidAmount) }}</dd>
+                    </div>
+                    <div>
+                      <dt>Reste à payer</dt>
+                      <dd class="tnum" [class.sd-bad]="restOf(plan) > 0">{{ money(restOf(plan)) }}</dd>
+                    </div>
+                  </dl>
+                  <div class="sd-scroll">
+                    <table eduTable>
+                      <thead>
+                        <tr>
+                          <th scope="col">N°</th>
+                          <th scope="col">Échéance</th>
+                          <th scope="col" class="sd-right">Montant</th>
+                          <th scope="col" class="sd-right">Payé</th>
+                          <th scope="col">Statut</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (i of plan.installments; track i.id) {
+                          <tr>
+                            <td class="tnum">{{ i.number }}{{ $any(i).label ? ' · ' + $any(i).label : '' }}</td>
+                            <td class="tnum">
+                              {{ i.dueDate ? (i.dueDate | date: 'd MMM y') : i.deferred ? 'Après le diplôme' : '—' }}
+                            </td>
+                            <td class="sd-right tnum">{{ money(i.amount) }}</td>
+                            <td class="sd-right tnum">{{ money(i.paidAmount) }}</td>
+                            <td>
+                              <edu-ui-badge [tone]="installmentStatus[i.status]?.tone ?? 'neutral'">{{
+                                installmentStatus[i.status]?.label ?? i.status
+                              }}</edu-ui-badge>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              } @empty {
+                <section eduCard class="sd-card"><edu-empty-state icon="wallet" title="Aucun frais" /></section>
+              }
+              <section eduCard class="sd-card" aria-labelledby="pay-title">
+                <div class="sd-card-head"><h2 id="pay-title">Paiements reçus</h2></div>
+                <div class="sd-scroll">
+                  <table eduTable>
+                    <thead>
+                      <tr>
+                        <th scope="col" class="num">#</th>
+                        <th scope="col">Date</th>
+                        <th scope="col" class="sd-right">Montant</th>
+                        <th scope="col">Mode</th>
+                        <th scope="col">Référence</th>
+                        <th scope="col">Reçu</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (p of acc.payments; track p.id) {
+                        <tr>
+                          <td class="num tnum">{{ $any(p).recordNumber ?? $any(p).code ?? $index + 1 }}</td>
+                          <td class="tnum">{{ p.paidAt | date: 'd MMM y' }}</td>
+                          <td class="sd-right tnum">{{ money(p.amount) }}</td>
+                          <td>{{ paymentMethods[p.method] ?? p.method }}</td>
+                          <td>{{ p.reference || '—' }}</td>
+                          <td class="tnum">{{ p.receiptNumber || '—' }}</td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="6" class="sd-empty">Aucun paiement reçu.</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            }
+          }
+          @case ('internship') {
+            @for (i of internships() ?? []; track i.id) {
+              <section eduCard class="sd-card" [attr.aria-label]="i.title ?? 'Stage'">
+                <div class="sd-card-head">
+                  <h2>{{ i.title || 'Stage' }}</h2>
+                  <edu-ui-badge
+                    [tone]="i.status === 'REFUSED' ? 'danger' : i.status === 'PENDING_APPROVAL' ? 'info' : 'success'"
+                    >{{ internshipStatus[i.status] ?? i.status }}</edu-ui-badge
+                  >
+                </div>
+                <dl class="sd-facts sd-facts-wide">
+                  <div>
+                    <dt>Référence</dt>
+                    <dd class="tnum">{{ i.referenceNumber || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Nature</dt>
+                    <dd>{{ i.nature?.fr || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Entreprise</dt>
+                    <dd>{{ i.companyName || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Encadrant en entreprise</dt>
+                    <dd>{{ i.companySupervisor || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Encadrant académique</dt>
+                    <dd>{{ i.academicSupervisorName || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Période</dt>
+                    <dd class="tnum">
+                      {{ i.startDate ? (i.startDate | date: 'd MMM y') : '—' }} →
+                      {{ i.endDate ? (i.endDate | date: 'd MMM y') : '—' }}
+                    </dd>
+                  </div>
+                  @if (i.defense) {
+                    <div>
+                      <dt>Soutenance</dt>
+                      <dd class="tnum">
+                        {{ i.defense.date ? (i.defense.date | date: 'd MMM y') : 'À planifier'
+                        }}{{
+                          i.defense.grade !== null && i.defense.grade !== undefined
+                            ? ' · ' + i.defense.grade + ' / 20'
+                            : ''
+                        }}{{ i.defense.mention ? ' · ' + i.defense.mention : '' }}
+                      </dd>
+                    </div>
+                  }
+                  @if (i.refusalReason) {
+                    <div>
+                      <dt>Motif du refus</dt>
+                      <dd>{{ i.refusalReason }}</dd>
+                    </div>
+                  }
+                </dl>
+              </section>
+            } @empty {
+              <section eduCard class="sd-card">
+                <edu-empty-state icon="briefcase" title="Aucun stage déclaré" />
+              </section>
+            }
+          }
+          @case ('info') {
+            <div class="record-facts">
+              <section class="list-panel" aria-labelledby="identity-title">
+                <div class="panel-head"><h2 id="identity-title">Informations personnelles</h2></div>
+                <dl class="facts">
+                  <div>
+                    <dt>Nom</dt>
+                    <dd>{{ s.person.lastName || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Prénom</dt>
+                    <dd>{{ s.person.firstName || '—' }}</dd>
+                  </div>
+                  @if (s.person.lastNameAr || s.person.firstNameAr) {
+                    <div>
+                      <dt>Nom en arabe</dt>
+                      <dd dir="rtl" lang="ar">{{ s.person.lastNameAr }} {{ s.person.firstNameAr }}</dd>
+                    </div>
+                  }
+                  <div>
+                    <dt>Sexe</dt>
+                    <dd>{{ s.person.gender ? genders[s.person.gender] : '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Né(e) le</dt>
+                    <dd>{{ s.person.birthDate ? (s.person.birthDate | date: 'd MMMM y') : '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Lieu de naissance</dt>
+                    <dd>{{ s.person.birthPlace || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Nationalité</dt>
+                    <dd>{{ s.person.nationality || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>N° CIN</dt>
+                    <dd>{{ s.person.nationalIdNumber || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>N° passeport</dt>
+                    <dd>{{ s.person.passportNumber || '—' }}</dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section class="list-panel" aria-labelledby="contact-title">
+                <div class="panel-head"><h2 id="contact-title">Contact</h2></div>
+                <dl class="facts">
+                  <div>
+                    <dt>E-mail</dt>
+                    <dd>
+                      @if (s.person.email) {
+                        <a [href]="'mailto:' + s.person.email">{{ s.person.email }}</a>
+                      } @else {
+                        —
+                      }
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Mobile</dt>
+                    <dd>
+                      @if (s.person.mobile) {
+                        <a [href]="'tel:' + s.person.mobile">{{ s.person.mobile }}</a>
+                      } @else {
+                        —
+                      }
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Téléphone fixe</dt>
+                    <dd>{{ s.person.phone || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Adresse</dt>
+                    <dd>{{ addressLine(s.person.address) ?? '—' }}</dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section class="list-panel" aria-labelledby="schooling-title">
+                <div class="panel-head"><h2 id="schooling-title">Scolarité</h2></div>
+                <dl class="facts">
+                  <div>
+                    <dt>Matricule</dt>
+                    <dd>{{ s.matricule }}</dd>
+                  </div>
+                  <div>
+                    <dt>Statut</dt>
+                    <dd>{{ statuses[s.status] }}</dd>
+                  </div>
+                  <div>
+                    <dt>Admis le</dt>
+                    <dd>{{ s.admissionDate ? (s.admissionDate | date: 'd MMMM y') : '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Baccalauréat</dt>
+                    <dd>{{ baccalaureate(s) ?? '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Établissement précédent</dt>
+                    <dd>{{ s.previousInstitution || '—' }}</dd>
+                  </div>
+                </dl>
+              </section>
+            </div>
+          }
+          @case ('attendance') {
+            @if (absences(); as a) {
+              <section class="list-panel" aria-labelledby="attendance-title">
+                <div class="panel-head">
+                  <h2 id="attendance-title">Assiduité par matière</h2>
+                </div>
+                <edu-filter-bar [fields]="statFields" [(values)]="statFilters" placeholder="Rechercher une matière" />
+                <div class="table-scroll">
+                  <table class="data">
+                    <thead>
+                      <tr>
+                        <th scope="col" class="num">#</th>
+                        <th scope="col">Matière</th>
+                        <th scope="col" class="num">Séances</th>
+                        <th scope="col" class="num">Absences non justifiées</th>
+                        <th scope="col" class="num">Taux</th>
+                        <th scope="col">Niveau</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (st of shownStats(); track st.teachingAssignmentId) {
+                        <tr>
+                          <td class="num tnum">{{ $any(st).recordNumber ?? $any(st).code ?? $index + 1 }}</td>
+                          <td>{{ st.subjectName }}</td>
+                          <td class="num">{{ st.sessions }}</td>
+                          <td class="num">{{ st.unjustifiedAbsences }}</td>
+                          <td class="num">{{ st.absencePercent }} %</td>
+                          <td>
+                            <span class="badge {{ riskLevels[st.level]?.badge }}">{{
+                              riskLevels[st.level]?.label ?? st.level
+                            }}</span>
+                          </td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="6" class="list-empty">
+                            <edu-empty-state icon="clipboard" title="Aucun appel confirmé" />
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            }
+          }
+          @case ('absences') {
+            @if (absences(); as a) {
+              <section class="list-panel" aria-labelledby="absences-title">
+                <div class="panel-head">
+                  <h2 id="absences-title">
+                    Absences et retards <span class="page-count">{{ a.absences.length }}</span>
+                  </h2>
+                </div>
+                <edu-filter-bar [fields]="absenceFields" [(values)]="absenceFilters" placeholder="Rechercher" />
+                <div class="table-scroll">
+                  <table class="data">
+                    <thead>
+                      <tr>
+                        <th scope="col" class="num">#</th>
+                        <th scope="col">Date</th>
+                        <th scope="col">Matière</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Justification</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (line of shownAbsences(); track line.recordId) {
+                        <tr>
+                          <td class="num tnum">{{ $any(line).recordNumber ?? $any(line).code ?? $index + 1 }}</td>
+                          <td>{{ line.date | date: 'EEEE d MMM' }}</td>
+                          <td>{{ line.subjectName }}</td>
+                          <td>
+                            @if (line.status === 'LATE') {
+                              Retard de {{ line.lateMinutes }} min
+                            } @else {
+                              Absent
+                            }
+                          </td>
+                          <td>
+                            @if (line.justified) {
+                              <span class="badge badge-success">Justifiée</span>
+                            } @else {
+                              <span class="edu-muted">Non justifiée</span>
+                            }
+                          </td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="5" class="list-empty">
+                            <edu-empty-state icon="approve" title="Aucune absence" />
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            }
+          }
+          @case ('sanctions') {
+            <section class="list-panel" aria-labelledby="sanctions-title">
               <div class="panel-head">
-                <h2 id="attendance-title">Assiduité par matière</h2>
+                <h2 id="sanctions-title">Sanctions</h2>
+                @if (session.can('Sanction', 'CREATE')) {
+                  <button type="button" class="btn btn-sm" (click)="openSanction()">
+                    <edu-icon name="plus" /> Nouvelle sanction
+                  </button>
+                }
               </div>
-              <edu-filter-bar [fields]="statFields" [(values)]="statFilters" placeholder="Rechercher une matière" />
+              <edu-filter-bar
+                [fields]="sanctionFields"
+                [(values)]="sanctionFilters"
+                placeholder="Rechercher une sanction"
+              />
               <div class="table-scroll">
                 <table class="data">
                   <thead>
                     <tr>
-                      <th scope="col">Matière</th>
-                      <th scope="col" class="num">Séances</th>
-                      <th scope="col" class="num">Absences non justifiées</th>
-                      <th scope="col" class="num">Taux</th>
-                      <th scope="col">Niveau</th>
+                      <th scope="col" class="num">#</th>
+                      <th scope="col">Type</th>
+                      <th scope="col">Date des faits</th>
+                      <th scope="col">Motif</th>
+                      <th scope="col" class="row-actions-cell">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    @for (st of shownStats(); track st.teachingAssignmentId) {
+                    @for (sanction of shownSanctions(); track sanction.id) {
                       <tr>
-                        <td>{{ st.subjectName }}</td>
-                        <td class="num">{{ st.sessions }}</td>
-                        <td class="num">{{ st.unjustifiedAbsences }}</td>
-                        <td class="num">{{ st.absencePercent }} %</td>
+                        <td class="num tnum">{{ $any(sanction).recordNumber ?? $any(sanction).code ?? $index + 1 }}</td>
                         <td>
-                          <span class="badge {{ riskLevels[st.level]?.badge }}">{{
-                            riskLevels[st.level]?.label ?? st.level
+                          <strong>{{ sanctionTypes[sanction.sanctionType] ?? sanction.sanctionType }}</strong>
+                        </td>
+                        <td>{{ sanction.incidentDate ? (sanction.incidentDate | date: 'd MMM y') : '—' }}</td>
+                        <td>{{ sanction.reason }}</td>
+                        <td class="row-actions-cell">
+                          <edu-row-actions [actions]="sanctionActions(sanction)" [of]="sanction.reason" />
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="5" class="list-empty"><edu-empty-state icon="ban" title="Aucune sanction" /></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          }
+          @case ('guardians') {
+            <section class="list-panel" aria-labelledby="guardians-title">
+              <div class="panel-head">
+                <h2 id="guardians-title">Responsables</h2>
+                @if (session.can('Guardian', 'CREATE')) {
+                  <button type="button" class="btn btn-sm" (click)="openGuardian()">
+                    <edu-icon name="plus" /> Ajouter un responsable
+                  </button>
+                }
+              </div>
+              <edu-filter-bar
+                [fields]="guardianFields"
+                [(values)]="guardianFilters"
+                placeholder="Rechercher un responsable"
+              />
+              <div class="table-scroll">
+                <table class="data">
+                  <thead>
+                    <tr>
+                      <th scope="col" class="num">#</th>
+                      <th scope="col">Responsable</th>
+                      <th scope="col">Lien</th>
+                      <th scope="col">GSM</th>
+                      <th scope="col">Contact principal</th>
+                      <th scope="col" class="row-actions-cell">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (g of shownGuardians(); track g.guardianId) {
+                      <tr>
+                        <td class="num tnum">{{ $any(g).recordNumber ?? $any(g).code ?? $index + 1 }}</td>
+                        <td>{{ g.person.lastName }} {{ g.person.firstName }}</td>
+                        <td>{{ g.kinship.fr }}</td>
+                        <td>{{ g.person.mobile ?? '—' }}</td>
+                        <td>
+                          @if (g.primaryContact) {
+                            <span class="badge badge-info">Contact principal</span>
+                          }
+                        </td>
+                        <td class="row-actions-cell">
+                          <edu-row-actions [actions]="guardianActions(g)" [of]="g.person.lastName ?? null" />
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="6" class="list-empty">
+                          <edu-empty-state icon="users" title="Aucun responsable" />
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          }
+          @case ('enrollments') {
+            <section class="list-panel" aria-labelledby="enrollments-title">
+              <div class="panel-head">
+                <h2 id="enrollments-title">Inscriptions</h2>
+                @if (session.can('Enrollment', 'CREATE') && years().length > 0) {
+                  <button type="button" class="btn btn-sm" (click)="startEnroll()">
+                    <edu-icon name="plus" /> Inscrire
+                  </button>
+                }
+              </div>
+              <edu-filter-bar [fields]="enrollmentFields" [(values)]="enrollmentFilters" placeholder="Rechercher" />
+              <div class="table-scroll">
+                <table class="data">
+                  <thead>
+                    <tr>
+                      <th scope="col" class="num">#</th>
+                      <th scope="col">Inscrit le</th>
+                      <th scope="col">Année · niveau</th>
+                      <th scope="col">Statut</th>
+                      <th scope="col">Classes</th>
+                      <th scope="col">Paiement</th>
+                      <th scope="col" class="row-actions-cell">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (e of shownEnrollments(); track e.id) {
+                      <tr>
+                        <td class="num tnum">{{ $any(e).recordNumber ?? $any(e).code ?? $index + 1 }}</td>
+                        <td>{{ e.enrollmentDate | date: 'dd/MM/yyyy' }}</td>
+                        <td>{{ yearCode(e.academicYearId) }} · {{ levelName(e.studyLevelId) }}</td>
+                        <td>{{ enrollmentStatus[e.status] ?? e.status }}</td>
+                        <td>
+                          @for (a of e.assignments; track a.startDate) {
+                            <div>
+                              {{ classCode(a.schoolClassId) }}
+                              <span class="cell-person-detail">
+                                depuis le {{ a.startDate | date: 'dd/MM/yyyy' }}
+                                @if (a.endDate) {
+                                  jusqu'au {{ a.endDate | date: 'dd/MM/yyyy' }}
+                                }
+                              </span>
+                            </div>
+                          } @empty {
+                            @if (e.status === 'PENDING') {
+                              <span class="cell-person-detail">À choisir</span>
+                            } @else {
+                              —
+                            }
+                          }
+                        </td>
+                        <td>{{ modeName(e) }}</td>
+                        <td class="row-actions-cell">
+                          <edu-row-actions [actions]="enrollmentActions(e)" [of]="e.enrollmentDate" />
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="7" class="list-empty">
+                          <edu-empty-state icon="cap" title="Aucune inscription" />
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          }
+          @case ('requests') {
+            <section class="list-panel" aria-labelledby="requests-title">
+              <div class="panel-head">
+                <h2 id="requests-title">Demandes de documents</h2>
+              </div>
+              <edu-filter-bar
+                [fields]="requestFields"
+                [(values)]="requestFilters"
+                placeholder="Rechercher une demande"
+              />
+              <div class="table-scroll">
+                <table class="data">
+                  <thead>
+                    <tr>
+                      <th scope="col" class="num">#</th>
+                      <th scope="col">Document</th>
+                      <th scope="col">Date</th>
+                      <th scope="col">Statut</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (r of shownRequests(); track r.id) {
+                      <tr>
+                        <td class="num tnum">{{ $any(r).recordNumber ?? $any(r).code ?? $index + 1 }}</td>
+                        <td>{{ r.documentType.label.fr }}</td>
+                        <td>{{ r.requestedAt | date: 'dd/MM/yyyy' }}</td>
+                        <td>
+                          <span class="badge {{ documentStatuses[r.status].badge }}">{{
+                            documentStatuses[r.status].label
                           }}</span>
                         </td>
                       </tr>
                     } @empty {
                       <tr>
-                        <td colspan="5" class="list-empty">
-                          <edu-empty-state icon="clipboard" title="Aucun appel confirmé" />
-                        </td>
+                        <td colspan="4" class="list-empty"><edu-empty-state icon="file" title="Aucune demande" /></td>
                       </tr>
                     }
                   </tbody>
@@ -199,267 +820,8 @@
             </section>
           }
         }
-        @case ('absences') {
-          @if (absences(); as a) {
-            <section class="list-panel" aria-labelledby="absences-title">
-              <div class="panel-head">
-                <h2 id="absences-title">
-                  Absences et retards <span class="page-count">{{ a.absences.length }}</span>
-                </h2>
-              </div>
-              <edu-filter-bar [fields]="absenceFields" [(values)]="absenceFilters" placeholder="Rechercher" />
-              <div class="table-scroll">
-                <table class="data">
-                  <thead>
-                    <tr>
-                      <th scope="col">Date</th>
-                      <th scope="col">Matière</th>
-                      <th scope="col">Type</th>
-                      <th scope="col">Justification</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (line of shownAbsences(); track line.recordId) {
-                      <tr>
-                        <td>{{ line.date | date: 'EEEE d MMM' }}</td>
-                        <td>{{ line.subjectName }}</td>
-                        <td>
-                          @if (line.status === 'LATE') {
-                            Retard de {{ line.lateMinutes }} min
-                          } @else {
-                            Absent
-                          }
-                        </td>
-                        <td>
-                          @if (line.justified) {
-                            <span class="badge badge-success">Justifiée</span>
-                          } @else {
-                            <span class="edu-muted">Non justifiée</span>
-                          }
-                        </td>
-                      </tr>
-                    } @empty {
-                      <tr>
-                        <td colspan="4" class="list-empty">
-                          <edu-empty-state icon="approve" title="Aucune absence" />
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          }
-        }
-        @case ('sanctions') {
-          <section class="list-panel" aria-labelledby="sanctions-title">
-            <div class="panel-head">
-              <h2 id="sanctions-title">Sanctions</h2>
-              @if (session.can('Sanction', 'CREATE')) {
-                <button type="button" class="btn btn-sm" (click)="openSanction()">
-                  <edu-icon name="plus" /> Nouvelle sanction
-                </button>
-              }
-            </div>
-            <edu-filter-bar
-              [fields]="sanctionFields"
-              [(values)]="sanctionFilters"
-              placeholder="Rechercher une sanction"
-            />
-            <div class="table-scroll">
-              <table class="data">
-                <thead>
-                  <tr>
-                    <th scope="col">Type</th>
-                    <th scope="col">Date des faits</th>
-                    <th scope="col">Motif</th>
-                    <th scope="col" class="row-actions-cell">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (sanction of shownSanctions(); track sanction.id) {
-                    <tr>
-                      <td>
-                        <strong>{{ sanctionTypes[sanction.sanctionType] ?? sanction.sanctionType }}</strong>
-                      </td>
-                      <td>{{ sanction.incidentDate ? (sanction.incidentDate | date: 'd MMM y') : '—' }}</td>
-                      <td>{{ sanction.reason }}</td>
-                      <td class="row-actions-cell">
-                        <edu-row-actions [actions]="sanctionActions(sanction)" [of]="sanction.reason" />
-                      </td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="4" class="list-empty"><edu-empty-state icon="ban" title="Aucune sanction" /></td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </section>
-        }
-        @case ('guardians') {
-          <section class="list-panel" aria-labelledby="guardians-title">
-            <div class="panel-head">
-              <h2 id="guardians-title">Responsables</h2>
-              @if (session.can('Guardian', 'CREATE')) {
-                <button type="button" class="btn btn-sm" (click)="openGuardian()">
-                  <edu-icon name="plus" /> Ajouter un responsable
-                </button>
-              }
-            </div>
-            <edu-filter-bar
-              [fields]="guardianFields"
-              [(values)]="guardianFilters"
-              placeholder="Rechercher un responsable"
-            />
-            <div class="table-scroll">
-              <table class="data">
-                <thead>
-                  <tr>
-                    <th scope="col">Responsable</th>
-                    <th scope="col">Lien</th>
-                    <th scope="col">GSM</th>
-                    <th scope="col">Contact principal</th>
-                    <th scope="col" class="row-actions-cell">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (g of shownGuardians(); track g.guardianId) {
-                    <tr>
-                      <td>{{ g.person.lastName }} {{ g.person.firstName }}</td>
-                      <td>{{ g.kinship.fr }}</td>
-                      <td>{{ g.person.mobile ?? '—' }}</td>
-                      <td>
-                        @if (g.primaryContact) {
-                          <span class="badge badge-info">Contact principal</span>
-                        }
-                      </td>
-                      <td class="row-actions-cell">
-                        <edu-row-actions [actions]="guardianActions(g)" [of]="g.person.lastName ?? null" />
-                      </td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="5" class="list-empty"><edu-empty-state icon="users" title="Aucun responsable" /></td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </section>
-        }
-        @case ('enrollments') {
-          <section class="list-panel" aria-labelledby="enrollments-title">
-            <div class="panel-head">
-              <h2 id="enrollments-title">Inscriptions</h2>
-              @if (session.can('Enrollment', 'CREATE') && years().length > 0) {
-                <button type="button" class="btn btn-sm" (click)="startEnroll()">
-                  <edu-icon name="plus" /> Inscrire
-                </button>
-              }
-            </div>
-            <edu-filter-bar [fields]="enrollmentFields" [(values)]="enrollmentFilters" placeholder="Rechercher" />
-            <div class="table-scroll">
-              <table class="data">
-                <thead>
-                  <tr>
-                    <th scope="col">Inscrit le</th>
-                    <th scope="col">Statut</th>
-                    <th scope="col">Classes</th>
-                    <th scope="col" class="row-actions-cell">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (e of shownEnrollments(); track e.id) {
-                    <tr>
-                      <td>{{ e.enrollmentDate | date: 'dd/MM/yyyy' }}</td>
-                      <td>{{ enrollmentStatus[e.status] ?? e.status }}</td>
-                      <td>
-                        @for (a of e.assignments; track a.startDate) {
-                          <div>
-                            {{ classCode(a.schoolClassId) }}
-                            <span class="cell-person-detail">
-                              depuis le {{ a.startDate | date: 'dd/MM/yyyy' }}
-                              @if (a.endDate) {
-                                jusqu'au {{ a.endDate | date: 'dd/MM/yyyy' }}
-                              }
-                            </span>
-                          </div>
-                        }
-                      </td>
-                      <td class="row-actions-cell">
-                        <edu-row-actions [actions]="enrollmentActions(e)" [of]="e.enrollmentDate" />
-                      </td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="4" class="list-empty"><edu-empty-state icon="cap" title="Aucune inscription" /></td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </section>
-        }
-        @case ('requests') {
-          <section class="list-panel" aria-labelledby="requests-title">
-            <div class="panel-head">
-              <h2 id="requests-title">Demandes de documents</h2>
-            </div>
-            <edu-filter-bar [fields]="requestFields" [(values)]="requestFilters" placeholder="Rechercher une demande" />
-            <div class="table-scroll">
-              <table class="data">
-                <thead>
-                  <tr>
-                    <th scope="col">Document</th>
-                    <th scope="col">Date</th>
-                    <th scope="col">Statut</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (r of shownRequests(); track r.id) {
-                    <tr>
-                      <td>{{ r.documentType.label.fr }}</td>
-                      <td>{{ r.requestedAt | date: 'dd/MM/yyyy' }}</td>
-                      <td>
-                        <span class="badge {{ documentStatuses[r.status].badge }}">{{
-                          documentStatuses[r.status].label
-                        }}</span>
-                      </td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="3" class="list-empty"><edu-empty-state icon="file" title="Aucune demande" /></td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </section>
-        }
-      }
+      </div>
     </div>
-
-    @if (life().length > 0) {
-      <aside class="record-life" aria-labelledby="life-title">
-        <h2 id="life-title">Fil du dossier</h2>
-        <ol>
-          @for (e of life(); track $index) {
-            <li>
-              <button type="button" (click)="show(e.section)">
-                <span [class]="'rv-dot tone-' + e.tone" aria-hidden="true"></span>
-                <span class="record-life-text">
-                  <span>{{ e.date | date: 'd MMM y' }}</span>
-                  <strong>{{ e.title }}</strong>
-                  <span>{{ e.detail }}</span>
-                </span>
-              </button>
-            </li>
-          }
-        </ol>
-      </aside>
-    }
   </div>
 
   <edu-modal
@@ -655,6 +1017,142 @@
       <button type="submit" class="btn" form="class-change-form" [disabled]="!classChange.schoolClassId">
         Changer de classe
       </button>
+    </div>
+  </edu-modal>
+
+  <edu-modal
+    icon="approve"
+    title="Choisir la classe"
+    subtitle="L’inscription en attente est validée dans cette classe"
+    [open]="isOpen('validate')"
+    (openChange)="closeDialog($event)"
+  >
+    <form id="validate-form" class="form" (ngSubmit)="validate()">
+      <div class="field">
+        <label for="validate-class">Classe</label>
+        <select id="validate-class" name="validateClass" [(ngModel)]="validation.schoolClassId" required>
+          <option value="">Choisir…</option>
+          @for (c of validateClasses(); track c.id) {
+            <option [value]="c.id">{{ c.code }}{{ c.name ? ' · ' + c.name : '' }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="validate-date">À partir du</label>
+        <input id="validate-date" name="validateDate" type="date" [(ngModel)]="validation.date" required />
+      </div>
+      @if (validateClasses().length === 0) {
+        <p class="edu-muted field-wide">
+          Aucune classe de ce niveau pour cette année : créez-la dans Étudiant → Classes.
+        </p>
+      }
+    </form>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+      <button type="submit" class="btn" form="validate-form" [disabled]="!validation.schoolClassId">
+        Valider l’inscription
+      </button>
+    </div>
+  </edu-modal>
+
+  <edu-modal
+    icon="edit"
+    title="Bourse"
+    subtitle="Part des frais de l'année accordée par l'administration"
+    [open]="isOpen('scholarship')"
+    (openChange)="closeDialog($event)"
+  >
+    <form id="scholarship-form" class="form" (ngSubmit)="saveScholarship()">
+      <div class="field">
+        <label for="scholarship-percent">Bourse (%)</label>
+        <input
+          id="scholarship-percent"
+          name="percent"
+          type="number"
+          min="0"
+          max="100"
+          step="0.01"
+          required
+          [(ngModel)]="scholarship.percent"
+        />
+      </div>
+      <p class="field-wide sd-muted">
+        Ce qui est déjà payé reste acquis. Le reste à payer est à nouveau découpé selon le mode de paiement. Mettez 0
+        pour retirer la bourse.
+      </p>
+    </form>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+      <button
+        type="submit"
+        class="btn"
+        form="scholarship-form"
+        [disabled]="scholarship.percent < 0 || scholarship.percent > 100"
+      >
+        Enregistrer la bourse
+      </button>
+    </div>
+  </edu-modal>
+  <edu-modal
+    icon="wallet"
+    title="Encaisser un paiement"
+    subtitle="N'importe quel montant : il règle les premières tranches dues"
+    [open]="isOpen('pay')"
+    (openChange)="closeDialog($event)"
+  >
+    <form id="pay-form" class="form" (ngSubmit)="savePay()">
+      <div class="field">
+        <label for="pay-amount">Montant (DT)</label>
+        <input
+          id="pay-amount"
+          name="amount"
+          type="number"
+          min="0.001"
+          step="0.001"
+          required
+          [(ngModel)]="payment.amount"
+        />
+      </div>
+      <div class="field">
+        <label for="pay-method">Moyen</label>
+        <select id="pay-method" name="method" [(ngModel)]="payment.method">
+          @for (m of paymentMethodChoices; track m[0]) {
+            <option [value]="m[0]">{{ m[1] }}</option>
+          }
+        </select>
+      </div>
+      <div class="field field-wide">
+        <label for="pay-ref">Référence (chèque, virement…)</label>
+        <input id="pay-ref" name="reference" maxlength="100" [(ngModel)]="payment.reference" />
+      </div>
+    </form>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+      <button type="submit" class="btn" form="pay-form" [disabled]="!payment.amount || payment.amount <= 0">
+        Enregistrer le paiement
+      </button>
+    </div>
+  </edu-modal>
+  <edu-modal
+    icon="edit"
+    title="Mode de paiement"
+    subtitle="Le reste à payer est découpé selon ce mode"
+    [open]="isOpen('mode')"
+    (openChange)="closeDialog($event)"
+  >
+    <form id="mode-form" class="form" (ngSubmit)="saveMode()">
+      <div class="field field-wide">
+        <label for="mode-select">Mode</label>
+        <select id="mode-select" name="mode" [(ngModel)]="modeChange.paymentModeId" required>
+          @for (m of activeModes(); track m.id) {
+            <option [value]="m.id">{{ m.code }} · {{ m.label }} ({{ m.percentThisYear }} % cette année)</option>
+          }
+        </select>
+      </div>
+    </form>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="dialog.set(null)">Annuler</button>
+      <button type="submit" class="btn" form="mode-form" [disabled]="!modeChange.paymentModeId">Enregistrer</button>
     </div>
   </edu-modal>
 }

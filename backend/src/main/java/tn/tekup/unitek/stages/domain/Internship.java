@@ -77,6 +77,19 @@ public class Internship extends TenantEntity {
     @JoinColumn(name = "requested_session_id")
     private DefenseSession requestedSession;
 
+    /** The request session it was declared in (null for internships declared before sessions existed). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "campaign_id")
+    private InternshipCampaign campaign;
+
+    /** The permanent teacher the internship office handed the request to, who approves or refuses it. */
+    private UUID followUpTeacherId;
+
+    private Instant followUpAssignedAt;
+
+    /** PFE: when the student asked their academic supervisor for the authorization to defend. */
+    private Instant authorizationRequestedAt;
+
     @OneToMany(mappedBy = "internship", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("createdAt")
     private List<InternshipStatusChange> statusChanges = new ArrayList<>();
@@ -213,6 +226,38 @@ public class Internship extends TenantEntity {
 
     public void setCompanySupervisor(CompanySupervisor companySupervisor) {
         this.companySupervisor = companySupervisor;
+    }
+
+    public InternshipCampaign getCampaign() {
+        return campaign;
+    }
+
+    public void setCampaign(InternshipCampaign campaign) {
+        this.campaign = campaign;
+    }
+
+    public UUID getFollowUpTeacherId() {
+        return followUpTeacherId;
+    }
+
+    public void setFollowUpTeacherId(UUID followUpTeacherId) {
+        this.followUpTeacherId = followUpTeacherId;
+    }
+
+    public Instant getFollowUpAssignedAt() {
+        return followUpAssignedAt;
+    }
+
+    public void setFollowUpAssignedAt(Instant followUpAssignedAt) {
+        this.followUpAssignedAt = followUpAssignedAt;
+    }
+
+    public Instant getAuthorizationRequestedAt() {
+        return authorizationRequestedAt;
+    }
+
+    public void setAuthorizationRequestedAt(Instant authorizationRequestedAt) {
+        this.authorizationRequestedAt = authorizationRequestedAt;
     }
 
     public DefenseSession getRequestedSession() {

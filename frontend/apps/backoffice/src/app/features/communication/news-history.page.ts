@@ -1,24 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService, errorMessage } from '@edu/core';
-import {
-  Actualite,
-  CommTabsComponent,
-  FileView,
-  IconComponent,
-  ModalComponent,
-  NEWS_STATE,
-  addDays,
-  fileInfo,
-  fileTone,
-  isoDay,
-  monthTitle,
-  norm,
-  plural,
-  shortDay,
-  sizeText,
-  stateFor,
-} from '@edu/ui';
+import { Actualite, CommTabsComponent, FileView, IconComponent, ModalComponent, NEWS_STATE, addDays, fileInfo, fileTone, isoDay, monthTitle, norm, plural, shortDay, sizeText, stateFor, toastSignal, toHtml } from '@edu/ui';
 
 /**
  * Historique des actualités: the expired ones, by month of their end, never deleted. One opens to read; republishing
@@ -42,11 +25,12 @@ export class NewsHistoryPage {
   protected readonly to = signal('');
   protected readonly notify = signal(true);
   protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
   protected readonly toast = signal<string | null>(null);
   protected readonly stateLabel = NEWS_STATE;
   protected readonly tone = fileTone;
   protected readonly day = shortDay;
+  protected readonly html = toHtml;
   private readonly today = isoDay(new Date());
   private readonly ask = inject(ActivatedRoute).snapshot.queryParamMap.get('republier');
 

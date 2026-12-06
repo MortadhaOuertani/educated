@@ -26,6 +26,7 @@ import { filter } from 'rxjs';
 import { ConfirmHostComponent } from '../confirm/confirm-host.component';
 import { IconComponent } from '../icon/icon.component';
 import { ThemeService } from '../theme/theme.service';
+import { TOAST_MS, ToastService } from '../toast/toast.service';
 import { MailItem } from '../mail/mail.model';
 import { NotificationItem, notificationLink, portalPages } from '../notifications/notifications.model';
 import { NavGroup, NavItem, bottomBarItems, groupOfUrl, initialsOf, timeAgo } from './shell.model';
@@ -37,7 +38,6 @@ const HOME_ACTIVE: IsActiveMatchOptions = {
   matrixParams: 'ignored',
 };
 /** How long a notification pop-up stays on screen. */
-const TOAST_MS = 6000;
 const SECTION_ACTIVE: IsActiveMatchOptions = { ...HOME_ACTIVE, paths: 'subset' };
 /** Where the open / closed state of the side menu is remembered on this browser. */
 const COLLAPSED_KEY = 'edu-nav-collapsed';
@@ -50,9 +50,14 @@ function plain(text: string): string {
     .toLowerCase();
 }
 
+/** The menu as the person left it; never chosen yet, closed on a tablet-sized screen so the page has the room. */
 function readCollapsed(): boolean {
   try {
-    return localStorage.getItem(COLLAPSED_KEY) === '1';
+    const saved = localStorage.getItem(COLLAPSED_KEY);
+    if (saved !== null) {
+      return saved === '1';
+    }
+    return typeof matchMedia === 'function' && matchMedia('(max-width: 1100px)').matches;
   } catch {
     return false;
   }
@@ -80,7 +85,13 @@ export class ShellComponent {
   readonly navItems = input<NavItem[]>([]);
   /** Modules of the back office; when given, they replace `navItems` in the menu. */
   readonly navGroups = input<NavGroup[]>([]);
-
+  /** The person's photo, shown instead of the initials. */
+  readonly avatarUrl = input<string | null>(null);
+  /** Where the person in the top bar leads (their profile), if the portal has one. */
+  readonly profileLink = input<string | null>(null);
+  /** 'top': the sections as a bar across the top and the screens of the open section under it, no side menu. */
+  readonly layout = input<'side' | 'top'>('side');
+  protected readonly top = computed(() => this.layout() === 'top' && this.navGroups().length > 0);
   protected readonly session = inject(SessionService);
   protected readonly theme = inject(ThemeService);
   protected readonly establishment = computed(() => {
@@ -103,6 +114,27 @@ export class ShellComponent {
   );
   /** The module of the current page; its screens fill the menu panel. */
   protected readonly currentGroup = computed(() => groupOfUrl(this.navGroups(), this.url()) ?? this.navGroups()[0]);
+  /** The section the page belongs to, or null for a page outside the menu (the profile). */
+  protected readonly activeGroup = computed(() => groupOfUrl(this.navGroups(), this.url()));
+
+  /** The side menu's own search: only the screens (or modules) whose name matches stay, their modules open. */
+  protected readonly navQuery = signal('');
+  protected readonly shownGroups = computed(() => {
+    const words = plain(this.navQuery()).split(/\s+/).filter(Boolean);
+    if (words.length === 0) {
+      return this.navGroups();
+    }
+    return this.navGroups()
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => words.every((w) => plain(item.label + ' ' + group.label).includes(w))),
+      }))
+      .filter((group) => group.items.length > 0);
+  });
+  protected readonly shownItems = computed(() => {
+    const words = plain(this.navQuery()).split(/\s+/).filter(Boolean);
+    return this.navItems().filter((item) => words.every((w) => plain(item.label).includes(w)));
+  });
 
   protected readonly searchDialog = viewChild<ElementRef<HTMLDialogElement>>('searchDialog');
   private readonly notificationsMenu = viewChild<ElementRef<HTMLElement>>('notificationsMenu');
@@ -134,7 +166,10 @@ export class ShellComponent {
   );
   /** Pop-ups of the notifications that just arrived (at most three, each shown for a few seconds). */
   protected readonly toasts = signal<LiveNotification[]>([]);
+  /** Page messages (saved, sent, refused...), shown above the notifications. */
+  protected readonly pageToasts = inject(ToastService);
   protected readonly bottomItems = computed(() => bottomBarItems(this.allItems()));
+  protected readonly enabledItems = computed(() => this.allItems().filter((item) => !item.disabled));
   protected readonly initials = computed(() => initialsOf(this.session.displayName()));
 
   /** The theme last saved on the account (LIGHT, DARK or SYSTEM); null until the person is signed in. */
@@ -232,6 +267,17 @@ export class ShellComponent {
    */
   protected activeOptions(link: string): IsActiveMatchOptions {
     return link === '/' ? HOME_ACTIVE : SECTION_ACTIVE;
+  }
+
+  /** A section menu of the top bar opened: it shows under its button, kept inside the window. */
+  protected placeMenu(event: Event, trigger: HTMLElement, menu: HTMLElement): void {
+    if ((event as ToggleEvent).newState !== 'open') {
+      return;
+    }
+    const box = trigger.getBoundingClientRect();
+    const left = Math.max(8, Math.min(box.left, window.innerWidth - menu.offsetWidth - 8));
+    menu.style.top = `${box.bottom + 6}px`;
+    menu.style.left = `${left}px`;
   }
 
   protected toggleMenu(): void {

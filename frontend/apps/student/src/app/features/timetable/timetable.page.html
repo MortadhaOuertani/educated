@@ -1,52 +1,42 @@
-<div class="card-header">
-  <h1>Emploi du temps</h1>
-  <span class="edu-muted">Cliquez sur une séance pour voir l'enseignant et la salle.</span>
-</div>
+<header class="st-head">
+  <div>
+    <h1>Emploi du temps</h1>
+    <p>Cliquez sur une séance pour voir l’enseignant et la salle.</p>
+  </div>
+  <ul class="tt-legend" aria-label="Légende">
+    <li><span class="legend-dot edu-event-blue"></span>Cours</li>
+    <li><span class="legend-dot edu-event-green"></span>TD</li>
+    <li><span class="legend-dot edu-event-cyan"></span>TP</li>
+    <li><span class="legend-dot edu-event-amber"></span>Projet</li>
+    <li><span class="legend-dot edu-event-violet"></span>Rattrapage</li>
+    <li><span class="legend-dot edu-event-cancelled"></span>Annulée</li>
+  </ul>
+</header>
 
 @if (error()) {
   <p class="edu-error" role="alert">{{ error() }}</p>
 }
 
 @if (selected(); as s) {
-  <section class="panel session-bar" aria-labelledby="selected-title">
-    <div class="panel-item">
-      <span class="icon-box" [class]="s.status === 'CANCELLED' ? 'tone-red' : 'tone-blue'"
-        ><edu-icon name="calendar"
-      /></span>
-      <div class="session-bar-text">
-        <p class="panel-item-title" id="selected-title">
-          {{ s.subjectName }} · {{ types[s.sessionType] ?? s.sessionType }}
-        </p>
-        <p class="panel-item-detail">
-          {{ s.date | date: 'EEEE d MMMM' }} · {{ time(s.startTime) }} – {{ time(s.endTime) }} · salle
-          {{ s.roomCode ?? 'à définir' }}
-        </p>
-        <p class="panel-item-detail">{{ s.teacherName ?? 'Enseignant à confirmer' }}</p>
-        <p>
-          @if (s.status === 'CANCELLED') {
-            <span class="badge badge-danger"
-              >Annulée{{ s.cancellationReason ? ' : ' + s.cancellationReason : '' }}</span
-            >
-          }
-          @if (s.makeUp) {
-            <span class="badge badge-info">Rattrapage</span>
-          }
-        </p>
-      </div>
-      <div class="actions">
-        <button type="button" class="btn btn-secondary" (click)="selected.set(null)">Fermer</button>
-      </div>
+  <section class="st-panel tt-selected" aria-labelledby="selected-title">
+    <span class="st-icon" [class.bad]="s.status === 'CANCELLED'"><edu-icon name="calendar" /></span>
+    <div class="st-row-main">
+      <strong id="selected-title">{{ s.subjectName }} · {{ types[s.sessionType] ?? s.sessionType }}</strong>
+      <span>{{ s.date | date: 'EEEE d MMMM' }} · {{ time(s.startTime) }}–{{ time(s.endTime) }} · salle {{ s.roomCode ?? 'à définir' }}</span>
+      <span>{{ s.teacherName ?? 'Enseignant à confirmer' }}</span>
+    </div>
+    <div class="tt-selected-side">
+      @if (s.status === 'CANCELLED') {
+        <span class="badge badge-danger">Annulée{{ s.cancellationReason ? ' : ' + s.cancellationReason : '' }}</span>
+      }
+      @if (s.makeUp) {
+        <span class="badge badge-info">Rattrapage</span>
+      }
+      <button type="button" class="btn btn-ghost btn-sm" (click)="selected.set(null)" aria-label="Fermer le détail"><edu-icon name="close" /></button>
     </div>
   </section>
 }
 
-<edu-calendar [events]="events()" (rangeChange)="load($event)" (eventSelect)="select($event)" />
-
-<ul class="calendar-legend" aria-label="Légende">
-  <li><span class="legend-dot edu-event-blue"></span>Cours</li>
-  <li><span class="legend-dot edu-event-green"></span>TD</li>
-  <li><span class="legend-dot edu-event-cyan"></span>TP</li>
-  <li><span class="legend-dot edu-event-amber"></span>Projet</li>
-  <li><span class="legend-dot edu-event-violet"></span>Rattrapage</li>
-  <li><span class="legend-dot edu-event-cancelled"></span>Annulée</li>
-</ul>
+<section class="tt-calendar" aria-label="Calendrier">
+  <edu-calendar [events]="events()" (rangeChange)="load($event)" (eventSelect)="select($event)" />
+</section>

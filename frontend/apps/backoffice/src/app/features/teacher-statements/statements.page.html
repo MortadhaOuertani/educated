@@ -12,7 +12,12 @@
         </svg>
         Exporter
       </button>
-      <button type="button" class="ax-btn-line" (click)="remindAll(toRemind())" [disabled]="busy() || toRemind().length === 0">
+      <button
+        type="button"
+        class="ax-btn-line"
+        (click)="remindAll(toRemind())"
+        [disabled]="busy() || toRemind().length === 0"
+      >
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.75">
           <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"></path>
         </svg>
@@ -31,23 +36,6 @@
       </button>
     </div>
   </header>
-
-  @if (error()) {
-    <p class="ax-banner ax-banner-bad" role="alert">{{ error() }}</p>
-  }
-  @if (notice()) {
-    <p class="ax-banner ax-banner-ok" role="status">
-      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke-width="3">
-        <path [attr.d]="icon.check"></path>
-      </svg>
-      <span>{{ notice() }}</span>
-      <button type="button" class="ax-banner-close" aria-label="Fermer" (click)="notice.set(null)">
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" stroke-width="2">
-          <path d="M18 6 6 18M6 6l12 12"></path>
-        </svg>
-      </button>
-    </p>
-  }
 
   <section aria-label="Mois" class="ax-months">
     <div role="group" aria-label="Semestre" class="ax-sem">
@@ -137,8 +125,8 @@
         <span class="ax-note">Montants en dinars (DT). Cliquez un titre de colonne pour trier.</span>
       </div>
 
-      <div class="ax-filters">
-        <div class="ax-field">
+      <div class="ax-filters" [class.open]="filtersOpen()">
+        <div class="ax-field ax-keep">
           <span id="mp-label">Mois</span>
           <div class="ax-mp" tabindex="-1" (keydown.escape)="pickerOpen.set(false)">
             <button
@@ -245,39 +233,60 @@
             />
           </span>
         </label>
+        <button
+          type="button"
+          class="ui-btn ui-btn-outline ax-filters-toggle"
+          [attr.aria-expanded]="filtersOpen()"
+          (click)="filtersOpen.set(!filtersOpen())"
+        >
+          <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 5h18l-7 8v6l-4 2v-8z"></path>
+          </svg>
+          Filtres
+        </button>
         <label class="ax-field">
           <span>Grade</span>
-          <select class="ax-w190" [value]="grade()" (change)="setFilter('grade', $any($event.target).value)">
+          <edu-combobox class="ax-w190" [value]="grade()" (valueChange)="setFilter('grade', $event)" ariaLabel="Grade">
             <option value="all">Tous les grades</option>
             @for (g of grades(); track g) {
               <option [value]="g" [selected]="grade() === g">{{ g }}</option>
             }
-          </select>
+          </edu-combobox>
         </label>
         <label class="ax-field">
           <span>Statut</span>
-          <select class="ax-w140" [value]="statut()" (change)="setFilter('statut', $any($event.target).value)">
+          <edu-combobox class="ax-w140" [value]="statut()" (valueChange)="setFilter('statut', $event)" ariaLabel="Statut">
             <option value="all">Tous</option>
             <option value="perm">Permanent</option>
             <option value="vac">Vacataire</option>
-          </select>
+          </edu-combobox>
         </label>
         <label class="ax-field">
           <span>Contient des honoraires de</span>
-          <select class="ax-w190" [value]="feeFilter()" (change)="setFilter('feeFilter', $any($event.target).value)">
+          <edu-combobox class="ax-w190" [value]="feeFilter()" (valueChange)="setFilter('feeFilter', $event)" ariaLabel="Contient des honoraires de">
             <option value="all">Tout type</option>
             @for (k of feeKeys; track k) {
               <option [value]="k" [selected]="feeFilter() === k">{{ feeLabel[k] }}</option>
             }
-          </select>
+          </edu-combobox>
         </label>
         <label class="ax-field">
           <span>Approbation direction</span>
-          <select class="ax-w150" [value]="dirFilter()" (change)="setFilter('dirFilter', $any($event.target).value)">
+          <edu-combobox class="ax-w150" [value]="dirFilter()" (valueChange)="setFilter('dirFilter', $event)" ariaLabel="Approbation direction">
             <option value="all">Toutes</option>
             <option value="yes">Approuvés</option>
             <option value="no">Pas approuvés</option>
-          </select>
+          </edu-combobox>
         </label>
       </div>
 
@@ -298,7 +307,9 @@
           }
         </div>
         <div class="ax-result">
-          <span class="tnum">{{ filtered().length }} état{{ filtered().length > 1 ? 's' : '' }} sur {{ data().length }}</span>
+          <span class="tnum"
+            >{{ filtered().length }} état{{ filtered().length > 1 ? 's' : '' }} sur {{ data().length }}</span
+          >
           @if (anyFilter()) {
             <button type="button" class="ax-btn-ghost" (click)="clearFilters()">Effacer les filtres</button>
           }
@@ -334,7 +345,9 @@
         </button>
         <button type="button" class="ax-bulk-btn" (click)="exportCsv(selection())">Exporter</button>
         <button type="button" class="ax-bulk-btn ax-bulk-close" aria-label="Désélectionner" (click)="selected.set({})">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
         </button>
       </div>
     }
@@ -352,12 +365,7 @@
 
         <div class="ax-grid ax-heads" [style.grid-template-columns]="cols">
           <span class="ax-check-cell">
-            <input
-              type="checkbox"
-              aria-label="Sélectionner la page"
-              [checked]="allChecked()"
-              (change)="toggleAll()"
-            />
+            <input type="checkbox" aria-label="Sélectionner la page" [checked]="allChecked()" (change)="toggleAll()" />
           </span>
           @for (h of heads; track h.key) {
             <span class="ax-head-cell align-{{ h.align }}" [class.ax-head-total]="h.key === 'total'">
@@ -433,12 +441,9 @@
                     <path [attr.d]="r.claimed ? icon.flag : r.ensOk ? icon.check : icon.dash"></path>
                   </svg>
                 </span>
-                <span
-                  class="tnum ax-tick-text"
-                  [class.ok]="r.ensOk && !r.claimed"
-                  [class.bad]="r.claimed"
-                  >{{ ensText(r) }}</span
-                >
+                <span class="tnum ax-tick-text" [class.ok]="r.ensOk && !r.claimed" [class.bad]="r.claimed">{{
+                  ensText(r)
+                }}</span>
               </span>
               <span class="ax-approval" [title]="dirTitle(r)">
                 <span aria-hidden="true" class="ax-tick" [class.ok]="r.dirOk">

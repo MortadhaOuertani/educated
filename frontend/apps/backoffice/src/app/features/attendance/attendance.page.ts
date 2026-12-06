@@ -4,21 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { ApiService, SessionService, errorMessage, isoDate, shortTime, LiveService } from '@edu/core';
-import {
-  RowAction,
-  RowActionsComponent,
-  RecordActionsDirective,
-  RecordViewsComponent,
-  RecordCard,
-  ComboboxComponent,
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  ModalComponent,
-  applyFilters,
-  optionsOf,
-  EmptyStateComponent,
-} from '@edu/ui';
+import { RowAction, RowActionsComponent, RecordActionsDirective, RecordViewsComponent, RecordCard, ComboboxComponent, FilterBarComponent, FilterField, FilterValues, ModalComponent, applyFilters, optionsOf, EmptyStateComponent, toastSignal } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
 
 const YES_NO = { true: 'Oui', false: 'Non' };
@@ -84,8 +70,8 @@ export class AttendancePage {
   protected readonly sheet = signal<Sheet | null>(null);
   protected readonly teachers = signal<TeacherOption[]>([]);
   protected readonly hours = signal<TeacherHours[]>([]);
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
 
   protected readonly pendingHours = computed(() => hoursToValidate(this.hours()));
 

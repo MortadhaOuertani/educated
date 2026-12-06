@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { ASSESSMENT_TYPE, ApiService, SessionService, errorMessage } from '@edu/core';
@@ -14,10 +14,12 @@ import {
   RowAction,
   RowActionsComponent,
   EmptyStateComponent,
+  toastSignal,
 } from '@edu/ui';
 import { PlanSubject, StudyPlan, SUBJECT_RHYTHM, Subject, hourParts, hoursBar, weightsText } from './catalog.model';
 import { LineBar, LineRowComponent } from '../../shared/line-row.component';
 import { RecordActions } from '../../shared/record-actions.service';
+import { CurrentYearService } from '../../core/current-year.service';
 import {
   PathLevel,
   PathOption,
@@ -30,7 +32,7 @@ import {
 
 /** Which list the page shows (route data `only`). */
 type View = 'units' | 'subjects';
-type Dialog = 'unit' | 'subject';
+type Dialog = 'unit' | 'subject' | 'copy';
 
 const YES_NO = { true: 'Oui', false: 'Non' };
 const SEMESTERS = [1, 2];
@@ -57,6 +59,16 @@ export class UnitsPage {
   protected readonly session = inject(SessionService);
   protected readonly act = inject(RecordActions);
   private readonly api = inject(ApiService);
+  /** Each academic year has its own study plans: the page shows those of the year chosen in the top bar. */
+  protected readonly year = inject(CurrentYearService);
+  /** The years whose plans can be copied into the chosen one. */
+  protected readonly otherYears = computed(() =>
+    this.year
+      .years()
+      .filter((y) => y.id !== this.year.year()?.id)
+      .sort((a, b) => b.startDate.localeCompare(a.startDate)),
+  );
+  protected copyFrom = '';
 
   protected readonly view: View = inject(ActivatedRoute).snapshot.data['only'] ?? 'units';
   protected readonly title = this.view === 'units' ? 'Unités' : 'Matières des unités';
@@ -76,8 +88,8 @@ export class UnitsPage {
   protected readonly editId = signal<string | null>(null);
   /** The units opened to show their subjects. */
   protected readonly opened = signal<ReadonlySet<string>>(new Set());
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
 
   protected readonly units = computed(() => unitRows(this.plans(), this.levels(), this.programs()));
   protected readonly unitSubjects = computed(() => unitSubjectRows(this.units(), ASSESSMENT_TYPE));
@@ -195,7 +207,46 @@ export class UnitsPage {
     this.load<PathOption[]>('/parametrage/specializations', this.specializations);
     this.load<PathOption[]>('/parametrage/diplomas', this.diplomas);
     this.load<Subject[]>('/pedagogie/subjects', this.subjects);
-    this.loadPlans();
+    this.year.load();
+    effect(() => {
+      if (this.year.year()) {
+        untracked(() => this.loadPlans());
+      }
+    });
+  }
+
+  protected openCopy(): void {
+    this.copyFrom = this.otherYears()[0]?.id ?? '';
+    this.dialog.set('copy');
+  }
+
+  /** Copies the plans of another year into the chosen one; levels already planned this year are left alone. */
+  protected copyPlans(): void {
+    const toYearId = this.year.year()?.id;
+    const from = this.year.years().find((y) => y.id === this.copyFrom);
+    if (!toYearId || !from) {
+      return;
+    }
+    this.api
+      .post<{ copied: number; skipped: number }>('/pedagogie/study-plans/copy', { fromYearId: from.id, toYearId })
+      .subscribe({
+        next: (r) => {
+          this.dialog.set(null);
+          const kept =
+            r.skipped > 0
+              ? ` ${r.skipped} déjà présent${r.skipped > 1 ? 's' : ''}, gardé${r.skipped > 1 ? 's' : ''} tel${r.skipped > 1 ? 's' : ''} quel${r.skipped > 1 ? 's' : ''}.`
+              : '';
+          if (r.copied === 0 && r.skipped === 0) {
+            this.error.set(`L’année ${from.code} n’a aucun plan d’études à copier.`);
+          } else {
+            this.notice.set(
+              `${r.copied} plan${r.copied > 1 ? 's' : ''} copié${r.copied > 1 ? 's' : ''} depuis ${from.code}.${kept}`,
+            );
+          }
+          this.loadPlans();
+        },
+        error: (e) => this.error.set(errorMessage(e)),
+      });
   }
 
   protected toggle(unitId: string): void {
@@ -243,6 +294,7 @@ export class UnitsPage {
       : this.api.post('/pedagogie/units', {
           studyLevelId: this.unitForm.levelId,
           semesterNumber: this.unitForm.semesterNumber,
+          academicYearId: this.year.year()?.id,
           unit: body,
         });
     this.send(request, id ? 'Unité modifiée.' : 'Unité ajoutée.');
@@ -350,11 +402,14 @@ export class UnitsPage {
   }
 
   private loadPlans(): void {
-    this.load<StudyPlan[]>('/pedagogie/study-plans', this.plans);
+    const academicYearId = this.year.year()?.id;
+    if (academicYearId) {
+      this.load<StudyPlan[]>('/pedagogie/study-plans', this.plans, { academicYearId });
+    }
   }
 
-  private load<T>(path: string, target: { set(value: T): void }): void {
-    this.api.get<T>(path).subscribe({
+  private load<T>(path: string, target: { set(value: T): void }, params?: Record<string, string>): void {
+    this.api.get<T>(path, params).subscribe({
       next: (value) => target.set(value),
       error: (e) => this.error.set(errorMessage(e)),
     });

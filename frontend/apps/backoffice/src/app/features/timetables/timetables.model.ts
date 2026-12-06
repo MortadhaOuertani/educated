@@ -358,3 +358,13 @@ export function hoursText(hours: number): string {
   const minutes = Math.round((hours - whole) * 60);
   return `${whole}h${String(minutes).padStart(2, '0')}`;
 }
+
+/** What the super admin is told before deleting a timetable with all its sessions. */
+export function deleteEverythingMessage(name: string): string {
+  return (
+    `La version « ${name} » sera supprimée avec toutes ses séances, y compris les séances passées. ` +
+    'Leurs feuilles d’appel (absences des étudiants), la présence des enseignants, le cahier de textes, ' +
+    'les devoirs et les rattrapages liés seront supprimés aussi, et ces heures ne compteront plus dans les ' +
+    'honoraires non encore payés. Cette action est définitive.'
+  );
+}

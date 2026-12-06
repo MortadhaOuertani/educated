@@ -1,1 +1,1536 @@
 /* Styles only this app needs. Shared styles live in libs/ui/src/styles (see FRONTEND-STANDARD.md). */
+
+// ---- Messagerie: the tabs above the two panes.
+.sm-tabs {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--edu-border);
+  border-radius: 12px;
+  background: var(--edu-surface);
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    color: var(--edu-muted);
+    font: inherit;
+    font-size: var(--edu-text-sm);
+    font-weight: 600;
+    cursor: pointer;
+
+    &.on {
+      background: var(--edu-primary-soft);
+      color: var(--edu-primary);
+    }
+  }
+}
+
+.sm-count {
+  min-width: 1.2rem;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--edu-danger);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.2rem;
+  text-align: center;
+}
+
+.sm-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--edu-border);
+  color: var(--edu-muted);
+  font-size: 12px;
+}
+
+.sm-start {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px;
+  border-bottom: 1px solid var(--edu-border);
+
+  edu-combobox {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.sm-new {
+  width: 100%;
+  justify-content: center;
+}
+
+.sm-body {
+  white-space: pre-line;
+}
+
+.sm-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 1px solid var(--edu-border);
+    border-radius: 999px;
+    background: var(--edu-surface);
+    font: inherit;
+    font-size: var(--edu-text-sm);
+    cursor: pointer;
+  }
+}
+
+.sm-noreply {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edu-border);
+  color: var(--edu-muted);
+  font-size: 12px;
+}
+
+// ---- Profile: the card (photo, name, matricule) on the side, the details or their form in the main column.
+.pf-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.pf-photo {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+  font-size: 2rem;
+  font-weight: 800;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.pf-id {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.pf-name {
+  font-size: 1.15rem;
+}
+
+.pf-buttons {
+  display: flex;
+  gap: 8px;
+
+  label.btn {
+    cursor: pointer;
+  }
+}
+
+.pf-hint {
+  color: var(--edu-muted);
+  font-size: 12px;
+}
+
+.pf-mini {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0.25rem 0 0;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--edu-border);
+
+  dt {
+    color: var(--edu-muted);
+    font-size: 12px;
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-weight: 600;
+  }
+}
+
+.pf-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 1.1rem 1.5rem;
+  margin: 0 0 1.25rem;
+
+  dt {
+    color: var(--edu-muted);
+    font-size: 12px;
+  }
+
+  dd {
+    margin: 3px 0 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .pf-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.pf-group {
+  margin: 0;
+  padding: 0 0 1rem;
+  border: 0;
+  border-bottom: 1px solid var(--edu-border);
+
+  legend {
+    margin-bottom: 0.75rem;
+    padding: 0;
+    font-size: var(--edu-text-sm);
+    font-weight: 650;
+  }
+}
+
+.pf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+// The year in the top bar is shown, not chosen: the student follows the current year.
+.edu-year-static {
+  cursor: default;
+}
+
+// ---- Top navigation (shell layout="top"): the sections across a white bar, the screens of the open section in a
+// second bar under it, the page on a light grey ground with white rounded panels and black main buttons.
+.edu-app-top {
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--edu-bg);
+
+  .edu-topbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 1.5rem;
+    height: 4rem;
+    padding: 0 clamp(1rem, 3vw, 2.5rem);
+    background: var(--edu-surface);
+    backdrop-filter: none;
+  }
+
+  // The school logo already carries its name; the person shows as the avatar (its name in the tooltip).
+  .edu-school {
+    margin: 0;
+  }
+
+  // Messagerie is in the bar and the theme in « Mon profil »: their top-bar buttons would repeat them.
+  .edu-school-name,
+  .edu-me-text,
+  .edu-theme-toggle,
+  .edu-messages-toggle,
+  .edu-year-label {
+    display: none;
+  }
+
+  .edu-me {
+    padding-inline-start: 0.5rem;
+  }
+
+  // Pages read best at a comfortable width: centred, 84rem at most.
+  .edu-main {
+    max-width: 84rem;
+    margin-inline: auto;
+    padding: 2rem clamp(1rem, 3vw, 2.5rem) 4rem;
+  }
+
+  .card,
+  .hm-card {
+    border-radius: 12px;
+    box-shadow: none;
+  }
+}
+
+.edu-topnav {
+  display: flex;
+  justify-content: center;
+  align-self: stretch;
+  gap: 0.25rem;
+  min-width: 0;
+
+  > a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0 0.55rem;
+    border-block-end: 2px solid transparent;
+    color: var(--edu-muted);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      color 150ms ease-out,
+      border-color 150ms ease-out;
+
+    edu-icon {
+      width: 1.05rem;
+      height: 1.05rem;
+      color: currentColor;
+    }
+
+    &:hover {
+      color: var(--edu-text);
+    }
+
+    &.active {
+      border-block-end-color: var(--edu-primary);
+      color: var(--edu-primary);
+      font-weight: 600;
+
+      edu-icon {
+        color: var(--edu-primary);
+      }
+    }
+  }
+}
+
+// A section with several screens: its button opens a menu (a popover placed under it by the shell).
+.edu-topnav-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.55rem;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  background: none;
+  color: var(--edu-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+
+  edu-icon {
+    width: 1.05rem;
+    height: 1.05rem;
+  }
+
+  .edu-topnav-chevron {
+    width: 0.85rem;
+    height: 0.85rem;
+    transition: transform 150ms ease-out;
+  }
+
+  &:hover,
+  &:has(+ :popover-open) {
+    color: var(--edu-text);
+  }
+
+  &:has(+ :popover-open) .edu-topnav-chevron {
+    transform: rotate(180deg);
+  }
+
+  &.active {
+    border-block-end-color: var(--edu-primary);
+    color: var(--edu-primary);
+    font-weight: 600;
+  }
+}
+
+.edu-topnav-menu {
+  position: fixed;
+  inset: auto;
+  min-width: 15rem;
+  margin: 0;
+  padding: 0.35rem;
+  border: 1px solid var(--edu-border);
+  border-radius: 12px;
+  background: var(--edu-surface);
+  box-shadow: 0 12px 32px rgb(15 23 42 / 12%);
+
+  a {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.6rem 0.7rem;
+    border-radius: 8px;
+    color: var(--edu-text);
+    font-size: 0.9rem;
+    text-decoration: none;
+
+    edu-icon {
+      width: 1rem;
+      height: 1rem;
+      color: var(--edu-muted);
+    }
+
+    &:hover,
+    &:focus-visible {
+      background: var(--edu-surface-hover);
+    }
+
+    &.active {
+      background: var(--edu-primary-soft);
+      color: var(--edu-primary);
+      font-weight: 600;
+
+      edu-icon {
+        color: var(--edu-primary);
+      }
+    }
+  }
+
+  &:popover-open {
+    animation: edu-menu-in 140ms ease-out;
+  }
+}
+
+@keyframes edu-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+// Unitek first, then the school's logo after a hairline.
+.edu-topnav-unitek span {
+  display: none;
+}
+
+.edu-topnav-unitek {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline-end: 0.85rem;
+  border-inline-end: 1px solid var(--edu-border);
+  color: var(--edu-text);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.edu-app-top .edu-topbar-start {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.edu-topnav-logout {
+  color: var(--edu-danger);
+}
+
+// Narrower screens: the sections keep only their icon; under the phone width the bottom bar takes over.
+@media (max-width: 1400px) {
+  .edu-topnav > a span,
+  .edu-topnav-trigger span {
+    display: none;
+  }
+
+  .edu-topnav > a,
+  .edu-topnav-trigger {
+    padding: 0 0.6rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .edu-app-top .edu-topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+  }
+
+  .edu-topnav {
+    display: none;
+  }
+
+  .edu-app-top .edu-school {
+    display: flex;
+  }
+
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edu-topnav > a,
+  .edu-topnav-chevron {
+    transition: none;
+  }
+
+  .edu-topnav-menu:popover-open {
+    animation: none;
+  }
+}
+
+// ==== Student pages: one design system (st-*) ====
+// A page = a header (title, one line of help, the main action on the right), then panels: white, hairline border,
+// 14px corners. Lists are rows with a leading icon tile; tables are quiet (no zebra, hover only); states are pills.
+
+.st-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block-end: 1.75rem;
+
+  h1 {
+    margin: 0;
+    font-size: clamp(1.5rem, 1.2rem + 1vw, 1.9rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  // The management space hides the line under its titles; here it tells the student what the page is for.
+  .edu-main & h1 + p {
+    display: block;
+    max-width: 62ch;
+    margin: 0.4rem 0 0;
+    color: var(--edu-muted);
+  }
+}
+
+.st-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+// Main column and a narrower side column (a form, a summary); one column under 1000px.
+.st-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 23rem);
+  align-items: start;
+  gap: 1.25rem;
+
+  @media (max-width: 1000px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.st-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.st-panel {
+  min-width: 0;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--edu-border);
+  border-radius: 14px;
+  background: var(--edu-surface);
+
+  @media (max-width: 720px) {
+    padding: 1rem;
+  }
+}
+
+// A panel whose table or list runs edge to edge.
+.st-panel-flush {
+  padding: 0;
+  overflow: hidden;
+
+  > .st-panel-head {
+    padding: 1.1rem 1.5rem 0.25rem;
+  }
+
+  > .st-rows,
+  > .st-empty,
+  > .st-scroll {
+    padding-inline: 1.5rem;
+  }
+
+  > .st-scroll {
+    padding-inline: 0;
+  }
+}
+
+.st-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 0.85rem;
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: var(--edu-primary);
+    font-size: var(--edu-text-sm);
+    font-weight: 600;
+    text-decoration: none;
+  }
+}
+
+.st-panel-hint {
+  margin: -0.4rem 0 1rem;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+}
+
+.st-count {
+  min-width: 1.4rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--edu-surface-hover);
+  color: var(--edu-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4rem;
+  text-align: center;
+}
+
+// ---- Rows: icon tile, two lines of text, something on the right.
+.st-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li + li {
+    border-block-start: 1px solid var(--edu-border);
+  }
+}
+
+.st-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.9rem;
+  padding-block: 0.85rem;
+}
+
+.st-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  span,
+  p {
+    margin: 0;
+    color: var(--edu-muted);
+    font-size: var(--edu-text-sm);
+  }
+}
+
+.st-row-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: var(--edu-text-sm);
+  text-align: end;
+}
+
+.st-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 10px;
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+
+  edu-icon {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+
+  &.ok {
+    background: var(--edu-success-soft);
+    color: var(--edu-success);
+  }
+
+  &.warn {
+    background: var(--edu-warning-soft);
+    color: var(--edu-warning);
+  }
+
+  &.bad {
+    background: var(--edu-danger-soft);
+    color: var(--edu-danger);
+  }
+}
+
+// A date tile: the day big, the month under it.
+.st-date {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 3.1rem;
+  height: 3.1rem;
+  border: 1px solid var(--edu-border);
+  border-radius: 10px;
+  line-height: 1.05;
+
+  strong {
+    font-size: 1.1rem;
+  }
+
+  span {
+    color: var(--edu-muted);
+    font-size: 11px;
+    text-transform: capitalize;
+  }
+}
+
+// ---- Figures
+.st-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+  margin: 0 0 1.25rem;
+
+  > div {
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--edu-border);
+    border-radius: 14px;
+    background: var(--edu-surface);
+  }
+
+  dt {
+    color: var(--edu-muted);
+    font-size: var(--edu-text-sm);
+  }
+
+  dd {
+    margin: 0.35rem 0 0;
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+
+    small {
+      color: var(--edu-muted);
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+  }
+
+  .ok {
+    color: var(--edu-success);
+  }
+
+  .bad {
+    color: var(--edu-danger);
+  }
+}
+
+// A thin progress bar (paid share, absence rate).
+.st-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--edu-surface-hover);
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--edu-primary);
+  }
+
+  &.ok span {
+    background: var(--edu-success);
+  }
+
+  &.warn span {
+    background: var(--edu-warning);
+  }
+
+  &.bad span {
+    background: var(--edu-danger);
+  }
+}
+
+// ---- Tables: quiet header, hairlines between rows, hover only.
+.st-scroll {
+  overflow-x: auto;
+}
+
+table.st-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--edu-text-sm);
+
+  th {
+    padding: 0.65rem 0.75rem;
+    border-block-end: 1px solid var(--edu-border);
+    color: var(--edu-muted);
+    font-size: 12px;
+    font-weight: 500;
+    text-align: start;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 0.85rem 0.75rem;
+    border-block-end: 1px solid var(--edu-border);
+    vertical-align: middle;
+  }
+
+  th:first-child,
+  td:first-child {
+    padding-inline-start: 1.5rem;
+  }
+
+  th:last-child,
+  td:last-child {
+    padding-inline-end: 1.5rem;
+  }
+
+  tbody tr:last-child td {
+    border-block-end: 0;
+  }
+
+  tbody tr:hover td {
+    background: var(--edu-surface-hover);
+  }
+
+  .num {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .st-sub {
+    display: block;
+    color: var(--edu-muted);
+    font-size: 12px;
+  }
+}
+
+// ---- Empty states: an icon, what is missing, what to do.
+.st-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 2rem 1rem 2.25rem;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+  text-align: center;
+
+  edu-icon {
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-block-end: 0.35rem;
+    color: var(--edu-border-strong, var(--edu-muted));
+  }
+
+  strong {
+    color: var(--edu-text);
+    font-size: 0.95rem;
+  }
+}
+
+// ---- Forms inside a panel: labels above, fields full width, the button at the end.
+.st-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+
+  .field {
+    margin: 0;
+  }
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+  }
+
+  > .btn {
+    align-self: stretch;
+    justify-content: center;
+  }
+}
+
+.st-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.9rem 1rem;
+}
+
+// A file picker drawn as a drop zone.
+.st-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px dashed var(--edu-border-strong, var(--edu-border));
+  border-radius: 10px;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+  cursor: pointer;
+
+  &:hover,
+  &:focus-within {
+    border-color: var(--edu-primary);
+    color: var(--edu-text);
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  strong {
+    color: var(--edu-text);
+  }
+}
+
+.st-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--edu-muted);
+  font-size: var(--edu-text-sm);
+
+  edu-icon {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    margin-top: 2px;
+  }
+}
+
+// Segmented switch (calendar views, finances tabs).
+.st-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--edu-surface-hover);
+
+  a,
+  button {
+    padding: 0.4rem 0.9rem;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--edu-muted);
+    font: inherit;
+    font-size: var(--edu-text-sm);
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+
+    &.on {
+      background: var(--edu-surface);
+      color: var(--edu-text);
+      box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+    }
+  }
+}
+
+// ---- Page details
+.dr-reason {
+  color: var(--edu-danger) !important;
+}
+
+.dr-foot,
+.ad-note {
+  padding: 0.85rem 1.5rem 1.1rem;
+  border-top: 1px solid var(--edu-border);
+}
+
+.ad-note {
+  margin-block: -0.25rem 1.25rem;
+  padding: 0;
+  border: 0;
+}
+
+.pay-progress {
+  padding: 0 1.5rem 1rem;
+}
+
+.st-panel + .st-panel {
+  margin-block-start: 1.25rem;
+}
+
+.st-grid > .st-panel + .st-panel,
+.st-stack > .st-panel + .st-panel {
+  margin-block-start: 0;
+}
+
+// Mon stage: a card per internship with its progress as steps.
+.is-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.is-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.is-title {
+  font-size: 1.05rem;
+}
+
+.is-steps {
+  display: grid;
+  grid-template-columns: repeat(var(--steps, 6), minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    color: var(--edu-muted);
+    font-size: 12px;
+    text-align: center;
+
+    // The line to the next step.
+    &:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      top: 13px;
+      left: calc(50% + 16px);
+      right: calc(-50% + 16px);
+      height: 2px;
+      background: var(--edu-border);
+    }
+
+    &.done:not(.current)::after {
+      background: var(--edu-success);
+    }
+  }
+
+  .done {
+    color: var(--edu-text);
+  }
+
+  .current {
+    font-weight: 650;
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: repeat(min(var(--steps, 6), 4), minmax(0, 1fr));
+    row-gap: 0.85rem;
+
+    li:nth-child(4n)::after {
+      display: none;
+    }
+  }
+}
+
+.is-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--edu-border);
+  border-radius: 50%;
+  background: var(--edu-surface);
+  font-size: 12px;
+  font-weight: 700;
+
+  edu-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  .done & {
+    border-color: var(--edu-success);
+    background: var(--edu-success);
+    color: #fff;
+  }
+
+  .current & {
+    border-color: var(--edu-primary);
+    background: var(--edu-primary);
+    color: #fff;
+  }
+}
+
+.is-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.85rem 1.25rem;
+  margin: 0;
+  padding: 1rem 0 0;
+  border-top: 1px solid var(--edu-border);
+
+  dt {
+    color: var(--edu-muted);
+    font-size: 12px;
+  }
+
+  dd {
+    margin: 3px 0 0;
+    font-size: var(--edu-text-sm);
+    font-weight: 600;
+  }
+}
+
+.is-docs {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--edu-border);
+    border-radius: 10px;
+
+    > edu-icon {
+      color: var(--edu-muted);
+    }
+
+    &.done > edu-icon {
+      color: var(--edu-success);
+    }
+
+    label.btn {
+      margin-inline-start: auto;
+      cursor: pointer;
+    }
+  }
+}
+
+.is-doc-name {
+  font-size: var(--edu-text-sm);
+  font-weight: 600;
+}
+
+.is-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+
+  label.btn {
+    cursor: pointer;
+  }
+
+  select {
+    width: auto;
+    min-width: 14rem;
+  }
+}
+
+// Mes cours: one tile per subject.
+.co-section {
+  margin-block-end: 1.5rem;
+}
+
+.co-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.85rem;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.co-subjects {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.co-subject {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--edu-border);
+  border-radius: 14px;
+  background: var(--edu-surface);
+  transition: border-color 150ms ease-out;
+
+  &:hover {
+    border-color: var(--edu-primary);
+  }
+
+  > strong {
+    margin-top: 0.35rem;
+    line-height: 1.3;
+  }
+
+  > .edu-muted {
+    font-size: 12px;
+  }
+}
+
+.co-wide {
+  grid-column: 1 / -1;
+}
+
+.co-type {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--edu-primary-soft);
+  color: var(--edu-primary);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.co-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--edu-border);
+  color: var(--edu-muted);
+  font-size: 12px;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  edu-icon {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+.co-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @media (max-width: 1000px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.co-hw p {
+  margin-top: 4px !important;
+  color: var(--edu-text) !important;
+}
+
+// Examens et notes: the score as a tile, coloured by pass / fail.
+.gr-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 3.6rem;
+  height: 3.1rem;
+  border-radius: 10px;
+  background: var(--edu-surface-hover);
+  line-height: 1.1;
+
+  strong {
+    font-size: 1rem;
+  }
+
+  span {
+    color: var(--edu-muted);
+    font-size: 11px;
+  }
+
+  &.ok {
+    background: var(--edu-success-soft);
+    color: var(--edu-success);
+  }
+
+  &.bad {
+    background: var(--edu-danger-soft);
+    color: var(--edu-danger);
+  }
+}
+
+.gr-cards-title {
+  margin-top: 1.75rem;
+}
+
+.gr-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid var(--edu-border);
+
+  dt {
+    color: var(--edu-muted);
+    font-size: 12px;
+  }
+
+  dd {
+    margin: 4px 0 0;
+    font-size: 1.35rem;
+    font-weight: 700;
+
+    small {
+      color: var(--edu-muted);
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+  }
+
+  .gr-appr dd {
+    font-size: var(--edu-text-sm);
+    font-weight: 500;
+  }
+}
+
+.gr-card + .gr-card {
+  margin-top: 1.25rem;
+}
+
+// Mes absences
+.ab-subject {
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  edu-tiles {
+    margin-top: 6px;
+  }
+}
+
+.ab-rate {
+  font-size: 1.1rem;
+}
+
+// Emploi du temps
+.tt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0;
+  padding: 0;
+  color: var(--edu-muted);
+  font-size: 12px;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.tt-selected {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.9rem;
+  margin-block-end: 1.25rem;
+  border-color: var(--edu-primary);
+}
+
+.tt-selected-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+// The calendar draws its own frame.
+.tt-calendar {
+  min-width: 0;
+}
+
+// Messagerie: the frame fits the window under the page title (no page scroll) and the list is wide enough for the
+// subjects and senders to show in full.
+.edu-app-top .msg-app {
+  grid-template-columns: minmax(300px, 26rem) minmax(0, 1fr);
+  height: calc(100dvh - 19.5rem);
+  min-height: 26rem;
+
+  @media (max-width: 720px) {
+    grid-template-columns: minmax(0, 1fr);
+    height: calc(100dvh - 19rem);
+  }
+}
+
+// Messagerie closed to a student who is not enrolled this year.
+.sm-locked {
+  max-width: 36rem;
+  margin: 3rem auto;
+}
+
+// A section of the top bar closed to this student (the messagerie before enrolment).
+.edu-topnav-disabled {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.55rem;
+  color: var(--edu-muted);
+  font-size: 0.875rem;
+  opacity: 0.5;
+  cursor: not-allowed;
+
+  edu-icon {
+    width: 1.05rem;
+    height: 1.05rem;
+  }
+
+  @media (max-width: 1400px) {
+    padding: 0 0.6rem;
+
+    span {
+      display: none;
+    }
+  }
+}
+
+.edu-app-top .nt {
+  max-width: none;
+}
+
+.is-sub {
+  display: block;
+  color: var(--edu-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.is-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: 0.5rem;
+    padding: 0;
+    font-size: var(--edu-text-sm);
+    font-weight: 650;
+  }
+}
+
+.st-note.is-bad {
+  color: var(--edu-danger);
+}
+
+// Home: the published grades card (kept here, the home page's own styles are at their size limit).
+.hm-grade-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li:not(.hm-empty) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--edu-border);
+    border-radius: 12px;
+  }
+
+  > .hm-empty {
+    grid-column: 1 / -1;
+  }
+}
+
+.hm-grade-score {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 3.6rem;
+  height: 3.1rem;
+  border-radius: 10px;
+  background: var(--edu-surface-hover);
+  line-height: 1.1;
+
+  strong {
+    font-size: 1rem;
+  }
+
+  span {
+    color: var(--edu-muted);
+    font-size: 11px;
+  }
+
+  &.ok {
+    background: color-mix(in oklch, var(--edu-success) 12%, var(--edu-surface));
+    color: var(--edu-success);
+  }
+
+  &.bad {
+    background: color-mix(in oklch, var(--edu-danger) 10%, var(--edu-surface));
+    color: var(--edu-danger);
+  }
+}
+
+.hm-grade-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  strong {
+    overflow: hidden;
+    font-size: var(--edu-text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  span {
+    font-size: 12px;
+  }
+}

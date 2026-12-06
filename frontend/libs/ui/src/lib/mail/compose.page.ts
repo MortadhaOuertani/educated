@@ -6,6 +6,7 @@ import { AttachmentsComponent } from './attachments.component';
 import { CommTabsComponent } from './comm-tabs.component';
 import { FileView, Mail, Picker, Reach, plural } from './mail.model';
 import { RecipientPickerComponent } from './recipient-picker.component';
+import { RichTextComponent, plainText } from './rich-text.component';
 
 /**
  * Nouveau message, the same in the three portals: recipients among those the person may write to, a subject, the
@@ -13,7 +14,7 @@ import { RecipientPickerComponent } from './recipient-picker.component';
  */
 @Component({
   selector: 'edu-compose-page',
-  imports: [RouterLink, IconComponent, RecipientPickerComponent, AttachmentsComponent, CommTabsComponent],
+  imports: [RouterLink, IconComponent, RecipientPickerComponent, AttachmentsComponent, CommTabsComponent, RichTextComponent],
   templateUrl: './compose.page.html',
 })
 export class ComposePage {
@@ -63,7 +64,7 @@ export class ComposePage {
   }
 
   protected bodyError(): string | null {
-    return this.tried() && !this.body().trim() ? 'Écrivez le message.' : null;
+    return this.tried() && !plainText(this.body()).trim() ? 'Écrivez le message.' : null;
   }
 
   protected send(event: Event): void {

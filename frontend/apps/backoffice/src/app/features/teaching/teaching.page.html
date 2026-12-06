@@ -15,13 +15,6 @@
   }
 </header>
 
-@if (error()) {
-  <p class="edu-error" role="alert">{{ error() }}</p>
-}
-@if (notice()) {
-  <p class="edu-success" role="status">{{ notice() }}</p>
-}
-
 @if (makeUps().length > 0) {
   <section class="list-panel list-panel-attention" aria-labelledby="make-ups-title">
     <div class="panel-head">
@@ -42,6 +35,7 @@
         <table class="data">
           <thead>
             <tr>
+              <th scope="col" class="num">#</th>
               <th scope="col">Enseignant</th>
               <th scope="col">Matière</th>
               <th scope="col">Date demandée</th>
@@ -52,6 +46,7 @@
           <tbody>
             @for (r of shownMakeUps(); track r.id) {
               <tr>
+                <td class="num tnum">{{ $any(r).recordNumber ?? $any(r).code ?? $index + 1 }}</td>
                 <td>{{ r.teacherName }}</td>
                 <td>{{ r.subjectName.fr }}</td>
                 <td>{{ r.requestedDate | date: 'EEEE d MMM' }}, {{ time(r.startTime) }} – {{ time(r.endTime) }}</td>
@@ -87,6 +82,7 @@
       <table class="data">
         <thead>
           <tr>
+            <th scope="col" class="num">#</th>
             <th scope="col">Enseignant</th>
             <th scope="col">Matricule</th>
             <th scope="col">Grade</th>
@@ -101,6 +97,7 @@
         <tbody>
           @for (t of shownTeachers(); track t.id) {
             <tr>
+              <td class="num tnum">{{ $any(t).recordNumber ?? $any(t).code ?? $index + 1 }}</td>
               <td>
                 <span class="cell-person-text">
                   <span>{{ t.person.lastName?.toUpperCase() }} {{ t.person.firstName }}</span>

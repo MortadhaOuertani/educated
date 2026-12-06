@@ -1,6 +1,12 @@
 @if (statement(); as s) {
   <header class="record-head statement-head">
-    <a class="record-back" routerLink="/honoraires/etats" [queryParams]="{ mois: month() }" aria-label="Retour aux états" title="Retour aux états">
+    <a
+      class="record-back"
+      routerLink="/honoraires/etats"
+      [queryParams]="{ mois: month() }"
+      aria-label="Retour aux états"
+      title="Retour aux états"
+    >
       <edu-icon name="chevron-left" />
     </a>
     <div class="record-head-text">
@@ -135,8 +141,8 @@
               : !started()
                 ? notStarted
                 : s.reminderSentAt
-                ? 'Déjà notifié : possible à nouveau quand l’enseignant aura lu la notification'
-                : 'Rappeler à l’enseignant d’approuver son mois'
+                  ? 'Déjà notifié : possible à nouveau quand l’enseignant aura lu la notification'
+                  : 'Rappeler à l’enseignant d’approuver son mois'
           "
           (click)="isStatus('CLAIMED') ? reopen() : remind()"
         >
@@ -314,6 +320,7 @@
             <table class="data">
               <thead>
                 <tr>
+                  <th scope="col" class="num">#</th>
                   <th scope="col">Date de la séance</th>
                   <th scope="col">Matière</th>
                   <th scope="col">Classe</th>
@@ -331,6 +338,7 @@
               <tbody>
                 @for (l of s.sessions; track l.sessionId) {
                   <tr [class.statement-claimed]="!!l.claimComment">
+                    <td class="num tnum">{{ $any(l).recordNumber ?? $any(l).code ?? $index + 1 }}</td>
                     <td class="nowrap">
                       {{ l.date | date: 'dd/MM/yyyy' }}
                       <span class="cell-sub">{{ time(l.startTime) }} – {{ time(l.endTime) }}</span>
@@ -400,6 +408,7 @@
             <table class="data">
               <thead>
                 <tr>
+                  <th scope="col" class="num">#</th>
                   <th scope="col">Date examen</th>
                   <th scope="col">Matière</th>
                   <th scope="col">Début</th>
@@ -414,6 +423,7 @@
               <tbody>
                 @for (l of s.invigilations; track l.invigilationId) {
                   <tr [class.statement-claimed]="!!l.claimComment">
+                    <td class="num tnum">{{ $any(l).recordNumber ?? $any(l).code ?? $index + 1 }}</td>
                     <td>{{ l.date | date: 'dd/MM/yyyy' }}</td>
                     <td>{{ l.subject ?? '—' }}</td>
                     <td>{{ l.startTime ? time(l.startTime) : '—' }}</td>
@@ -464,6 +474,7 @@
             <table class="data">
               <thead>
                 <tr>
+                  <th scope="col" class="num">#</th>
                   <th scope="col">Intitulé</th>
                   <th scope="col">Étudiant</th>
                   <th scope="col">Période</th>
@@ -475,6 +486,7 @@
               <tbody>
                 @for (l of s.supervisions; track l.internshipId) {
                   <tr>
+                    <td class="num tnum">{{ $any(l).recordNumber ?? $any(l).code ?? $index + 1 }}</td>
                     <td>{{ l.title ?? '—' }}</td>
                     <td>{{ l.studentName ?? '—' }}</td>
                     <td>{{ l.startDate | date: 'dd/MM/yyyy' }} → {{ l.endDate | date: 'dd/MM/yyyy' }}</td>
@@ -502,6 +514,7 @@
             <table class="data">
               <thead>
                 <tr>
+                  <th scope="col" class="num">#</th>
                   <th scope="col">Soutenance</th>
                   <th scope="col">Date</th>
                   <th scope="col">Rôle</th>
@@ -512,6 +525,7 @@
               <tbody>
                 @for (l of s.defenses; track l.defenseId) {
                   <tr>
+                    <td class="num tnum">{{ $any(l).recordNumber ?? $any(l).code ?? $index + 1 }}</td>
                     <td>{{ l.title ?? '—' }}</td>
                     <td>
                       {{ l.date | date: 'dd/MM/yyyy' }}

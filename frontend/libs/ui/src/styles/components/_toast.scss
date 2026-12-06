@@ -1,84 +1,159 @@
-// Notification pop-ups (drawn by the shell): a new notification appears at the bottom right for a few seconds.
-// <div class="edu-toasts"><div class="edu-toast"><a class="edu-toast-text">title, body</a><button class="edu-toast-close"/>
+// Alerts (drawn by the shell) at the top right, under the top bar: page messages (saved, refused...) and new
+// notifications. One look for the whole application: a white card with rounded corners, the tone in a round mark,
+// a short title over the message, and a thin bar that runs out over the 10 seconds the alert stays (× closes it).
+// <div class="edu-toasts"><div class="edu-toast edu-toast-success|error|info"><span class="edu-toast-mark"/>
+//   <span|a class="edu-toast-text"><title/><message/></…><button class="edu-toast-close"/><span class="edu-toast-timer"/>
 @use '../settings/breakpoints' as *;
 
 .edu-toasts {
   position: fixed;
+  top: calc(var(--edu-topbar-height) + var(--edu-space-3));
   inset-inline-end: var(--edu-space-5);
-  bottom: var(--edu-space-5);
   z-index: var(--edu-z-toast);
   display: flex;
   flex-direction: column;
   gap: var(--edu-space-2);
-  width: min(22rem, calc(100vw - 2 * var(--edu-space-4)));
+  width: min(24rem, calc(100vw - 2 * var(--edu-space-4)));
 }
 
 .edu-toast {
+  --tone: var(--edu-primary);
+
+  position: relative;
   display: flex;
   align-items: flex-start;
-  gap: var(--edu-space-2);
-  padding: var(--edu-space-3);
-  // A whole frame in the primary colour marks it as new (no coloured side bar).
-  border: 1px solid color-mix(in srgb, var(--edu-primary) 35%, var(--edu-border));
-  border-radius: var(--edu-radius);
+  gap: 12px;
+  overflow: hidden;
+  padding: 14px 12px 16px 14px;
+  border: 1px solid var(--edu-border);
+  border-radius: 12px;
   background: var(--edu-surface);
-  box-shadow: var(--edu-shadow-2);
-  animation: edu-toast-in var(--edu-duration) var(--edu-ease);
+  box-shadow:
+    0 10px 24px -6px rgb(15 23 42 / 16%),
+    0 2px 6px rgb(15 23 42 / 6%);
+  animation: edu-toast-in 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.edu-toast-success {
+  --tone: var(--edu-success);
+}
+
+.edu-toast-error {
+  --tone: var(--edu-danger);
+}
+
+.edu-toast-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--tone) 14%, var(--edu-surface));
+  color: var(--tone);
+
+  .edu-icon {
+    width: 16px;
+    height: 16px;
+  }
 }
 
 .edu-toast-text {
   display: flex;
   flex: 1;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
+  padding-top: 1px;
   color: var(--edu-text);
   text-decoration: none;
 }
 
 .edu-toast-title {
+  font-size: 14px;
   font-weight: 600;
+  line-height: 1.35;
+}
+
+.edu-toast-message {
+  color: var(--edu-text-2, var(--edu-text));
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .edu-toast-body {
   overflow: hidden;
   color: var(--edu-muted);
-  font-size: var(--edu-text-sm);
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .edu-toast-close {
   display: inline-flex;
-  padding: var(--edu-space-1);
+  flex: none;
+  padding: 4px;
   border: none;
-  border-radius: var(--edu-radius);
+  border-radius: 6px;
   background: transparent;
   color: var(--edu-muted);
   cursor: pointer;
+
+  &:hover {
+    background: var(--edu-surface-2);
+    color: var(--edu-text);
+  }
+
+  .edu-icon {
+    width: 16px;
+    height: 16px;
+  }
 }
 
-.edu-toast-close:hover {
-  background: var(--edu-surface-2);
-  color: var(--edu-text);
+// The time left before the alert goes away by itself (10 s, TOAST_MS).
+.edu-toast-timer {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: color-mix(in oklch, var(--tone) 70%, transparent);
+  transform-origin: left;
+  animation: edu-toast-timer 10s linear forwards;
 }
 
-.edu-toast-close .edu-icon {
-  width: 1rem;
-  height: 1rem;
+.edu-toast:hover .edu-toast-timer {
+  animation-play-state: paused;
 }
 
 @keyframes edu-toast-in {
   from {
     opacity: 0;
-    transform: translateY(0.5rem);
+    transform: translateX(1rem) scale(0.98);
   }
 }
 
-// On phones the pop-ups sit above the bottom menu.
+@keyframes edu-toast-timer {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+// On phones the alerts take the width of the screen.
 @media (max-width: $edu-phone) {
   .edu-toasts {
+    top: calc(var(--edu-topbar-height) + var(--edu-space-2));
     inset-inline: var(--edu-space-4);
-    bottom: calc(var(--edu-bottom-bar) + var(--edu-space-3));
     width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edu-toast {
+    animation: none;
+  }
+
+  .edu-toast-timer {
+    display: none;
   }
 }

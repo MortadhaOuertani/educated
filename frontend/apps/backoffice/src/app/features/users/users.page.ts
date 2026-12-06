@@ -102,19 +102,12 @@ export class UsersPage {
     ),
   );
   protected readonly roles = signal<RoleSummary[]>([]);
+  /** Cards or a table for the list. */
+  protected readonly view = signal<'cards' | 'table'>('cards');
   protected readonly selected = signal<UserDetail | null>(null);
   protected readonly message = signal<string | null>(null);
   protected readonly messageIsError = signal(false);
 
-  protected readonly figures = computed(() => {
-    const list = this.users() ?? [];
-    return [
-      { key: '', label: 'Tous', value: list.length },
-      ...Object.entries(PERSON_TYPES)
-        .map(([key, label]) => ({ key, label, value: list.filter((u) => u.personType === key).length }))
-        .filter((f) => f.value > 0),
-    ];
-  });
 
   // Pop-ups
   protected readonly edited = signal<UserAccount | null>(null);

@@ -7,6 +7,9 @@ export interface NavItem {
   icon?: IconName;
   /** On phones, the first items marked as main are kept in the bottom bar; the rest go under "Plus". */
   main?: boolean;
+  /** Shown greyed out and not clickable (with `disabledReason` as its tooltip), and left out on phones. */
+  disabled?: boolean;
+  disabledReason?: string;
 }
 
 /** A module of the back office (Scolarité, Pédagogie…): a header in the side menu that opens on its screens. */
@@ -27,7 +30,7 @@ export function initialsOf(name: string): string {
 
 /** The items of the phone bottom bar: the main ones, at most four (the fifth slot is "Plus"). */
 export function bottomBarItems(items: NavItem[]): NavItem[] {
-  return items.filter((item) => item.main).slice(0, 4);
+  return items.filter((item) => item.main && !item.disabled).slice(0, 4);
 }
 
 /**

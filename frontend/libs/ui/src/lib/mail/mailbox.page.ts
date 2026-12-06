@@ -6,6 +6,8 @@ import { IconComponent } from '../icon/icon.component';
 import { initialsOf } from '../shell/shell.model';
 import { AttachmentsComponent } from './attachments.component';
 import { CommTabsComponent } from './comm-tabs.component';
+import { ReadersComponent } from './readers.component';
+import { toHtml } from './rich-text.component';
 import {
   Box,
   FileView,
@@ -31,7 +33,7 @@ type RoleFilter = 'all' | Role;
  */
 @Component({
   selector: 'edu-mailbox-page',
-  imports: [RouterLink, IconComponent, AttachmentsComponent, CommTabsComponent],
+  imports: [RouterLink, IconComponent, AttachmentsComponent, CommTabsComponent, ReadersComponent],
   templateUrl: './mailbox.page.html',
 })
 export class MailboxPage {
@@ -57,6 +59,7 @@ export class MailboxPage {
   protected readonly listDate = listDate;
   protected readonly longDate = longDate;
   protected readonly tone = fileTone;
+  protected readonly html = toHtml;
 
   protected readonly boxes = computed(() => {
     const l = this.lists();
@@ -148,7 +151,8 @@ export class MailboxPage {
   }
 
   protected recipientsText(m: MailItem): string {
-    return plural(m.recipients, 'destinataire', 'destinataires');
+    const to = plural(m.recipients, 'destinataire', 'destinataires');
+    return m.box === 'sent' && m.read !== undefined ? `${to} · ${m.read} lu${m.read > 1 ? 's' : ''}` : to;
   }
 
   /** Opens a file in a new tab (a short-lived link). */

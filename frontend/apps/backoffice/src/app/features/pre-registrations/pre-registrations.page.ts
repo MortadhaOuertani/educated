@@ -9,6 +9,7 @@ import {
   ID_DOCUMENT_LABELS,
   LocalizedText,
   MARITAL_STATUS_LABELS,
+  NATIONALITIES,
   PRE_REGISTRATION_STATUS_LABELS,
   PageResponse,
   STUDY_RHYTHM_LABELS,
@@ -18,7 +19,7 @@ import {
   errorMessage,
   messageOfCode,
 } from '@edu/core';
-import { ConfirmService, ModalComponent } from '@edu/ui';
+import { ComboboxComponent, ConfirmService, ModalComponent, toastSignal, UiColumns } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
 import {
   AX_ICON,
@@ -29,9 +30,10 @@ import {
   plural,
   shortDate,
   today,
+  columnLayout,
 } from '../../shared/ax-list';
 
-type Status = 'SUBMITTED' | 'UNDER_REVIEW' | 'ACCEPTED' | 'REJECTED' | 'CONVERTED';
+type Status = 'SUBMITTED' | 'ACCEPTED' | 'REJECTED';
 type Etat = 'all' | Status;
 
 /** GET /api/scolarite/pre-registrations: one candidate's request. */
@@ -121,10 +123,8 @@ const HEADS: Head[] = [
 /** The colour of each status (chip dot and badge). */
 const TONE: Record<Status, { dot: string; cls: string }> = {
   SUBMITTED: { dot: '#2C5AD6', cls: 'ax-pill-blue' },
-  UNDER_REVIEW: { dot: '#D99A1E', cls: 'ax-pill-amber' },
   ACCEPTED: { dot: '#1E8E5A', cls: 'ax-pill-green' },
   REJECTED: { dot: '#C8323C', cls: 'ax-pill-red' },
-  CONVERTED: { dot: '#6B4FD8', cls: 'ax-pill-violet' },
 };
 
 /** The form of the edit pop-up (every field as text, like the public form). */
@@ -167,7 +167,7 @@ const EDITABLE = [
  */
 @Component({
   selector: 'edu-pre-registrations-page',
-  imports: [FormsModule, KeyValuePipe, ModalComponent, RouterLink],
+  imports: [ComboboxComponent, FormsModule, KeyValuePipe, ModalComponent, RouterLink, UiColumns],
   templateUrl: './pre-registrations.page.html',
 })
 export class PreRegistrationsPage {
@@ -190,7 +190,19 @@ export class PreRegistrationsPage {
   protected readonly date = shortDate;
   protected readonly initials = initialsOf;
   protected readonly avatar = avatarOf;
-  protected readonly cols = '38px 52px minmax(180px, 1.5fr) minmax(120px, 1fr) 100px 92px 60px 100px 100px 132px';
+  /** Columns shown (« Colonnes » button) and the filters, closed until « Filtres » is clicked. */
+  protected readonly columnDefs = HEADS.map((h, i) => ({ key: h.key, label: h.label, fixed: i === 1 }));
+  protected readonly visibleCols = signal(HEADS.map((h) => h.key));
+  private readonly layout = computed(() =>
+    columnLayout(
+      '38px 52px minmax(180px, 1.5fr) minmax(120px, 1fr) 100px 92px 60px 100px 100px 132px',
+      HEADS.map((h) => h.key),
+      this.visibleCols(),
+    ),
+  );
+  protected readonly cols = computed(() => this.layout().cols);
+  protected readonly hiddenCols = computed(() => this.layout().hide || null);
+  protected readonly filtersOpen = signal(false);
 
   protected readonly year = this.workingYear.year;
   protected readonly levels = signal<Level[]>([]);
@@ -198,8 +210,8 @@ export class PreRegistrationsPage {
   protected readonly counts = signal<Record<Status, number> | null>(null);
   protected readonly rows = signal<PreRegistration[] | null>(null);
   protected readonly total = signal(0);
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
   protected readonly busy = signal(false);
 
   protected readonly q = signal('');
@@ -208,6 +220,10 @@ export class PreRegistrationsPage {
   protected readonly govFilter = signal('');
   protected readonly bacFilter = signal('');
   protected readonly etat = signal<Etat>('all');
+  /** Filters on the candidate's file (API key -> value, '' = none); a range uses <key>From / <key>To. */
+  protected readonly fields = signal<Record<string, string>>({});
+  protected readonly fieldCount = computed(() => Object.values(this.fields()).filter((v) => v.trim()).length);
+  protected readonly nationalities = NATIONALITIES;
   protected readonly sort = signal<{ key: string; dir: 1 | -1 }>({ key: 'createdAt', dir: -1 });
   protected readonly page = signal(1);
   protected readonly pageSize = signal(25);
@@ -220,6 +236,8 @@ export class PreRegistrationsPage {
   /** The decision pop-up: accept (payment mode) or refuse (reason), for one or many requests. */
   protected readonly deciding = signal<{ status: 'ACCEPTED' | 'REJECTED'; rows: PreRegistration[] } | null>(null);
   protected decisionModeId = '';
+  /** The study level an accepted candidate is placed in (their own choice by default). */
+  protected decisionLevelId = '';
   protected decisionNote = '';
   protected readonly decisionError = signal<string | null>(null);
 
@@ -244,16 +262,37 @@ export class PreRegistrationsPage {
     const n = (s: Status) => c?.[s] ?? 0;
     const all = c ? Object.values(c).reduce((a, b) => a + b, 0) : 0;
     return [
-      { id: 'all' as Etat, label: 'Préinscriptions', value: all, hint: this.year()?.code ?? '', icon: AX_ICON.inbox, tone: 'blue' },
-      { id: 'SUBMITTED' as Etat, label: 'À étudier', value: n('SUBMITTED'), hint: 'Reçues, pas encore ouvertes', icon: AX_ICON.clock, tone: 'info' },
-      { id: 'UNDER_REVIEW' as Etat, label: 'En examen', value: n('UNDER_REVIEW'), hint: 'À accepter ou refuser', icon: AX_ICON.eye, tone: 'amber' },
+      {
+        id: 'all' as Etat,
+        label: 'Préinscriptions',
+        value: all,
+        hint: this.year()?.code ?? '',
+        icon: AX_ICON.inbox,
+        tone: 'blue',
+      },
+      {
+        id: 'SUBMITTED' as Etat,
+        label: 'À décider',
+        value: n('SUBMITTED'),
+        hint: 'À accepter ou refuser',
+        icon: AX_ICON.clock,
+        tone: 'amber',
+      },
       {
         id: 'ACCEPTED' as Etat,
         label: 'Acceptées',
-        value: n('ACCEPTED') + n('CONVERTED'),
-        hint: `${n('CONVERTED')} inscrit${n('CONVERTED') > 1 ? 's' : ''} · ${n('REJECTED')} refusée${n('REJECTED') > 1 ? 's' : ''}`,
+        value: n('ACCEPTED'),
+        hint: 'Devenues étudiants',
         icon: AX_ICON.check,
         tone: 'green',
+      },
+      {
+        id: 'REJECTED' as Etat,
+        label: 'Refusées',
+        value: n('REJECTED'),
+        hint: 'Motif envoyé au candidat',
+        icon: AX_ICON.close,
+        tone: 'red',
       },
     ];
   });
@@ -263,20 +302,35 @@ export class PreRegistrationsPage {
     const all = c ? Object.values(c).reduce((a, b) => a + b, 0) : 0;
     return [
       { id: 'all' as Etat, label: 'Toutes', dot: '#8A93A6', count: all },
-      ...(Object.keys(TONE) as Status[]).map((s) => ({ id: s as Etat, label: this.statusLabel[s], dot: TONE[s].dot, count: c?.[s] ?? 0 })),
+      ...(Object.keys(TONE) as Status[]).map((s) => ({
+        id: s as Etat,
+        label: this.statusLabel[s],
+        dot: TONE[s].dot,
+        count: c?.[s] ?? 0,
+      })),
     ];
   });
 
   protected readonly selection = computed(() => Object.values(this.selected()));
-  protected readonly selReview = computed(() => this.selection().filter((r) => r.status === 'SUBMITTED' || r.status === 'REJECTED'));
-  protected readonly selDecide = computed(() => this.selection().filter((r) => r.status === 'SUBMITTED' || r.status === 'UNDER_REVIEW'));
-  protected readonly selDelete = computed(() => this.selection().filter((r) => r.status !== 'ACCEPTED' && r.status !== 'CONVERTED'));
+  /** A waiting request can be accepted or refused; a refused one can still be accepted. */
+  protected readonly selAccept = computed(() => this.selection().filter((r) => this.canDecide(r)));
+  protected readonly selRefuse = computed(() => this.selection().filter((r) => r.status === 'SUBMITTED'));
+  protected readonly selDelete = computed(() => this.selection().filter((r) => r.status !== 'ACCEPTED'));
   protected readonly allChecked = computed(() => {
     const rows = this.rows() ?? [];
     return rows.length > 0 && rows.every((r) => this.selected()[r.id]);
   });
   protected readonly anyFilter = computed(
-    () => !!(this.q() || this.levelFilter() || this.rhythmFilter() || this.govFilter() || this.bacFilter() || this.etat() !== 'all'),
+    () =>
+      !!(
+        this.q() ||
+        this.levelFilter() ||
+        this.rhythmFilter() ||
+        this.govFilter() ||
+        this.bacFilter() ||
+        this.etat() !== 'all' ||
+        this.fieldCount() > 0
+      ),
   );
   protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize())));
   protected readonly pages = computed(() => pageWindow(this.page(), this.pageCount()));
@@ -318,6 +372,9 @@ export class PreRegistrationsPage {
     put('studyRhythm', this.rhythmFilter());
     put('governorate', this.govFilter());
     put('baccalaureateSection', this.bacFilter());
+    for (const [key, value] of Object.entries(this.fields())) {
+      put(key, value.trim());
+    }
     if (this.etat() !== 'all') {
       p['status'] = this.etat();
     }
@@ -349,9 +406,24 @@ export class PreRegistrationsPage {
   }
 
   protected setFilter(filter: 'level' | 'rhythm' | 'gov' | 'bac', value: string): void {
-    ({ level: this.levelFilter, rhythm: this.rhythmFilter, gov: this.govFilter, bac: this.bacFilter })[filter].set(value);
+    ({ level: this.levelFilter, rhythm: this.rhythmFilter, gov: this.govFilter, bac: this.bacFilter })[filter].set(
+      value,
+    );
     this.page.set(1);
     this.reload();
+  }
+
+  protected setField(key: string, value: string): void {
+    this.fields.update((f) => ({ ...f, [key]: value }));
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => {
+      this.page.set(1);
+      this.reload();
+    }, 300);
+  }
+
+  protected field(key: string): string {
+    return this.fields()[key] ?? '';
   }
 
   protected search(value: string): void {
@@ -375,6 +447,7 @@ export class PreRegistrationsPage {
     this.rhythmFilter.set('');
     this.govFilter.set('');
     this.bacFilter.set('');
+    this.fields.set({});
     this.etat.set('all');
     this.page.set(1);
     this.reload();
@@ -443,16 +516,11 @@ export class PreRegistrationsPage {
     });
   }
 
-  protected review(rows: PreRegistration[]): void {
-    this.changeStatus(rows, 'UNDER_REVIEW', null, null);
-  }
-
-  protected backToSubmitted(r: PreRegistration): void {
-    this.changeStatus([r], 'SUBMITTED', null, null);
-  }
-
   protected openDecision(status: 'ACCEPTED' | 'REJECTED', rows: PreRegistration[]): void {
-    this.decisionModeId = this.activeModes()[0]?.id ?? '';
+    this.decisionModeId = '';
+    // Their own choice of level when they all asked the same one.
+    const asked = new Set(rows.map((r) => r.studyLevelId));
+    this.decisionLevelId = asked.size === 1 ? rows[0].studyLevelId : '';
     this.decisionNote = '';
     this.decisionError.set(null);
     this.deciding.set({ status, rows });
@@ -463,8 +531,8 @@ export class PreRegistrationsPage {
     if (!d) {
       return;
     }
-    if (d.status === 'ACCEPTED' && !this.decisionModeId) {
-      this.decisionError.set('Choisissez le mode de paiement.');
+    if (d.status === 'ACCEPTED' && !this.decisionLevelId) {
+      this.decisionError.set('Choisissez le niveau où placer l’étudiant.');
       return;
     }
     if (d.status === 'REJECTED' && !this.decisionNote.trim()) {
@@ -472,23 +540,40 @@ export class PreRegistrationsPage {
       return;
     }
     this.deciding.set(null);
-    this.changeStatus(d.rows, d.status, d.status === 'REJECTED' ? this.decisionNote.trim() : null, d.status === 'ACCEPTED' ? this.decisionModeId : null);
+    this.changeStatus(
+      d.rows,
+      d.status,
+      d.status === 'REJECTED' ? this.decisionNote.trim() : null,
+      d.status === 'ACCEPTED' ? this.decisionModeId || null : null,
+      d.status === 'ACCEPTED' ? this.decisionLevelId : null,
+    );
   }
 
-  private changeStatus(rows: PreRegistration[], status: Status, note: string | null, paymentModeId: string | null): void {
+  private changeStatus(
+    rows: PreRegistration[],
+    status: Status,
+    note: string | null,
+    paymentModeId: string | null,
+    studyLevelId: string | null = null,
+  ): void {
     if (rows.length === 0) {
       return;
     }
     this.busy.set(true);
     this.error.set(null);
     this.api
-      .post<BatchResult>('/scolarite/pre-registrations/status', { ids: rows.map((r) => r.id), status, note, paymentModeId })
+      .post<BatchResult>('/scolarite/pre-registrations/status', {
+        ids: rows.map((r) => r.id),
+        status,
+        note,
+        studyLevelId,
+        paymentModeId,
+      })
       .subscribe({
         next: (result) => {
           this.busy.set(false);
           this.selected.set({});
           const verb: Record<string, string> = {
-            UNDER_REVIEW: 'mise en examen',
             ACCEPTED: 'acceptée',
             REJECTED: 'refusée',
             SUBMITTED: 'remise à étudier',
@@ -496,7 +581,8 @@ export class PreRegistrationsPage {
           const done = result.done.length;
           let text = `${plural(done, 'préinscription')} ${verb[status]}${done > 1 ? 's' : ''}.`;
           if (status === 'ACCEPTED' && done > 0) {
-            text += ' Les étudiants et leurs inscriptions en attente sont créés ; leurs identifiants partent par email.';
+            text +=
+              ' Les étudiants et leurs inscriptions en attente sont créés ; leurs identifiants partent par email. Paiement et classe : depuis la fiche de l’étudiant.';
           }
           if (status === 'REJECTED' && done > 0) {
             text += ' Le motif est envoyé par email.';
@@ -506,7 +592,9 @@ export class PreRegistrationsPage {
             const names = new Map(rows.map((r) => [r.id, `${r.lastName} ${r.firstName}`]));
             this.error.set(
               `${plural(result.failed.length, 'préinscription')} non changée${result.failed.length > 1 ? 's' : ''} : ` +
-                result.failed.map((f) => `${names.get(f.id) ?? f.id} (${messageOfCode(f.code, f.message)})`).join(' ; '),
+                result.failed
+                  .map((f) => `${names.get(f.id) ?? f.id} (${messageOfCode(f.code, f.message)})`)
+                  .join(' ; '),
             );
           }
           this.reload();
@@ -576,17 +664,64 @@ export class PreRegistrationsPage {
   private csv(rows: PreRegistration[], file: string): void {
     downloadCsv(
       file,
-      ['N° dossier', 'Nom', 'Prénom', 'Genre', 'Date de naissance', 'Lieu de naissance', 'Situation familiale', 'Nationalité',
-        'Mobile', 'Email', 'Pièce', 'Numéro', 'Pays', 'Gouvernorat', 'Ville', 'Adresse', 'Niveau', 'Mode d’études',
-        'Pays du bac', 'Année du bac', 'Section', 'Dernier établissement', 'Diplôme', 'Spécialité', 'Statut', 'Reçue le',
-        'Mode de paiement', 'Motif'],
+      [
+        'N° dossier',
+        'Nom',
+        'Prénom',
+        'Genre',
+        'Date de naissance',
+        'Lieu de naissance',
+        'Situation familiale',
+        'Nationalité',
+        'Mobile',
+        'Email',
+        'Pièce',
+        'Numéro',
+        'Pays',
+        'Gouvernorat',
+        'Ville',
+        'Adresse',
+        'Niveau',
+        'Mode d’études',
+        'Pays du bac',
+        'Année du bac',
+        'Section',
+        'Dernier établissement',
+        'Diplôme',
+        'Spécialité',
+        'Statut',
+        'Reçue le',
+        'Mode de paiement',
+        'Motif',
+      ],
       rows.map((r) => [
-        r.recordNumber, r.lastName, r.firstName, r.gender === 'FEMALE' ? 'F' : r.gender === 'MALE' ? 'M' : '',
-        r.birthDate, r.birthPlace, this.maritalLabel[r.maritalStatus ?? ''] ?? '', r.nationality, r.mobile, r.email,
-        this.idLabel[r.idDocumentType ?? ''] ?? '', r.idDocumentNumber, r.country, r.governorate, r.city, r.addressLine,
-        this.levelName()(r.studyLevelId), this.rhythmLabel[r.studyRhythm ?? ''] ?? '', r.baccalaureateCountry,
-        r.baccalaureateYear, r.baccalaureateSection, r.lastStudyInstitution, r.lastStudyDiploma, r.lastStudySpecialty,
-        this.statusLabel[r.status], r.createdAt?.slice(0, 10), r.paymentModeId ? this.modeName()(r.paymentModeId) : '',
+        r.recordNumber,
+        r.lastName,
+        r.firstName,
+        r.gender === 'FEMALE' ? 'F' : r.gender === 'MALE' ? 'M' : '',
+        r.birthDate,
+        r.birthPlace,
+        this.maritalLabel[r.maritalStatus ?? ''] ?? '',
+        r.nationality,
+        r.mobile,
+        r.email,
+        this.idLabel[r.idDocumentType ?? ''] ?? '',
+        r.idDocumentNumber,
+        r.country,
+        r.governorate,
+        r.city,
+        r.addressLine,
+        this.levelName()(r.studyLevelId),
+        this.rhythmLabel[r.studyRhythm ?? ''] ?? '',
+        r.baccalaureateCountry,
+        r.baccalaureateYear,
+        r.baccalaureateSection,
+        r.lastStudyInstitution,
+        r.lastStudyDiploma,
+        r.lastStudySpecialty,
+        this.statusLabel[r.status],
+        r.createdAt?.slice(0, 10),
+        r.paymentModeId ? this.modeName()(r.paymentModeId) : '',
         r.decisionNote,
       ]),
     );
@@ -627,7 +762,7 @@ export class PreRegistrationsPage {
   }
 
   protected canDecide(r: PreRegistration): boolean {
-    return r.status === 'SUBMITTED' || r.status === 'UNDER_REVIEW';
+    return r.status === 'SUBMITTED' || r.status === 'REJECTED';
   }
 
   protected decisionTitle(): string {

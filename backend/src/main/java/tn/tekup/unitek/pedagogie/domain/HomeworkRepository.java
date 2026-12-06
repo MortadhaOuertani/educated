@@ -10,4 +10,6 @@ public interface HomeworkRepository extends JpaRepository<Homework, UUID> {
     List<Homework> findAllByTeachingAssignment_IdOrderByAssignedDateDesc(UUID teachingAssignmentId);
 
     List<Homework> findAllByTeachingAssignment_IdInOrderByDueDateAsc(Collection<UUID> teachingAssignmentIds);
+
+    void deleteAllBySessionOccurrenceIdIn(java.util.Collection<UUID> sessionOccurrenceIds);
 }

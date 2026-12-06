@@ -2,18 +2,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService, LocalizedText, SESSION_TYPE, SessionService, errorMessage } from '@edu/core';
-import {
-  ComboboxComponent,
-  FilterBarComponent,
-  FilterField,
-  FilterValues,
-  ModalComponent,
-  applyFilters,
-  optionsOf,
-  RowAction,
-  RowActionsComponent,
-  EmptyStateComponent,
-} from '@edu/ui';
+import { ComboboxComponent, FilterBarComponent, FilterField, FilterValues, ModalComponent, applyFilters, optionsOf, RowAction, RowActionsComponent, EmptyStateComponent, toastSignal } from '@edu/ui';
 import { CurrentYearService } from '../../core/current-year.service';
 import { TeacherOption } from './timetables.model';
 import { RecordActions } from '../../shared/record-actions.service';
@@ -75,8 +64,8 @@ export class AssignmentsPage {
   private readonly specializations = signal<Named[]>([]);
   private readonly diplomas = signal<Named[]>([]);
   protected readonly filters = signal<FilterValues>({});
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly error = toastSignal('error');
+  protected readonly notice = toastSignal('success');
   /** The line whose teacher is being changed. */
   protected readonly editing = signal<{ id: string; label: string } | null>(null);
   protected editTeacherId = '';

@@ -49,6 +49,10 @@ public class Installment extends TenantEntity {
 
     private Integer monthsAfterGraduation;
 
+    /** What the installment is for: « Frais d'inscription » or the tranche's name. */
+    @Column(length = 120)
+    private String label;
+
     public Installment() {
     }
 
@@ -118,5 +122,13 @@ public class Installment extends TenantEntity {
 
     public void setMonthsAfterGraduation(Integer monthsAfterGraduation) {
         this.monthsAfterGraduation = monthsAfterGraduation;
+    }
+
+    public String getLabel() {
+        return label;
+    }
+
+    public void setLabel(String label) {
+        this.label = label;
     }
 }
