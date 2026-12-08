@@ -1,0 +1,315 @@
+<div class="mx rx-home">
+  <header class="mx-head">
+    <div class="mx-head-text">
+      <h1>Mes réunions</h1>
+      <p>Vos invitations, vos comptes rendus et vos actions, au même endroit.</p>
+    </div>
+    <div class="rx-head-actions">
+      <button type="button" class="mx-btn-line" (click)="openCalendar()">
+        <edu-icon name="calendar" />Agenda Google / Outlook
+      </button>
+      @if (canCreate()) {
+        <a class="mx-btn-primary" routerLink="/reunions/nouvelle"><edu-icon name="plus" />Nouvelle réunion</a>
+      }
+    </div>
+  </header>
+
+  @if (data(); as d) {
+    <div class="mx-kpis">
+      <button type="button" class="mx-kpi rx-kpi" (click)="goTo('rx-meetings', 'upcoming')">
+        <span class="rx-kpi-top">
+          <span class="rx-kpi-icon rx-tone-info" aria-hidden="true"><edu-icon name="calendar" /></span>
+          <span class="rx-kpi-label">À venir</span>
+        </span>
+        <span class="mx-kpi-n">{{ d.upcoming.length }}</span>
+        <span class="rx-kpi-hint">{{ nextHint() }}</span>
+      </button>
+      <button type="button" class="mx-kpi rx-kpi" [class.rx-kpi-warn]="d.toAnswer.length" (click)="goTo('rx-todo')">
+        <span class="rx-kpi-top">
+          <span class="rx-kpi-icon rx-tone-warn" aria-hidden="true"><edu-icon name="inbox" /></span>
+          <span class="rx-kpi-label">Réponses attendues</span>
+        </span>
+        <span class="mx-kpi-n">{{ d.toAnswer.length }}</span>
+        <span class="rx-kpi-hint">{{ d.toAnswer.length ? 'Invitations sans réponse' : 'Vous avez tout répondu' }}</span>
+      </button>
+      <button
+        type="button"
+        class="mx-kpi rx-kpi"
+        [class.rx-kpi-warn]="d.minutesToWrite.length + d.minutesToReview.length"
+        (click)="goTo('rx-todo')"
+      >
+        <span class="rx-kpi-top">
+          <span class="rx-kpi-icon rx-tone-violet" aria-hidden="true"><edu-icon name="file" /></span>
+          <span class="rx-kpi-label">Comptes rendus</span>
+        </span>
+        <span class="mx-kpi-n">{{ d.minutesToWrite.length + d.minutesToReview.length }}</span>
+        <span class="rx-kpi-hint">{{ d.minutesToWrite.length }} à rédiger · {{ d.minutesToReview.length }} à relire</span>
+      </button>
+      <button type="button" class="mx-kpi rx-kpi" [class.rx-kpi-bad]="d.overdueActions" (click)="goTo('rx-actions', undefined, 'overdue')">
+        <span class="rx-kpi-top">
+          <span class="rx-kpi-icon rx-tone-bad" aria-hidden="true"><edu-icon name="alert" /></span>
+          <span class="rx-kpi-label">Actions en retard</span>
+        </span>
+        <span class="mx-kpi-n">{{ d.overdueActions }}</span>
+        <span class="rx-kpi-hint">sur {{ actions().length }} action{{ actions().length > 1 ? 's' : '' }} à votre nom</span>
+      </button>
+    </div>
+
+    <div class="rx-home-grid">
+      <section id="rx-meetings" class="mx-card rx-card" aria-labelledby="rx-meetings-title">
+        <div class="rx-card-head">
+          <div class="rx-card-title">
+            <h2 id="rx-meetings-title">Réunions</h2>
+            <p class="mx-muted">Organisées par moi : {{ d.organised }} · Invité(e) : {{ d.invited }}</p>
+          </div>
+          <div class="mx-seg rx-seg" role="tablist" aria-label="Réunions">
+            <button type="button" role="tab" [attr.aria-selected]="tab() === 'upcoming'" [class.on]="tab() === 'upcoming'" (click)="tab.set('upcoming')">
+              À venir <span class="mx-count">{{ d.upcoming.length }}</span>
+            </button>
+            <button type="button" role="tab" [attr.aria-selected]="tab() === 'past'" [class.on]="tab() === 'past'" (click)="tab.set('past')">
+              Passées <span class="rx-count-soft">{{ d.past.length }}</span>
+            </button>
+          </div>
+        </div>
+        <ul class="rx-mrows">
+          @for (m of meetings(); track m.id) {
+            <li>
+              <a class="rx-mrow" [class.rx-mrow-off]="m.status === 'CANCELLED'" [routerLink]="['/reunions', m.id]">
+                <span class="rx-date" [class.rx-date-today]="isToday(m.meetingDate)" aria-hidden="true">
+                  <span class="rx-date-wd">{{ part(m.meetingDate, 'weekday') }}</span>
+                  <span class="rx-date-d">{{ part(m.meetingDate, 'day') }}</span>
+                  <span class="rx-date-m">{{ part(m.meetingDate, 'month') }}</span>
+                </span>
+                <span class="rx-mrow-main">
+                  <span class="rx-mrow-title">
+                    <span class="rx-type" [attr.data-cat]="m.category">{{ m.typeCode }}</span>
+                    <span class="rx-mrow-name">{{ m.title }}</span>
+                    @if (m.confidential) {
+                      <edu-icon name="lock" aria-label="Confidentielle" />
+                    }
+                  </span>
+                  <span class="rx-mrow-meta">
+                    <span class="mx-inline"><edu-icon name="clock" />{{ hours(m) }}</span>
+                    <span class="mx-inline"><edu-icon name="pin" />{{ m.location }}</span>
+                    <span class="mx-inline"><edu-icon name="users" />{{ m.participants }}</span>
+                    @if (m.myRole !== 'ORGANIZER') {
+                      <span class="rx-mrow-by">par {{ m.organizerName }}</span>
+                    }
+                  </span>
+                </span>
+                <span class="rx-mrow-tags">
+                  @if (m.status !== 'SCHEDULED') {
+                    <span class="mx-tag rx-t-{{ tone(statusTone(m.status)) }}">{{ statusLabel[m.status] }}</span>
+                  }
+                  @if (m.myRole === 'ORGANIZER') {
+                    <span class="mx-tag rx-t-violet">Organisateur</span>
+                  } @else if (m.myRole === 'WRITER') {
+                    <span class="mx-tag rx-t-violet">Rédacteur</span>
+                  } @else if (m.myResponse === 'PENDING') {
+                    <span class="mx-tag rx-t-warn">À répondre</span>
+                  } @else if (m.myResponse) {
+                    <span class="mx-tag rx-t-{{ tone(responseTone(m.myResponse)) }}">{{ responseLabel[m.myResponse] }}</span>
+                  }
+                  @if (m.minutesStatus) {
+                    <span class="mx-tag rx-t-{{ tone(minutesTone(m.minutesStatus)) }}">CR {{ minutesLabel[m.minutesStatus] }}</span>
+                  }
+                </span>
+                <edu-icon name="chevron-right" class="rx-chev" />
+              </a>
+            </li>
+          } @empty {
+            <li class="mx-empty">
+              <span class="rx-empty-icon" aria-hidden="true"><edu-icon name="calendar" /></span>
+              <strong>{{ tab() === 'upcoming' ? 'Aucune réunion à venir' : 'Aucune réunion passée' }}</strong>
+              @if (tab() === 'upcoming' && canCreate()) {
+                <a class="mx-link" routerLink="/reunions/nouvelle">Planifier une réunion</a>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+
+      <section id="rx-todo" class="mx-card rx-card" aria-labelledby="rx-todo-title">
+        <div class="rx-card-head">
+          <div class="rx-card-title">
+            <h2 id="rx-todo-title">À faire</h2>
+            <p class="mx-muted">Ce qui attend une réponse de votre part.</p>
+          </div>
+          @if (todoCount()) {
+            <span class="mx-count rx-todo-count">{{ todoCount() }}</span>
+          }
+        </div>
+        @if (todoCount()) {
+          @if (d.toAnswer.length) {
+            <h3 class="rx-sub">Invitations à répondre</h3>
+            <ul class="rx-todo">
+              @for (m of d.toAnswer; track m.id) {
+                <li>
+                  <a class="rx-todo-row" [routerLink]="['/reunions', m.id]">
+                    <span class="rx-todo-icon rx-tone-warn" aria-hidden="true"><edu-icon name="inbox" /></span>
+                    <span class="rx-todo-text">
+                      <span class="rx-todo-title">{{ m.title }}</span>
+                      <span class="mx-muted">{{ when(m) }}</span>
+                    </span>
+                    <span class="rx-todo-go">Répondre</span>
+                  </a>
+                </li>
+              }
+            </ul>
+          }
+          @if (d.minutesToWrite.length || d.minutesToReview.length) {
+            <h3 class="rx-sub">Comptes rendus</h3>
+            <ul class="rx-todo">
+              @for (m of d.minutesToWrite; track m.id) {
+                <li>
+                  <a class="rx-todo-row" [routerLink]="['/reunions', m.id]">
+                    <span class="rx-todo-icon rx-tone-violet" aria-hidden="true"><edu-icon name="edit" /></span>
+                    <span class="rx-todo-text">
+                      <span class="rx-todo-title">{{ m.title }}</span>
+                      <span class="mx-muted">Tenue le {{ day(m.meetingDate) }}</span>
+                    </span>
+                    <span class="rx-todo-go">Rédiger</span>
+                  </a>
+                </li>
+              }
+              @for (m of d.minutesToReview; track m.id) {
+                <li>
+                  <a class="rx-todo-row" [routerLink]="['/reunions', m.id]">
+                    <span class="rx-todo-icon rx-tone-info" aria-hidden="true"><edu-icon name="eye" /></span>
+                    <span class="rx-todo-text">
+                      <span class="rx-todo-title">{{ m.title }}</span>
+                      <span class="mx-muted">Tenue le {{ day(m.meetingDate) }}</span>
+                    </span>
+                    <span class="rx-todo-go">Relire</span>
+                  </a>
+                </li>
+              }
+            </ul>
+          }
+        } @else {
+          <div class="mx-empty">
+            <span class="rx-empty-icon rx-tone-ok" aria-hidden="true"><edu-icon name="approve" /></span>
+            <strong>Tout est à jour</strong>
+            <span>Aucune invitation ni aucun compte rendu ne vous attend.</span>
+          </div>
+        }
+      </section>
+    </div>
+
+    <section id="rx-actions" class="mx-card rx-card" aria-labelledby="rx-actions-title">
+      <div class="rx-card-head">
+        <div class="rx-card-title">
+          <h2 id="rx-actions-title">Mes actions</h2>
+          <p class="mx-muted">Les tâches décidées en réunion et confiées à vous.</p>
+        </div>
+        <div class="rx-card-tools">
+          <div class="mx-seg rx-seg" role="tablist" aria-label="Actions">
+            <button type="button" role="tab" [attr.aria-selected]="actionFilter() === 'all'" [class.on]="actionFilter() === 'all'" (click)="actionFilter.set('all')">
+              Toutes <span class="rx-count-soft">{{ actions().length }}</span>
+            </button>
+            <button type="button" role="tab" [attr.aria-selected]="actionFilter() === 'overdue'" [class.on]="actionFilter() === 'overdue'" (click)="actionFilter.set('overdue')">
+              En retard
+              @if (d.overdueActions) {
+                <span class="mx-count rx-count-bad">{{ d.overdueActions }}</span>
+              }
+            </button>
+          </div>
+          <a class="mx-link rx-all-link" routerLink="/reunions-actions">Tout le suivi <edu-icon name="chevron-right" /></a>
+        </div>
+      </div>
+      @if (shownActions().length) {
+        <div class="rx-arows" role="table" aria-label="Mes actions">
+          <div class="rx-arow rx-arow-head" role="row">
+            <span role="columnheader">Action</span>
+            <span role="columnheader">Échéance</span>
+            <span role="columnheader">Priorité</span>
+            <span role="columnheader">Statut</span>
+          </div>
+          @for (a of shownActions(); track a.id) {
+            <div class="rx-arow" [class.rx-arow-late]="a.overdue" role="row">
+              <span class="rx-arow-main" role="cell">
+                <span class="rx-arow-dot rx-dot-{{ a.overdue ? 'bad' : tone(actionTone(a)) }}" aria-hidden="true"></span>
+                <span class="rx-arow-text">
+                  <span class="rx-arow-title">{{ a.description }}</span>
+                  <a class="rx-arow-meeting" [routerLink]="['/reunions', a.followUpMeetingId ?? a.meetingId]">
+                    {{ a.followUpTitle ?? a.meetingTitle }}
+                  </a>
+                </span>
+              </span>
+              <span class="rx-arow-due" role="cell">
+                <span class="tnum">{{ day(a.dueDate) }}</span>
+                @if (a.overdue) {
+                  <span class="mx-tag rx-t-bad">En retard</span>
+                }
+              </span>
+              <span role="cell">
+                <span class="mx-tag rx-t-{{ a.priority === 'HIGH' ? 'bad' : a.priority === 'MEDIUM' ? 'warn' : '' }}">{{ priorityLabel[a.priority] }}</span>
+              </span>
+              <span role="cell">
+                <select
+                  class="rx-status"
+                  [attr.aria-label]="'Statut de ' + a.description"
+                  [ngModel]="a.status"
+                  (ngModelChange)="setStatus(a, $event)"
+                >
+                  @for (s of statuses; track s) {
+                    <option [value]="s">{{ actionLabel[s] }}</option>
+                  }
+                </select>
+              </span>
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="mx-empty">
+          <span class="rx-empty-icon rx-tone-ok" aria-hidden="true"><edu-icon name="approve" /></span>
+          <strong>{{ actionFilter() === 'overdue' ? 'Aucune action en retard' : 'Aucune action en cours à votre nom' }}</strong>
+        </div>
+      }
+    </section>
+  }
+</div>
+
+<edu-modal icon="calendar" title="Vos réunions dans votre agenda" [open]="calendarOpen()" (openChange)="calendarOpen.set($event)">
+  <p>
+    Abonnez votre agenda à cette adresse : vos réunions y apparaissent et suivent chaque report ou annulation. Les
+    invitations envoyées par e-mail s'ajoutent aussi à votre agenda.
+  </p>
+  <div class="field field-wide">
+    <label for="rx-feed">Adresse de votre agenda (personnelle, ne la partagez pas)</label>
+    <input id="rx-feed" readonly [value]="feedUrl() ?? 'Chargement…'" />
+  </div>
+  <ul class="rx-howto">
+    <li><b>Google Agenda</b> : Autres agendas › + › À partir de l'URL.</li>
+    <li><b>Outlook / Teams</b> : Ajouter un calendrier › S'abonner à partir du web.</li>
+  </ul>
+  <div class="rx-row-buttons">
+    <button type="button" class="btn btn-secondary btn-sm" (click)="copyFeed()"><edu-icon name="copy" /> Copier</button>
+    <button type="button" class="btn btn-ghost btn-sm" (click)="resetFeed()"><edu-icon name="refresh" /> Nouvelle adresse</button>
+  </div>
+  @if (canCreate()) {
+    <h3 class="modal-subhead">Importer depuis Google Agenda ou Outlook</h3>
+    <p class="edu-muted">Exportez l'agenda en fichier .ics puis importez-le : une réunion déjà importée est mise à jour.</p>
+    <form class="form" id="rx-import" (ngSubmit)="importIcs()">
+      <div class="field">
+        <label for="rx-import-type">Type des réunions</label>
+        <select id="rx-import-type" name="type" [(ngModel)]="importTypeId" required>
+          <option value="">Choisir…</option>
+          @for (t of types(); track t.id) {
+            <option [value]="t.id">{{ t.code }} · {{ t.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="rx-import-file">Fichier .ics</label>
+        <input id="rx-import-file" type="file" accept=".ics,text/calendar" (change)="pickFile($event)" />
+      </div>
+    </form>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="calendarOpen.set(false)">Fermer</button>
+    @if (canCreate()) {
+      <button type="submit" class="btn" form="rx-import" [disabled]="!importTypeId || !importFile">Importer</button>
+    }
+  </div>
+</edu-modal>

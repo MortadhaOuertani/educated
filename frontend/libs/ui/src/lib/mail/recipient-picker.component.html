@@ -127,7 +127,7 @@
     <span class="mx-reach-icon" aria-hidden="true"><edu-icon name="users" /></span>
     @if (reach(); as r) {
       <span class="mx-reach-text">
-        <span><strong>{{ totalText(r) }}</strong> {{ mode() === 'news' ? 'la verront' : 'le recevront' }}</span>
+        <span><strong>{{ totalText(r) }}</strong> {{ mode() === 'news' ? 'la verront' : mode() === 'meeting' ? 'seront invitées' : 'le recevront' }}</span>
         @if (breakdown()) {
           <span class="mx-reach-sub">{{ breakdown() }}</span>
         }

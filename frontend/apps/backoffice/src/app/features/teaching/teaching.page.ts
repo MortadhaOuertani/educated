@@ -48,6 +48,7 @@ export class TeachingPage {
   protected readonly time = shortTime;
   protected readonly teachers = signal<Teacher[]>([]);
   protected readonly grades = signal<TeacherGrade[]>([]);
+  protected readonly departments = signal<{ id: string; code: string; name: string }[]>([]);
   protected readonly workloads = signal<Record<string, Workload>>({});
   protected readonly makeUps = signal<MakeUpRequest[]>([]);
   protected readonly error = toastSignal('error');
@@ -134,6 +135,7 @@ export class TeachingPage {
     statutoryHours: 192 as number | null,
     maxWeeklyHours: 18 as number | null,
     permanentSince: null as string | null,
+    departmentId: '',
   };
 
   /** A vacataire turned permanent: his contract starts on a Monday, his work before it stays paid as a vacataire's. */
@@ -203,6 +205,9 @@ export class TeachingPage {
         next: (list) => this.grades.set(activeOnly(list)),
         error: (e) => this.error.set(errorMessage(e)),
       });
+      this.api.get<{ id: string; code: string; name: string }[]>('/reunions/departments').subscribe((list) =>
+        this.departments.set(list),
+      );
     }
   }
 
@@ -236,6 +241,7 @@ export class TeachingPage {
       statutoryHours: t ? t.statutoryHours : 192,
       maxWeeklyHours: t ? t.maxWeeklyHours : 18,
       permanentSince: t?.permanentSince ?? null,
+      departmentId: t?.departmentId ?? '',
     };
     this.creating.set(true);
   }
@@ -263,6 +269,7 @@ export class TeachingPage {
       statutoryHours: t.statutoryHours,
       maxWeeklyHours: t.maxWeeklyHours,
       permanentSince: t.employmentType === 'PERMANENT' ? t.permanentSince : null,
+      departmentId: t.departmentId || null,
     };
     const path = '/pedagogie/teachers';
     const request = this.editId ? this.api.put(`${path}/${this.editId}`, body) : this.api.post(path, body);

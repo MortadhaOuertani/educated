@@ -1,0 +1,48 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>Étiquettes RAA</h1>
+    <p class="lead">Ce qui porte une étiquette (point de compte rendu, décision, action) alimente l'export RAA.</p>
+  </div>
+  <div class="page-actions">
+    @if (session.can('RaaTag', 'CREATE')) {
+      <button type="button" class="btn" (click)="edit()"><edu-icon name="plus" /> Nouvelle étiquette</button>
+    }
+  </div>
+</header>
+
+<section class="list-panel" aria-label="Étiquettes RAA">
+  <div class="line-list">
+    @for (t of tags(); track t.id) {
+      <edu-line-row [name]="t.label" [detail]="t.description ?? ''">
+        <span lineExtra class="badge" [class.badge-success]="t.active">{{ t.active ? 'Active' : 'Inactive' }}</span>
+        <edu-row-actions [actions]="actions(t)" [of]="t.label" />
+      </edu-line-row>
+    } @empty {
+      <edu-empty-state icon="star" title="Aucune étiquette" />
+    }
+  </div>
+</section>
+
+<edu-modal
+  [icon]="editId() ? 'edit' : 'plus'"
+  [title]="editId() ? 'Modifier l’étiquette' : 'Nouvelle étiquette'"
+  [open]="open()"
+  (openChange)="open.set($event)"
+>
+  <form id="tag-form" class="form" (ngSubmit)="save()">
+    <div class="field field-wide">
+      <label for="tag-label">Libellé</label>
+      <input id="tag-label" name="label" maxlength="120" [(ngModel)]="form.label" required />
+    </div>
+    <div class="field field-wide">
+      <label for="tag-desc">Description</label>
+      <textarea id="tag-desc" name="desc" rows="2" [(ngModel)]="form.description"></textarea>
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="open.set(false)">Annuler</button>
+    <button type="submit" class="btn" form="tag-form" [disabled]="!form.label.trim()">
+      {{ editId() ? 'Enregistrer' : 'Ajouter' }}
+    </button>
+  </div>
+</edu-modal>

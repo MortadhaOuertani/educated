@@ -1,0 +1,957 @@
+@if (d(); as d) {
+  @let m = d.meeting;
+  @let f = d.flags;
+  <div class="rx-screen">
+    <header class="page-head">
+      <div class="page-head-text">
+        <a class="rx-back" routerLink="/reunions"><edu-icon name="chevron-left" /> Mes réunions</a>
+        <h1>
+          <span class="rx-type" [attr.data-cat]="m.category">{{ m.typeCode }}</span> {{ m.title }}
+          @if (m.confidential) {
+            <span class="badge"><edu-icon name="lock" /> Confidentielle</span>
+          }
+        </h1>
+        <p class="rx-when edu-keep">
+          {{ fmt.when(m) }} · {{ m.location }}
+          <span class="badge" [class]="tone.statusTone(m.status)">{{ L.status[m.status] }}</span>
+        </p>
+      </div>
+      <div class="page-actions">
+        @if (m.videoLink && m.status !== 'CANCELLED') {
+          <a class="btn" [href]="m.videoLink" target="_blank" rel="noopener"><edu-icon name="video" /> Rejoindre</a>
+        }
+        <button type="button" class="btn btn-secondary" (click)="downloadIcs()"><edu-icon name="calendar" /> Ajouter à mon agenda</button>
+        @if (f.canManage && m.status !== 'CANCELLED') {
+          <a class="btn btn-secondary" [routerLink]="['/reunions', m.id, 'modifier']"><edu-icon name="edit" /> Modifier</a>
+          <button type="button" class="btn btn-secondary" (click)="openPostpone()"><edu-icon name="clock" /> Reporter</button>
+          <button type="button" class="btn btn-danger" (click)="openCancel()"><edu-icon name="ban" /> Annuler</button>
+        }
+      </div>
+    </header>
+
+    @if (m.status === 'CANCELLED') {
+      <div class="rx-banner" role="status"><edu-icon name="ban" /> Réunion annulée{{ d.cancelReason ? ' : ' + d.cancelReason : '.' }}</div>
+    }
+
+    @if (me(); as p) {
+      @if (m.status !== 'CANCELLED' && m.status !== 'HELD') {
+        <section class="rx-answer panel" aria-label="Votre réponse">
+          <div class="rx-answer-text">
+            <strong>Votre réponse</strong>
+            <span class="badge" [class]="tone.responseTone(p.response)">{{ L.response[p.response] }}</span>
+            <span class="edu-muted">{{ p.required ? 'Présence obligatoire' : 'Présence facultative' }}</span>
+          </div>
+          <input class="rx-answer-note" [(ngModel)]="respondNote" placeholder="Un mot pour l'organisateur (facultatif)" aria-label="Message pour l'organisateur" />
+          <div class="rx-row-buttons">
+            @for (r of responses; track r) {
+              <button type="button" class="btn btn-sm" [class.btn-secondary]="p.response !== r" (click)="respond(r)">{{ L.response[r] }}</button>
+            }
+          </div>
+        </section>
+      }
+    }
+
+    <nav class="tabs rx-tabs" aria-label="Sections de la réunion">
+      <button type="button" class="tab" [class.active]="tab() === 'infos'" (click)="tab.set('infos')">Infos</button>
+      <button type="button" class="tab" [class.active]="tab() === 'participants'" (click)="tab.set('participants')">Participants <span class="rx-count">{{ counts().total }}</span></button>
+      <button type="button" class="tab" [class.active]="tab() === 'agenda'" (click)="tab.set('agenda')">Ordre du jour <span class="rx-count">{{ d.agenda.length }}</span></button>
+      <button type="button" class="tab" [class.active]="tab() === 'documents'" (click)="tab.set('documents')">Documents <span class="rx-count">{{ d.documents.length }}</span></button>
+      <button type="button" class="tab" [class.active]="tab() === 'minutes'" (click)="tab.set('minutes')">
+        Compte rendu
+        @if (d.minutes) {
+          <span class="badge" [class]="tone.minutesTone(d.minutes.status)">{{ L.minutes[d.minutes.status] }}</span>
+        }
+      </button>
+      <button type="button" class="tab" [class.active]="tab() === 'follow'" (click)="tab.set('follow')">Décisions et actions <span class="rx-count">{{ d.decisions.length + d.actions.length }}</span></button>
+      <button type="button" class="tab" [class.active]="tab() === 'history'" (click)="tab.set('history')">Historique</button>
+    </nav>
+
+    @switch (tab()) {
+      @case ('infos') {
+        <section class="panel">
+          <div class="panel-body">
+            <dl class="rx-facts">
+              <dt>Type</dt>
+              <dd>{{ m.typeCode }} · {{ m.typeLabel }}</dd>
+              <dt>Date</dt>
+              <dd>{{ fmt.when(m) }}</dd>
+              <dt>Lieu</dt>
+              <dd>
+                {{ m.location === L.location[m.locationKind] ? m.location : L.location[m.locationKind] + ' · ' + m.location }}
+                @if (m.videoLink) {
+                  <br /><a [href]="m.videoLink" target="_blank" rel="noopener">{{ m.videoLink }}</a>
+                }
+              </dd>
+              <dt>Organisateur</dt>
+              <dd>{{ m.organizerName }}</dd>
+              <dt>Rédacteur du compte rendu</dt>
+              <dd>{{ m.writerName ?? m.organizerName }}</dd>
+              @if (m.projectName) {
+                <dt>Projet structurant</dt>
+                <dd>{{ m.projectName }}</dd>
+              }
+              @if (m.departmentName) {
+                <dt>Département</dt>
+                <dd>{{ m.departmentName }}</dd>
+              }
+              @if (m.seriesId) {
+                <dt>Répétition</dt>
+                <dd>{{ L.recurrence[m.recurrence] }} ({{ f.seriesSize }} réunions)</dd>
+              }
+              <dt>Participants</dt>
+              <dd>
+                {{ counts().total }} invité(s) · {{ counts().accepted }} confirmé(s) · {{ counts().declined }} refus ou
+                indisponibilité(s) · {{ counts().pending }} en attente
+              </dd>
+              @if (d.externalSource) {
+                <dt>Source</dt>
+                <dd>Importée depuis un agenda ({{ d.externalSource }})</dd>
+              }
+            </dl>
+            @if (d.purpose) {
+              <h3 class="rx-sub">Description</h3>
+              <p class="rx-pre">{{ d.purpose }}</p>
+            }
+          </div>
+        </section>
+        @if (d.carriedOver.length) {
+          <section class="panel">
+            <div class="panel-head"><h2>Actions reportées à cette réunion</h2></div>
+            <div class="rx-list">
+              @for (a of d.carriedOver; track a.id) {
+                <div class="rx-item">
+                  <strong>{{ a.description }}</strong>
+                  <span class="edu-muted">
+                    {{ a.ownerName }} · échéance {{ fmt.day(a.dueDate) }} · depuis
+                    <a [routerLink]="['/reunions', a.meetingId]">{{ a.meetingTitle }}</a>
+                  </span>
+                  <span class="badge" [class]="tone.actionTone(a)">{{ a.overdue ? 'En retard' : L.action[a.status] }}</span>
+                </div>
+              }
+            </div>
+          </section>
+        }
+      }
+
+      @case ('participants') {
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Participants</h2>
+            @if (f.canManage && m.status !== 'CANCELLED') {
+              <div class="rx-row-buttons">
+                <label class="choice"><input type="checkbox" [(ngModel)]="remindPending" /> Seulement sans réponse</label>
+                <button type="button" class="btn btn-secondary btn-sm" (click)="remind()"><edu-icon name="bell" /> Relancer</button>
+                <button type="button" class="btn btn-sm" (click)="openInvite()"><edu-icon name="plus" /> Inviter</button>
+              </div>
+            }
+          </div>
+          <div class="table-scroll">
+            <table class="table rx-table">
+              <thead>
+                <tr>
+                  <th>Nom</th>
+                  <th>Présence</th>
+                  <th>Réponse</th>
+                  @if (f.canManage || f.canWriteMinutes) {
+                    <th>Émargement</th>
+                  }
+                  @if (f.canManage) {
+                    <th><span class="visually-hidden">Retirer</span></th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of d.participants; track p.id) {
+                  <tr>
+                    <td>
+                      {{ p.name }}
+                      <span class="edu-muted rx-small">{{ L.kind[p.kind] }}{{ p.email && p.kind === 'ext' ? ' · ' + p.email : '' }}</span>
+                    </td>
+                    <td>
+                      @if (f.canManage) {
+                        <select [attr.aria-label]="'Présence de ' + p.name" [ngModel]="p.required" (ngModelChange)="setRequired(p.id, $event)">
+                          <option [ngValue]="true">Obligatoire</option>
+                          <option [ngValue]="false">Facultative</option>
+                        </select>
+                      } @else {
+                        {{ p.required ? 'Obligatoire' : 'Facultative' }}
+                      }
+                    </td>
+                    <td>
+                      <span class="badge" [class]="tone.responseTone(p.response)">{{ L.response[p.response] }}</span>
+                      @if (p.responseNote) {
+                        <span class="edu-muted rx-small">« {{ p.responseNote }} »</span>
+                      }
+                    </td>
+                    @if (f.canManage || f.canWriteMinutes) {
+                      <td class="rx-att">
+                        <select [attr.aria-label]="'Émargement de ' + p.name" [(ngModel)]="attendance[p.id].attendance">
+                          <option value="">—</option>
+                          @for (a of attendances; track a) {
+                            <option [value]="a">{{ L.attendance[a] }}</option>
+                          }
+                        </select>
+                        @if (attendance[p.id].attendance && attendance[p.id].attendance !== 'PRESENT') {
+                          <input [(ngModel)]="attendance[p.id].reason" placeholder="Motif" [attr.aria-label]="'Motif, ' + p.name" />
+                        }
+                      </td>
+                    }
+                    @if (f.canManage) {
+                      <td>
+                        <button type="button" class="btn btn-ghost btn-sm" [attr.aria-label]="'Retirer ' + p.name" (click)="uninvite(p.id, p.name)">
+                          <edu-icon name="trash" />
+                        </button>
+                      </td>
+                    }
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5" class="edu-muted">Personne n'est encore invité.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if ((f.canManage || f.canWriteMinutes) && d.participants.length) {
+            <div class="rx-form-foot">
+              <span class="edu-muted">{{ counts().present }} présent(s) enregistré(s)</span>
+              <button type="button" class="btn" (click)="saveAttendance()"><edu-icon name="check" /> Enregistrer l'émargement</button>
+            </div>
+          }
+        </section>
+      }
+
+      @case ('agenda') {
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Ordre du jour</h2>
+            <span class="edu-muted">{{ agendaMinutes() }} min prévues</span>
+            @if (f.canManage) {
+              <button type="button" class="btn btn-sm" (click)="openAgenda()"><edu-icon name="plus" /> Point</button>
+            }
+          </div>
+          @if (d.agenda.length) {
+            <ol class="rx-agenda">
+              @for (a of d.agenda; track a.id; let i = $index; let first = $first; let last = $last) {
+                <li>
+                  <div class="rx-agenda-main">
+                    <strong>{{ a.title }}</strong>
+                    <span class="edu-muted">
+                      {{ a.presenterName ?? 'Sans intervenant' }}{{ a.durationMinutes ? ' · ' + a.durationMinutes + ' min' : '' }}
+                    </span>
+                    @if (a.notes) {
+                      <p class="rx-pre">{{ a.notes }}</p>
+                    }
+                  </div>
+                  @if (f.canManage) {
+                    <div class="rx-row-buttons">
+                      <button type="button" class="btn btn-ghost btn-sm" aria-label="Monter" [disabled]="first" (click)="moveItem(i, -1)"><edu-icon name="chevron-up" /></button>
+                      <button type="button" class="btn btn-ghost btn-sm" aria-label="Descendre" [disabled]="last" (click)="moveItem(i, 1)"><edu-icon name="chevron-down" /></button>
+                      <button type="button" class="btn btn-ghost btn-sm" [attr.aria-label]="'Modifier ' + a.title" (click)="openAgenda(a)"><edu-icon name="edit" /></button>
+                      <button type="button" class="btn btn-ghost btn-sm" [attr.aria-label]="'Retirer ' + a.title" (click)="deleteItem(a)"><edu-icon name="trash" /></button>
+                    </div>
+                  }
+                </li>
+              }
+            </ol>
+          } @else {
+            <edu-empty-state icon="clipboard" title="Pas encore d'ordre du jour" />
+          }
+        </section>
+      }
+
+      @case ('documents') {
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Documents</h2>
+            @if (f.canManage || f.canWriteMinutes) {
+              <button type="button" class="btn btn-sm" (click)="openUpload()"><edu-icon name="upload" /> Ajouter</button>
+            }
+          </div>
+          <div class="rx-list">
+            @for (doc of d.documents; track doc.documentKey) {
+              <div class="rx-doc">
+                <div class="rx-doc-head">
+                  <edu-icon name="file" />
+                  <strong>{{ doc.title }}</strong>
+                  @if (doc.confidential) {
+                    <span class="badge"><edu-icon name="lock" /> Confidentiel</span>
+                  }
+                  @if (doc.agendaItemId) {
+                    <span class="edu-muted">· {{ agendaTitle()(doc.agendaItemId) }}</span>
+                  }
+                  @if (f.canManage || f.canWriteMinutes) {
+                    <span class="rx-row-buttons">
+                      <button type="button" class="btn btn-ghost btn-sm" (click)="openUpload(doc)"><edu-icon name="upload" /> Nouvelle version</button>
+                      <button type="button" class="btn btn-ghost btn-sm" [attr.aria-label]="'Supprimer ' + doc.title" (click)="deleteDocument(doc)"><edu-icon name="trash" /></button>
+                    </span>
+                  }
+                </div>
+                <ul class="rx-versions">
+                  @for (v of doc.versions; track v.id; let firstV = $first) {
+                    <li>
+                      <button type="button" class="rx-link" (click)="openDocument(v.id)">v{{ v.versionNumber }} · {{ v.fileName }}</button>
+                      <span class="edu-muted">{{ fmt.size(v.sizeBytes) }} · {{ v.addedBy }} · {{ v.createdAt.slice(0, 10) }}</span>
+                      @if (firstV && doc.versions.length > 1) {
+                        <span class="badge badge-info">Dernière version</span>
+                      }
+                    </li>
+                  }
+                </ul>
+              </div>
+            } @empty {
+              <edu-empty-state icon="paperclip" title="Aucun document" hint="Supports, rapports : une nouvelle version garde les précédentes." />
+            }
+          </div>
+          @if (m.confidential && !f.canSeeConfidentialDocuments) {
+            <p class="edu-muted rx-none">Les documents confidentiels sont réservés à l'organisateur et au rédacteur.</p>
+          }
+        </section>
+      }
+
+      @case ('minutes') {
+        <section class="panel">
+          <div class="panel-head">
+            <h2>
+              Compte rendu
+              @if (d.minutes; as mn) {
+                <span class="badge" [class]="tone.minutesTone(mn.status)">{{ L.minutes[mn.status] }}</span>
+                <span class="edu-muted rx-small">version {{ mn.versionNumber }}</span>
+              }
+            </h2>
+            @if (d.minutes) {
+              <div class="rx-row-buttons">
+                <button type="button" class="btn btn-secondary btn-sm" (click)="exportWord()"><edu-icon name="download" /> Word</button>
+                <button type="button" class="btn btn-secondary btn-sm" (click)="printPdf()"><edu-icon name="download" /> PDF</button>
+              </div>
+            }
+          </div>
+          <div class="panel-body">
+            @if (d.minutes; as mn) {
+              <ol class="rx-steps" aria-label="Étapes du compte rendu">
+                <li class="done">Brouillon</li>
+                <li [class.done]="mn.status !== 'DRAFT'">En validation</li>
+                <li [class.done]="mn.status === 'VALIDATED' || mn.status === 'PUBLISHED'">
+                  Validé{{ mn.validatedBy ? ' par ' + mn.validatedBy : '' }}
+                </li>
+                <li [class.done]="mn.status === 'PUBLISHED'">Publié{{ mn.publishedAt ? ' le ' + mn.publishedAt.slice(0, 10) : '' }}</li>
+              </ol>
+            }
+
+            @if (minutesEditable()) {
+              <div class="field">
+                <label for="rx-summary">Synthèse</label>
+                <textarea id="rx-summary" rows="4" [(ngModel)]="summary"></textarea>
+              </div>
+              <h3 class="rx-sub">Points, observations, recommandations et réalisations</h3>
+              @for (e of entries; track $index; let i = $index) {
+                <div class="rx-entry">
+                  <div class="rx-entry-head">
+                    <select [(ngModel)]="e.kind" aria-label="Nature">
+                      @for (k of entryKinds; track k) {
+                        <option [value]="k">{{ L.entry[k] }}</option>
+                      }
+                    </select>
+                    <select [(ngModel)]="e.agendaItemId" aria-label="Point de l'ordre du jour">
+                      <option [ngValue]="null">Hors ordre du jour</option>
+                      @for (a of d.agenda; track a.id) {
+                        <option [ngValue]="a.id">{{ a.title }}</option>
+                      }
+                    </select>
+                    <button type="button" class="btn btn-ghost btn-sm" aria-label="Retirer" (click)="removeEntry(i)"><edu-icon name="trash" /></button>
+                  </div>
+                  <textarea rows="3" [(ngModel)]="e.text" aria-label="Texte"></textarea>
+                  @if (tags().length) {
+                    <div class="rx-chips" aria-label="Étiquettes RAA">
+                      @for (t of tags(); track t.id) {
+                        <button type="button" class="chip-toggle chip-toggle-sm" [class.on]="e.tagIds.includes(t.id)" (click)="e.tagIds = toggleTag(e.tagIds, t.id)">
+                          {{ t.label }}
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+              <div class="rx-row-buttons">
+                <button type="button" class="btn btn-secondary btn-sm" (click)="addEntry()"><edu-icon name="plus" /> Ajouter</button>
+                @if (d.agenda.length) {
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="entriesFromAgenda()"><edu-icon name="clipboard" /> Reprendre l'ordre du jour</button>
+                }
+              </div>
+              @if (d.minutes?.reviews?.length) {
+                <h3 class="rx-sub">Retours des relecteurs</h3>
+                @for (r of d.minutes!.reviews; track r.id) {
+                  <p class="rx-review" [class.rx-review-ko]="r.verdict === 'CHANGES_REQUESTED'">
+                    <strong>{{ r.name }}</strong> (v{{ r.minutesVersion }}) :
+                    {{ r.verdict === 'APPROVED' ? "d'accord" : 'à corriger' }}{{ r.comment ? ' — ' + r.comment : '' }}
+                  </p>
+                }
+              }
+              <div class="rx-form-foot">
+                <button type="button" class="btn btn-secondary" (click)="saveMinutes()">Enregistrer le brouillon</button>
+                <button type="button" class="btn" (click)="saveMinutes(true)"><edu-icon name="send" /> Soumettre à validation</button>
+              </div>
+            } @else if (d.minutes; as mn) {
+              @if (mn.summary) {
+                <h3 class="rx-sub">Synthèse</h3>
+                <p class="rx-pre">{{ mn.summary }}</p>
+              }
+              @for (e of mn.entries; track e.id) {
+                <div class="rx-entry-view">
+                  <div>
+                    <span class="badge">{{ L.entry[e.kind] }}</span>
+                    @if (e.agendaItemId) {
+                      <span class="edu-muted"> {{ agendaTitle()(e.agendaItemId) }}</span>
+                    }
+                    @for (t of e.tagIds; track t) {
+                      <span class="badge badge-info">{{ tagLabel()(t) }}</span>
+                    }
+                  </div>
+                  <p class="rx-pre">{{ e.text }}</p>
+                </div>
+              }
+              @if (mn.reviews.length) {
+                <h3 class="rx-sub">Relectures</h3>
+                @for (r of mn.reviews; track r.id) {
+                  <p class="rx-review" [class.rx-review-ko]="r.verdict === 'CHANGES_REQUESTED'">
+                    <strong>{{ r.name }}</strong> (v{{ r.minutesVersion }}) :
+                    {{ r.verdict === 'APPROVED' ? "d'accord" : 'à corriger' }}{{ r.comment ? ' — ' + r.comment : '' }}
+                  </p>
+                }
+              }
+              <div class="rx-form-foot">
+                @if (mn.status === 'IN_REVIEW' && f.canReview && !mn.reviewedByMe) {
+                  <button type="button" class="btn btn-secondary" (click)="openReview('CHANGES_REQUESTED')"><edu-icon name="undo" /> Demander une correction</button>
+                  <button type="button" class="btn" (click)="openReview('APPROVED')"><edu-icon name="approve" /> D'accord</button>
+                }
+                @if (mn.status === 'IN_REVIEW' && f.canValidateMinutes) {
+                  <button type="button" class="btn" (click)="minutesStep('validate')"><edu-icon name="check" /> Valider</button>
+                }
+                @if (mn.status === 'VALIDATED' && f.canValidateMinutes) {
+                  <button type="button" class="btn" (click)="minutesStep('publish')"><edu-icon name="megaphone" /> Publier</button>
+                }
+                @if (mn.status !== 'DRAFT' && (f.canWriteMinutes || f.canValidateMinutes)) {
+                  <button type="button" class="btn btn-secondary" (click)="minutesStep('reopen')"><edu-icon name="edit" /> Rouvrir pour correction</button>
+                }
+              </div>
+            } @else {
+              <edu-empty-state icon="file" title="Pas encore de compte rendu" hint="Le rédacteur le rédige après la réunion." />
+            }
+          </div>
+        </section>
+      }
+
+      @case ('follow') {
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Décisions</h2>
+            @if (f.canManageDecisions) {
+              <button type="button" class="btn btn-sm" (click)="openDecision()"><edu-icon name="plus" /> Décision</button>
+            }
+          </div>
+          <div class="rx-list">
+            @for (dec of d.decisions; track dec.id) {
+              <div class="rx-item">
+                <div class="rx-item-head">
+                  <strong>{{ dec.text }}</strong>
+                  @if (f.canManageDecisions) {
+                    <select aria-label="Statut de la décision" [ngModel]="dec.status" (ngModelChange)="setDecisionStatus(dec, $event)">
+                      @for (s of decisionStatuses; track s) {
+                        <option [value]="s">{{ L.decision[s] }}</option>
+                      }
+                    </select>
+                    <button type="button" class="btn btn-ghost btn-sm" aria-label="Modifier la décision" (click)="openDecision(dec)"><edu-icon name="edit" /></button>
+                    <button type="button" class="btn btn-ghost btn-sm" aria-label="Supprimer la décision" (click)="deleteDecision(dec)"><edu-icon name="trash" /></button>
+                  } @else {
+                    <span class="badge" [class]="tone.decisionTone(dec.status)">{{ L.decision[dec.status] }}</span>
+                  }
+                </div>
+                <span class="edu-muted rx-small">
+                  {{ fmt.day(dec.decidedOn) }}{{ dec.projectName ? ' · ' + dec.projectName : '' }}
+                  @for (t of dec.tags; track t) {
+                    <span class="badge badge-info">{{ t }}</span>
+                  }
+                </span>
+                @if (f.canManageActions) {
+                  <button type="button" class="rx-link rx-small" (click)="openAction(undefined, dec.id)">+ Action pour cette décision</button>
+                }
+              </div>
+            } @empty {
+              <p class="edu-muted rx-none">Aucune décision.</p>
+            }
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Actions</h2>
+            @if (f.canManageActions) {
+              <button type="button" class="btn btn-sm" (click)="openAction()"><edu-icon name="plus" /> Action</button>
+            }
+          </div>
+          <div class="table-scroll">
+            <table class="table rx-table">
+              <thead>
+                <tr>
+                  <th>Action</th>
+                  <th>Responsable</th>
+                  <th>Échéance</th>
+                  <th>Priorité</th>
+                  <th>Statut</th>
+                  <th><span class="visually-hidden">Suivi</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (a of d.actions; track a.id) {
+                  <tr [class.rx-overdue]="a.overdue">
+                    <td>
+                      {{ a.description }}
+                      @if (a.decisionText) {
+                        <span class="edu-muted rx-small">Décision : {{ a.decisionText }}</span>
+                      }
+                      @if (a.followUpMeetingId) {
+                        <span class="rx-small">
+                          Reportée à <a [routerLink]="['/reunions', a.followUpMeetingId]">{{ a.followUpTitle }}</a> ({{ fmt.day(a.followUpDate) }})
+                        </span>
+                      }
+                      @for (t of a.tags; track t) {
+                        <span class="badge badge-info">{{ t }}</span>
+                      }
+                    </td>
+                    <td>{{ a.ownerName }}</td>
+                    <td>
+                      {{ fmt.day(a.dueDate) }}
+                      @if (a.overdue) {
+                        <span class="badge badge-danger">En retard</span>
+                      }
+                    </td>
+                    <td>{{ L.priority[a.priority] }}</td>
+                    <td>
+                      @if (canChangeAction(a)) {
+                        <select [attr.aria-label]="'Statut de ' + a.description" [ngModel]="a.status" (ngModelChange)="setActionStatus(a, $event)">
+                          @for (s of actionStatuses; track s) {
+                            <option [value]="s">{{ L.action[s] }}</option>
+                          }
+                        </select>
+                      } @else {
+                        <span class="badge" [class]="tone.actionTone(a)">{{ L.action[a.status] }}</span>
+                      }
+                    </td>
+                    <td class="rx-nowrap">
+                      @if (canChangeAction(a)) {
+                        <button type="button" class="btn btn-ghost btn-sm" [attr.aria-label]="'Commenter ' + a.description" (click)="openComment(a)"><edu-icon name="message" /></button>
+                      }
+                      <button type="button" class="btn btn-ghost btn-sm" [attr.aria-label]="'Historique de ' + a.description" (click)="openHistory(a)"><edu-icon name="clock" /></button>
+                      @if (f.canManageActions) {
+                        <button type="button" class="btn btn-ghost btn-sm" [attr.aria-label]="'Modifier ' + a.description" (click)="openAction(a)"><edu-icon name="edit" /></button>
+                        @if (a.status !== 'DONE') {
+                          <button type="button" class="btn btn-ghost btn-sm" [attr.aria-label]="'Reporter ' + a.description + ' à une autre réunion'" (click)="openCarry(a)"><edu-icon name="reply" /></button>
+                        }
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="6" class="edu-muted">Aucune action.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+
+      @case ('history') {
+        <section class="panel">
+          <div class="panel-head"><h2>Historique</h2></div>
+          <ul class="rx-log">
+            @for (l of d.history; track l.id) {
+              <li>
+                <span class="edu-muted">{{ l.createdAt.slice(0, 16).replace('T', ' ') }}</span>
+                <strong>{{ l.operation }}</strong>
+                <span>{{ l.detail }}</span>
+                <span class="edu-muted">{{ l.by }}</span>
+              </li>
+            } @empty {
+              <li class="edu-muted">Rien pour l'instant.</li>
+            }
+          </ul>
+        </section>
+      }
+    }
+  </div>
+
+  <!-- Printed alone (« PDF » button): the compte rendu. -->
+  @if (d.minutes; as mn) {
+    <article class="rx-print" aria-hidden="true">
+      <h1>Compte rendu · {{ m.title }}</h1>
+      <p>{{ m.typeCode }} · {{ m.typeLabel }} — {{ fmt.when(m) }} — {{ m.location }}</p>
+      <p>
+        Organisateur : {{ m.organizerName }} · Rédacteur : {{ mn.writerName ?? m.organizerName }} · Statut :
+        {{ L.minutes[mn.status] }} (version {{ mn.versionNumber }})
+      </p>
+      <h2>Participants</h2>
+      <ul>
+        @for (p of d.participants; track p.id) {
+          <li>
+            {{ p.name }} — {{ p.attendance ? L.attendance[p.attendance] : L.response[p.response]
+            }}{{ p.absenceReason ? ' (' + p.absenceReason + ')' : '' }}
+          </li>
+        }
+      </ul>
+      @if (d.agenda.length) {
+        <h2>Ordre du jour</h2>
+        <ol>
+          @for (a of d.agenda; track a.id) {
+            <li>{{ a.title }}{{ a.presenterName ? ' — ' + a.presenterName : '' }}</li>
+          }
+        </ol>
+      }
+      @if (mn.summary) {
+        <h2>Synthèse</h2>
+        <p class="rx-pre">{{ mn.summary }}</p>
+      }
+      @for (e of mn.entries; track e.id) {
+        <h3>{{ L.entry[e.kind] }}{{ e.agendaItemId ? ' — ' + agendaTitle()(e.agendaItemId) : '' }}</h3>
+        <p class="rx-pre">{{ e.text }}</p>
+      }
+      @if (d.decisions.length) {
+        <h2>Décisions</h2>
+        <ul>
+          @for (dec of d.decisions; track dec.id) {
+            <li>{{ dec.text }} — {{ L.decision[dec.status] }}</li>
+          }
+        </ul>
+      }
+      @if (d.actions.length) {
+        <h2>Actions</h2>
+        <table>
+          <thead>
+            <tr><th>Action</th><th>Responsable</th><th>Échéance</th><th>Priorité</th><th>Statut</th></tr>
+          </thead>
+          <tbody>
+            @for (a of d.actions; track a.id) {
+              <tr>
+                <td>{{ a.description }}</td>
+                <td>{{ a.ownerName }}</td>
+                <td>{{ fmt.day(a.dueDate) }}</td>
+                <td>{{ L.priority[a.priority] }}</td>
+                <td>{{ L.action[a.status] }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </article>
+  }
+
+  <edu-modal icon="clock" title="Reporter la réunion" [open]="modal() === 'postpone'" (openChange)="closeModal($event)">
+    <form class="form" id="rx-postpone" (ngSubmit)="postpone()">
+      <div class="field">
+        <label for="rx-p-date">Nouvelle date</label>
+        <input id="rx-p-date" type="date" name="d" [(ngModel)]="postponeForm.meetingDate" required />
+      </div>
+      <div class="field">
+        <label for="rx-p-start">Début</label>
+        <input id="rx-p-start" type="time" name="s" [(ngModel)]="postponeForm.startsAt" required />
+      </div>
+      <div class="field">
+        <label for="rx-p-end">Fin</label>
+        <input id="rx-p-end" type="time" name="e" [(ngModel)]="postponeForm.endsAt" required />
+      </div>
+      <div class="field field-wide">
+        <label for="rx-p-why">Motif</label>
+        <input id="rx-p-why" name="r" [(ngModel)]="postponeForm.reason" />
+      </div>
+    </form>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="modal.set(null)">Fermer</button>
+      <button type="submit" class="btn" form="rx-postpone">Reporter et prévenir</button>
+    </div>
+  </edu-modal>
+
+  <edu-modal icon="ban" title="Annuler la réunion" [open]="modal() === 'cancel'" (openChange)="closeModal($event)">
+    <form class="form" id="rx-cancel" (ngSubmit)="cancel()">
+      <div class="field field-wide">
+        <label for="rx-c-why">Motif</label>
+        <input id="rx-c-why" name="r" [(ngModel)]="cancelForm.reason" />
+      </div>
+      @if (f.seriesSize > 1) {
+        <label class="choice field-wide">
+          <input type="checkbox" name="w" [(ngModel)]="cancelForm.wholeSeries" /> Annuler aussi les réunions suivantes de la série
+        </label>
+      }
+    </form>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="modal.set(null)">Fermer</button>
+      <button type="submit" class="btn btn-danger" form="rx-cancel">Annuler la réunion</button>
+    </div>
+  </edu-modal>
+
+  <edu-modal icon="users" title="Inviter" size="wide" [open]="modal() === 'invite'" (openChange)="closeModal($event)">
+    <h3 class="rx-sub" id="rx-inv">Personnes et groupes</h3>
+    <edu-recipient-picker mode="meeting" labelId="rx-inv" [picker]="picker()" [(selected)]="inviteKeys" />
+    <div class="form">
+      <div class="field">
+        <label for="rx-g-name">Invité externe : nom</label>
+        <input id="rx-g-name" [(ngModel)]="guest.name" />
+      </div>
+      <div class="field">
+        <label for="rx-g-mail">E-mail</label>
+        <input id="rx-g-mail" type="email" [(ngModel)]="guest.email" />
+      </div>
+      <label class="choice field-wide"><input type="checkbox" [(ngModel)]="inviteRequired" /> Présence obligatoire</label>
+    </div>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="modal.set(null)">Fermer</button>
+      <button type="button" class="btn" [disabled]="!inviteKeys.length && !guest.email.trim()" (click)="invite()">Inviter</button>
+    </div>
+  </edu-modal>
+
+  <edu-modal icon="clipboard" [title]="agendaForm.id ? 'Modifier le point' : 'Nouveau point'" [open]="modal() === 'agenda'" (openChange)="closeModal($event)">
+    <form class="form" id="rx-agenda" (ngSubmit)="saveAgenda()">
+      <div class="field field-wide">
+        <label for="rx-a-title">Point</label>
+        <input id="rx-a-title" name="t" [(ngModel)]="agendaForm.title" required />
+      </div>
+      <div class="field">
+        <label for="rx-a-pres">Intervenant</label>
+        <select id="rx-a-pres" name="p" [(ngModel)]="agendaForm.presenterUserId">
+          <option value="">Aucun</option>
+          @for (p of people(); track p.userId) {
+            <option [value]="p.userId">{{ p.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="rx-a-dur">Durée (min)</label>
+        <input id="rx-a-dur" type="number" min="0" step="5" name="du" [(ngModel)]="agendaForm.durationMinutes" />
+      </div>
+      <div class="field field-wide">
+        <label for="rx-a-notes">Notes</label>
+        <textarea id="rx-a-notes" name="n" rows="3" [(ngModel)]="agendaForm.notes"></textarea>
+      </div>
+    </form>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="modal.set(null)">Fermer</button>
+      <button type="submit" class="btn" form="rx-agenda">Enregistrer</button>
+    </div>
+  </edu-modal>
+
+  <edu-modal icon="upload" [title]="uploadForm.documentKey ? 'Nouvelle version' : 'Ajouter un document'" [open]="modal() === 'upload'" (openChange)="closeModal($event)">
+    <form class="form" id="rx-upload" (ngSubmit)="upload()">
+      <div class="field field-wide">
+        <label for="rx-u-file">Fichier</label>
+        <input id="rx-u-file" type="file" (change)="pickUpload($event)" />
+      </div>
+      @if (!uploadForm.documentKey) {
+        <div class="field field-wide">
+          <label for="rx-u-title">Titre <span class="edu-muted">(sinon le nom du fichier)</span></label>
+          <input id="rx-u-title" name="t" [(ngModel)]="uploadForm.title" />
+        </div>
+        <div class="field">
+          <label for="rx-u-item">Point de l'ordre du jour</label>
+          <select id="rx-u-item" name="i" [(ngModel)]="uploadForm.agendaItemId">
+            <option value="">Toute la réunion</option>
+            @for (a of d.agenda; track a.id) {
+              <option [value]="a.id">{{ a.title }}</option>
+            }
+          </select>
+        </div>
+        <label class="choice field-wide">
+          <input type="checkbox" name="c" [(ngModel)]="uploadForm.confidential" /> Confidentiel (organisateur et rédacteur seulement)
+        </label>
+      }
+    </form>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="modal.set(null)">Fermer</button>
+      <button type="submit" class="btn" form="rx-upload" [disabled]="!uploadForm.file">Envoyer</button>
+    </div>
+  </edu-modal>
+
+  <edu-modal icon="approve" [title]="reviewForm.verdict === 'APPROVED' ? 'Approuver le compte rendu' : 'Demander une correction'" [open]="modal() === 'review'" (openChange)="closeModal($event)">
+    <div class="field">
+      <label for="rx-r-c">{{ reviewForm.verdict === 'APPROVED' ? 'Commentaire (facultatif)' : 'Ce qu’il faut corriger' }}</label>
+      <textarea id="rx-r-c" rows="4" [(ngModel)]="reviewForm.comment"></textarea>
+    </div>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="modal.set(null)">Fermer</button>
+      <button type="button" class="btn" [disabled]="reviewForm.verdict === 'CHANGES_REQUESTED' && !reviewForm.comment.trim()" (click)="review()">Envoyer</button>
+    </div>
+  </edu-modal>
+
+  <edu-modal icon="flag" [title]="decisionForm.id ? 'Modifier la décision' : 'Nouvelle décision'" [open]="modal() === 'decision'" (openChange)="closeModal($event)">
+    <form class="form" id="rx-decision" (ngSubmit)="saveDecision()">
+      <div class="field field-wide">
+        <label for="rx-d-text">Décision</label>
+        <textarea id="rx-d-text" name="t" rows="3" [(ngModel)]="decisionForm.text" required></textarea>
+      </div>
+      <div class="field">
+        <label for="rx-d-on">Date</label>
+        <input id="rx-d-on" type="date" name="o" [(ngModel)]="decisionForm.decidedOn" />
+      </div>
+      <div class="field">
+        <label for="rx-d-status">Statut</label>
+        <select id="rx-d-status" name="s" [(ngModel)]="decisionForm.status">
+          @for (s of decisionStatuses; track s) {
+            <option [value]="s">{{ L.decision[s] }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="rx-d-proj">Projet structurant</label>
+        <select id="rx-d-proj" name="p" [(ngModel)]="decisionForm.projectId">
+          <option value="">Aucun</option>
+          @for (p of projects(); track p.id) {
+            <option [value]="p.id">{{ p.code }} · {{ p.name }}</option>
+          }
+        </select>
+      </div>
+      @if (tags().length) {
+        <div class="field field-wide">
+          <span class="rx-label">Étiquettes</span>
+          <div class="rx-chips">
+            @for (t of tags(); track t.id) {
+              <button type="button" class="chip-toggle chip-toggle-sm" [class.on]="decisionForm.tagIds.includes(t.id)" (click)="decisionForm.tagIds = toggleTag(decisionForm.tagIds, t.id)">
+                {{ t.label }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </form>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="modal.set(null)">Fermer</button>
+      <button type="submit" class="btn" form="rx-decision">Enregistrer</button>
+    </div>
+  </edu-modal>
+
+  <edu-modal icon="check" [title]="actionForm.id ? 'Modifier l’action' : 'Nouvelle action'" [open]="modal() === 'action'" (openChange)="closeModal($event)">
+    <form class="form" id="rx-action" (ngSubmit)="saveAction()">
+      <div class="field field-wide">
+        <label for="rx-x-desc">Action</label>
+        <textarea id="rx-x-desc" name="d" rows="2" [(ngModel)]="actionForm.description" required></textarea>
+      </div>
+      <div class="field">
+        <label for="rx-x-owner">Responsable</label>
+        <select id="rx-x-owner" name="o" [(ngModel)]="actionForm.ownerUserId" required>
+          <option value="">Choisir…</option>
+          @for (p of people(); track p.userId) {
+            <option [value]="p.userId">{{ p.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="rx-x-due">Échéance</label>
+        <input id="rx-x-due" type="date" name="du" [(ngModel)]="actionForm.dueDate" required />
+      </div>
+      <div class="field">
+        <label for="rx-x-prio">Priorité</label>
+        <select id="rx-x-prio" name="pr" [(ngModel)]="actionForm.priority">
+          @for (p of priorities; track p) {
+            <option [value]="p">{{ L.priority[p] }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="rx-x-status">Statut</label>
+        <select id="rx-x-status" name="s" [(ngModel)]="actionForm.status">
+          @for (s of actionStatuses; track s) {
+            <option [value]="s">{{ L.action[s] }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="rx-x-dec">Décision liée</label>
+        <select id="rx-x-dec" name="de" [(ngModel)]="actionForm.decisionId">
+          <option value="">Aucune</option>
+          @for (dec of d.decisions; track dec.id) {
+            <option [value]="dec.id">{{ dec.text }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="rx-x-proj">Projet structurant</label>
+        <select id="rx-x-proj" name="p" [(ngModel)]="actionForm.projectId">
+          <option value="">Aucun</option>
+          @for (p of projects(); track p.id) {
+            <option [value]="p.id">{{ p.code }} · {{ p.name }}</option>
+          }
+        </select>
+      </div>
+      @if (tags().length) {
+        <div class="field field-wide">
+          <span class="rx-label">Étiquettes</span>
+          <div class="rx-chips">
+            @for (t of tags(); track t.id) {
+              <button type="button" class="chip-toggle chip-toggle-sm" [class.on]="actionForm.tagIds.includes(t.id)" (click)="actionForm.tagIds = toggleTag(actionForm.tagIds, t.id)">
+                {{ t.label }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </form>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="modal.set(null)">Fermer</button>
+      <button type="submit" class="btn" form="rx-action">Enregistrer</button>
+    </div>
+  </edu-modal>
+
+  <edu-modal icon="message" title="Commenter l'action" [open]="modal() === 'comment'" (openChange)="closeModal($event)">
+    <p class="edu-muted">{{ commentForm.action?.description }}</p>
+    <div class="field">
+      <label for="rx-cm-text">Commentaire</label>
+      <textarea id="rx-cm-text" rows="3" [(ngModel)]="commentForm.comment"></textarea>
+    </div>
+    <div class="field">
+      <label for="rx-cm-file">Pièce jointe (facultatif)</label>
+      <input id="rx-cm-file" type="file" (change)="pickComment($event)" />
+    </div>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="modal.set(null)">Fermer</button>
+      <button type="button" class="btn" [disabled]="!commentForm.comment.trim() && !commentForm.file" (click)="sendComment()">Ajouter</button>
+    </div>
+  </edu-modal>
+
+  <edu-modal icon="reply" title="Reporter l'action à une autre réunion" [open]="modal() === 'carry'" (openChange)="closeModal($event)">
+    <p class="edu-muted">{{ carryForm.action?.description }} : elle sera suivie à la réunion choisie.</p>
+    <div class="field">
+      <label for="rx-carry">Réunion</label>
+      <select id="rx-carry" [(ngModel)]="carryForm.meetingId">
+        <option value="">Choisir…</option>
+        @for (r of later(); track r.id) {
+          <option [value]="r.id">{{ fmt.day(r.meetingDate) }} · {{ r.typeCode }} · {{ r.title }}</option>
+        }
+      </select>
+    </div>
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="modal.set(null)">Fermer</button>
+      <button type="button" class="btn" [disabled]="!carryForm.meetingId" (click)="carry()">Reporter</button>
+    </div>
+  </edu-modal>
+
+  <edu-modal icon="clock" title="Historique de l'action" [open]="!!history()" (openChange)="$event || history.set(null)">
+    @if (history(); as h) {
+      <p><strong>{{ h.action.description }}</strong></p>
+      <ul class="rx-log">
+        @for (e of h.events; track e.id) {
+          <li>
+            <span class="edu-muted">{{ e.createdAt.slice(0, 16).replace('T', ' ') }}</span>
+            <span>{{ fmt.eventText(e) }}</span>
+            @if (e.comment) {
+              <span>« {{ e.comment }} »</span>
+            }
+            @if (e.fileId) {
+              <button type="button" class="rx-link" (click)="openEventFile(e)"><edu-icon name="paperclip" /> {{ e.fileName }}</button>
+            }
+            <span class="edu-muted">{{ e.by }}</span>
+          </li>
+        }
+      </ul>
+    }
+    <div modalFoot>
+      <button type="button" class="btn btn-secondary" (click)="history.set(null)">Fermer</button>
+    </div>
+  </edu-modal>
+}

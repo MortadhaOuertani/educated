@@ -36,7 +36,20 @@ describe('back-office', () => {
   it('shows only the screens the role allows', () => {
     const session = fakeSession(false, scolariteRights);
     const labels = buildNav(session.can).map((item) => item.label);
-    expect(labels).toEqual(['Tableau de bord', 'Étudiants', 'Demandes de documents']);
+    // Everyone has their own meetings and actions; the other Réunions screens need their rights.
+    expect(labels).toEqual(['Tableau de bord', 'Étudiants', 'Demandes de documents', 'Mes réunions', 'Suivi des actions']);
+  });
+
+  it('shows the Réunions screens of the rights, and none when the role hides the module', () => {
+    const manager = fakeSession(false, { Meeting: ['READ'], Decision: ['READ'] });
+    const labels = buildNav(manager.can).map((item) => item.label);
+    expect(labels).toEqual(
+      expect.arrayContaining(['Mes réunions', 'Suivi des actions', 'Toutes les réunions', 'Décisions', 'Pilotage', 'Archives']),
+    );
+    expect(labels).not.toContain('Types de réunions');
+    const hidden = buildNav(manager.can, (module) => module !== 'REUNIONS').map((item) => item.label);
+    expect(hidden).not.toContain('Mes réunions');
+    expect(sectionOfUrl('/reunions/42/modifier')).toBe('/reunions');
   });
 
   it('shows the administration screens to a Super Admin', () => {
@@ -130,7 +143,7 @@ describe('back-office', () => {
     const can = (type: string, op: Operation) =>
       op === 'READ' &&
       ['TeacherStatement', 'PaymentPeriod', 'InternshipCampaign', 'DefenseMention', 'TeachingUnit'].includes(type);
-    const labels = buildNav(can).map((item) => item.label);
+    const labels = buildNav(can, (module) => module !== 'REUNIONS').map((item) => item.label);
     expect(labels).toEqual([
       'Tableau de bord',
       'Sessions de demande',

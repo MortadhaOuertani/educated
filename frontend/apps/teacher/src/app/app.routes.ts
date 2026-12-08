@@ -75,6 +75,31 @@ export const appRoutes: Route[] = [
     title: 'Nouvelle actualité',
   },
   {
+    path: 'reunions',
+    loadComponent: () => import('@edu/ui/reunions').then((m) => m.ReunionsHomePage),
+    title: 'Réunions',
+  },
+  {
+    path: 'reunions/nouvelle',
+    loadComponent: () => import('@edu/ui/reunions').then((m) => m.MeetingFormPage),
+    title: 'Nouvelle réunion',
+  },
+  {
+    path: 'reunions/:id',
+    loadComponent: () => import('@edu/ui/reunions').then((m) => m.MeetingDetailPage),
+    title: 'Réunion',
+  },
+  {
+    path: 'reunions/:id/modifier',
+    loadComponent: () => import('@edu/ui/reunions').then((m) => m.MeetingFormPage),
+    title: 'Modifier la réunion',
+  },
+  {
+    path: 'reunions-actions',
+    loadComponent: () => import('@edu/ui/reunions').then((m) => m.ActionsPage),
+    title: 'Mes actions',
+  },
+  {
     path: 'notifications',
     component: NotificationsPage,
     title: 'Notifications',

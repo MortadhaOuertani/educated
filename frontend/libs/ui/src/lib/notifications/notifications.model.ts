@@ -35,6 +35,7 @@ const PAGES_BY_TYPE: Record<string, string[]> = {
   MESSAGE: ['/messages'],
   DISCUSSION: ['/messages'],
   NEWS: ['/actualites'],
+  MEETING: ['/reunions'],
   ABSENCE: ['/absences', '/seances', '/assiduite'],
   CALL: ['/seances', '/feuilles-appel'],
   GRADE: ['/notes', '/saisie-notes'],

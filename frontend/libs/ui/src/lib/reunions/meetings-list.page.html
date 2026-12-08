@@ -1,0 +1,188 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>{{ archives() ? 'Archives des réunions' : 'Réunions' }}</h1>
+    <p class="lead">
+      @if (archives()) {
+        Par année universitaire, comité, département ou projet. La recherche porte aussi sur les ordres du jour et les
+        comptes rendus.
+      } @else {
+        {{ seesAll() ? "Toutes les réunions de l'établissement." : 'Les réunions qui vous concernent.' }}
+      }
+    </p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn btn-secondary" (click)="export('meetings')"><edu-icon name="download" /> Excel (CSV)</button>
+    <button type="button" class="btn btn-secondary" (click)="export('raa')"><edu-icon name="download" /> Export RAA</button>
+    @if (!archives() && session.can('Meeting', 'CREATE')) {
+      <a class="btn" routerLink="/reunions/nouvelle"><edu-icon name="plus" /> Nouvelle réunion</a>
+    }
+  </div>
+</header>
+
+<form class="panel rx-filters" (ngSubmit)="load()">
+  <div class="panel-body form">
+    @if (archives()) {
+      <div class="field">
+        <label for="rx-year">Année universitaire</label>
+        <select id="rx-year" name="year" [(ngModel)]="f.academicYearId" (ngModelChange)="load()">
+          @for (y of years(); track y.id) {
+            <option [value]="y.id">{{ y.code }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="rx-group">Classer par</label>
+        <select id="rx-group" name="group" [(ngModel)]="groupBy">
+          <option value="type">Comité (type)</option>
+          <option value="department">Département</option>
+          <option value="project">Projet</option>
+        </select>
+      </div>
+    }
+    <div class="field field-wide">
+      <label for="rx-q">Rechercher</label>
+      <input id="rx-q" name="q" type="search" [(ngModel)]="f.q" placeholder="Objet, ordre du jour, compte rendu…" />
+    </div>
+    @if (seesAll()) {
+      <div class="field">
+        <label for="rx-scope">Réunions</label>
+        <select id="rx-scope" name="scope" [(ngModel)]="f.scope" (ngModelChange)="load()">
+          <option value="all">Toutes</option>
+          <option value="mine">Les miennes</option>
+        </select>
+      </div>
+    }
+    <div class="field">
+      <label for="rx-cat">Catégorie</label>
+      <select id="rx-cat" name="category" [(ngModel)]="f.category" (ngModelChange)="load()">
+        <option value="">Toutes</option>
+        @for (c of categories; track c) {
+          <option [value]="c">{{ categoryLabel[c] }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="rx-ftype">Type</label>
+      <select id="rx-ftype" name="typeId" [(ngModel)]="f.typeId" (ngModelChange)="load()">
+        <option value="">Tous</option>
+        @for (t of types(); track t.id) {
+          <option [value]="t.id">{{ t.code }} · {{ t.label }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="rx-fstatus">Statut</label>
+      <select id="rx-fstatus" name="status" [(ngModel)]="f.status" (ngModelChange)="load()">
+        <option value="">Tous</option>
+        @for (s of statuses; track s) {
+          <option [value]="s">{{ statusLabel[s] }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="rx-fmin">Compte rendu</label>
+      <select id="rx-fmin" name="minutesStatus" [(ngModel)]="f.minutesStatus" (ngModelChange)="load()">
+        <option value="">Tous</option>
+        @for (s of minutesStatuses; track s) {
+          <option [value]="s">{{ minutesLabel[s] }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="rx-fdep">Département</label>
+      <select id="rx-fdep" name="departmentId" [(ngModel)]="f.departmentId" (ngModelChange)="load()">
+        <option value="">Tous</option>
+        @for (d of departments(); track d.id) {
+          <option [value]="d.id">{{ d.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="rx-fproj">Projet</label>
+      <select id="rx-fproj" name="projectId" [(ngModel)]="f.projectId" (ngModelChange)="load()">
+        <option value="">Tous</option>
+        @for (p of projects(); track p.id) {
+          <option [value]="p.id">{{ p.code }} · {{ p.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="rx-ftag">Étiquette</label>
+      <select id="rx-ftag" name="tagId" [(ngModel)]="f.tagId" (ngModelChange)="load()">
+        <option value="">Toutes</option>
+        @for (t of tags(); track t.id) {
+          <option [value]="t.id">{{ t.label }}</option>
+        }
+      </select>
+    </div>
+    @if (!archives()) {
+      <div class="field">
+        <label for="rx-from">Du</label>
+        <input id="rx-from" type="date" name="from" [(ngModel)]="f.from" (ngModelChange)="load()" />
+      </div>
+      <div class="field">
+        <label for="rx-to">Au</label>
+        <input id="rx-to" type="date" name="to" [(ngModel)]="f.to" (ngModelChange)="load()" />
+      </div>
+    }
+    <div class="rx-row-buttons">
+      <button type="submit" class="btn btn-sm"><edu-icon name="search" /> Rechercher</button>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="reset()">Effacer</button>
+    </div>
+  </div>
+</form>
+
+@if (rows(); as rows) {
+  <p class="edu-muted rx-count-line">{{ rows.length }} réunion(s)</p>
+  @if (!rows.length) {
+    <edu-empty-state icon="calendar" title="Aucune réunion" hint="Changez les filtres ou l'année." />
+  } @else if (archives()) {
+    @for (g of groups(); track g.label) {
+      <section class="panel">
+        <div class="panel-head">
+          <h2>{{ g.label }}</h2>
+          <span class="edu-muted">{{ g.meetings.length }}</span>
+        </div>
+        <div class="rx-list">
+          @for (m of g.meetings; track m.id) {
+            <edu-meeting-line [meeting]="m" />
+          }
+        </div>
+      </section>
+    }
+  } @else {
+    <section class="panel">
+      <div class="rx-list">
+        @for (m of rows; track m.id) {
+          <edu-meeting-line [meeting]="m" />
+        }
+      </div>
+    </section>
+  }
+}
+
+@if (archives() && canPurge()) {
+  <section class="panel" aria-labelledby="rx-retention">
+    <div class="panel-head">
+      <h2 id="rx-retention">Durée de conservation</h2>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="showExpired()">Voir les réunions expirées</button>
+    </div>
+    <div class="panel-body">
+      <p class="edu-muted">Chaque type de réunion fixe combien d'années ses réunions sont gardées (Types de réunions).</p>
+      @if (expired(); as ex) {
+        @if (ex.length) {
+          <div class="rx-list">
+            @for (m of ex; track m.id) {
+              <edu-meeting-line [meeting]="m" />
+            }
+          </div>
+          <div class="rx-form-foot">
+            <button type="button" class="btn btn-danger" (click)="purge()"><edu-icon name="trash" /> Archiver ces {{ ex.length }} réunion(s)</button>
+          </div>
+        } @else {
+          <p>Aucune réunion n'a dépassé sa durée de conservation.</p>
+        }
+      }
+    </div>
+  </section>
+}

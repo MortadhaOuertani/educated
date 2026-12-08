@@ -1,0 +1,71 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>Types de réunions</h1>
+    <p class="lead">Les instances de l'établissement, avec leur code, leur fréquence et leur durée de conservation.</p>
+  </div>
+  <div class="page-actions">
+    @if (session.can('MeetingType', 'CREATE')) {
+      <button type="button" class="btn" (click)="edit()"><edu-icon name="plus" /> Nouveau type</button>
+    }
+  </div>
+</header>
+
+<section class="list-panel" aria-label="Types de réunions">
+  <edu-filter-bar [fields]="fields" [values]="filters()" (valuesChange)="filters.set($event)" placeholder="Rechercher"
+    ><span class="filter-result">{{ shown().length }} sur {{ types().length }}</span></edu-filter-bar
+  >
+  <div class="line-list">
+    @for (t of shown(); track t.id) {
+      <edu-line-row [name]="t.code + ' · ' + t.label" [detail]="t.participantsHint ?? ''" [cells]="cells(t)">
+        <span lineExtra class="badge" [class.badge-success]="t.active">{{ t.active ? 'Actif' : 'Inactif' }}</span>
+        <edu-row-actions [actions]="actions(t)" [of]="t.code" />
+      </edu-line-row>
+    } @empty {
+      <edu-empty-state icon="clipboard" title="Aucun type de réunion" />
+    }
+  </div>
+</section>
+
+<edu-modal
+  [icon]="editId() ? 'edit' : 'plus'"
+  [title]="editId() ? 'Modifier le type' : 'Nouveau type de réunion'"
+  [open]="open()"
+  (openChange)="open.set($event)"
+>
+  <form id="mt-form" class="form" (ngSubmit)="save()">
+    <div class="field">
+      <label for="mt-code">Code</label>
+      <input id="mt-code" name="code" maxlength="20" [(ngModel)]="form.code" required placeholder="ADM-05" />
+    </div>
+    <div class="field">
+      <label for="mt-cat">Catégorie</label>
+      <select id="mt-cat" name="category" [(ngModel)]="form.category">
+        @for (c of categories; track c) {
+          <option [value]="c">{{ categoryLabel[c] }}</option>
+        }
+      </select>
+    </div>
+    <div class="field field-wide">
+      <label for="mt-label">Libellé</label>
+      <input id="mt-label" name="label" maxlength="200" [(ngModel)]="form.label" required />
+    </div>
+    <div class="field">
+      <label for="mt-freq">Fréquence</label>
+      <input id="mt-freq" name="freq" maxlength="120" [(ngModel)]="form.frequencyHint" placeholder="Mensuelle" />
+    </div>
+    <div class="field">
+      <label for="mt-ret">Conservation (années)</label>
+      <input id="mt-ret" name="ret" type="number" min="1" [(ngModel)]="form.retentionYears" placeholder="Illimitée" />
+    </div>
+    <div class="field field-wide">
+      <label for="mt-who">Participants habituels</label>
+      <textarea id="mt-who" name="who" rows="2" [(ngModel)]="form.participantsHint"></textarea>
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="open.set(false)">Annuler</button>
+    <button type="submit" class="btn" form="mt-form" [disabled]="!form.code.trim() || !form.label.trim()">
+      {{ editId() ? 'Enregistrer' : 'Ajouter le type' }}
+    </button>
+  </div>
+</edu-modal>

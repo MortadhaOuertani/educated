@@ -189,6 +189,15 @@
       </edu-combobox>
     </div>
     <div class="field">
+      <label for="t-dep">Département</label>
+      <select id="t-dep" name="department" [(ngModel)]="newTeacher.departmentId">
+        <option value="">Aucun</option>
+        @for (d of departments(); track d.id) {
+          <option [value]="d.id">{{ d.code }} · {{ d.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
       <label for="t-type">Contrat</label>
       <select id="t-type" name="type" [ngModel]="newTeacher.employmentType" (ngModelChange)="chooseEmployment($event)">
         <option value="PERMANENT">Permanent</option>

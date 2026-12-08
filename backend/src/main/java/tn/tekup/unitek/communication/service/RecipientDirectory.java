@@ -44,8 +44,9 @@ import tn.tekup.unitek.shared.web.BusinessRuleException;
 @Transactional(readOnly = true)
 public class RecipientDirectory {
 
+    /** MEETING: the participants of a meeting (réunions), also by fonction (staff roles) and by department. */
     public enum Mode {
-        MESSAGE, NEWS
+        MESSAGE, NEWS, MEETING
     }
 
     /** A person who can be chosen: key, name, what they do ("Bases de données", "2A-INFO-1") and kind. */
@@ -137,6 +138,8 @@ public class RecipientDirectory {
         private final Map<String, Set<UUID>> years = new LinkedHashMap<>();
         private final Set<UUID> myClassIds = new LinkedHashSet<>();
         private final Set<String> myTeacherKeys = new LinkedHashSet<>();
+        private final List<String> roleKeys = new ArrayList<>();
+        private final List<String> departmentKeys = new ArrayList<>();
 
         private Catalogue(CurrentUser me) {
             this.me = me;
@@ -146,6 +149,11 @@ public class RecipientDirectory {
                 staffKeys.add(key);
             }
             group("staff:all", "Tout le personnel", staffKeys);
+            accounts.staffByRole().forEach((role, userIds) -> {
+                String key = "staff:fn:" + role;
+                group(key, role, userIds.stream().map(id -> "staff:" + id).filter(people::containsKey).toList());
+                roleKeys.add(key);
+            });
 
             Map<UUID, Set<UUID>> classesOfTeacher = new LinkedHashMap<>();
             Map<UUID, String> subjectOfTeacher = new LinkedHashMap<>();
@@ -218,6 +226,18 @@ public class RecipientDirectory {
                 teacherKeys.add(key);
             }
             group("ens:all", "Tous les enseignants", teacherKeys);
+            Map<UUID, UUID> departmentOfTeacher = teaching.departmentsOfTeachers();
+            parametrage.departments().forEach(d -> {
+                String key = "ens:dep:" + d.id();
+                List<String> members = new ArrayList<>();
+                departmentOfTeacher.forEach((teacherId, departmentId) -> {
+                    if (departmentId.equals(d.id()) && people.containsKey("ens:" + teacherId)) {
+                        members.add("ens:" + teacherId);
+                    }
+                });
+                group(key, "Département " + d.name(), members);
+                departmentKeys.add(key);
+            });
             years.forEach((niveau, levelIds) -> group("ens:yr:" + niveau, "Enseignants · " + niveau,
                     teachersOf(classesOfTeacher, c -> levelIds.contains(c.studyLevelId()))));
             levels.forEach((levelId, code) -> group("ens:lvl:" + levelId, "Enseignants · " + code,
@@ -339,6 +359,9 @@ public class RecipientDirectory {
 
         /** What this user may choose from, for a message or an actualité. */
         public Picker picker(Mode mode) {
+            if (mode == Mode.MEETING) {
+                return meetingPicker();
+            }
             boolean news = mode == Mode.NEWS;
             List<Tab> tabs = new ArrayList<>();
             List<String> levelIds = levels.keySet().stream().map(UUID::toString).toList();
@@ -387,6 +410,31 @@ public class RecipientDirectory {
             tabs.add(new Tab("ens", "Enseignants", ens));
             tabs.add(new Tab("etu", "Étudiants", etu));
             return new Picker("Personnel, enseignants et étudiants", tabs);
+        }
+
+        /**
+         * The participants of a meeting: everyone, by group, by fonction (staff roles), by department, niveau,
+         * spécialité or class, or one by one. Students do not organise meetings.
+         */
+        private Picker meetingPicker() {
+            if (me.is(PersonType.STUDENT)) {
+                return new Picker("", List.of());
+            }
+            List<String> levelIds = levels.keySet().stream().map(UUID::toString).toList();
+            List<String> classIds = classes.stream().map(c -> c.id().toString()).toList();
+            List<String> yearCodes = List.copyOf(years.keySet());
+            List<Tab> tabs = new ArrayList<>();
+            tabs.add(new Tab("staff", "Personnel", List.of(chips("Groupe", List.of("staff:all")),
+                    chips("Par fonction", roleKeys), search("Des membres du personnel", "Nom ou service",
+                            without(staffKeys)))));
+            tabs.add(new Tab("ens", "Enseignants", List.of(chips("Groupe", List.of("ens:all")),
+                    chips("Par département", departmentKeys), chips("Par niveau", prefixed("ens:yr:", yearCodes)),
+                    chips("Par spécialité", prefixed("ens:lvl:", levelIds)),
+                    chips("Par classe", prefixed("ens:cls:", classIds)),
+                    search("Des enseignants précis", "Nom ou matière", without(teacherKeys)))));
+            tabs.add(new Tab("etu", "Étudiants", List.of(chips("Par classe", prefixed("etu:cls:", classIds)),
+                    search("Des étudiants précis (délégués...)", "Nom ou classe", studentKeys))));
+            return new Picker("Personnel, enseignants (par fonction ou département) et étudiants", tabs);
         }
 
         /** Refuses any target this user may not choose; returns them without duplicates. */

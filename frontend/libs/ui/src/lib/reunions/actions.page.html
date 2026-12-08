@@ -1,0 +1,163 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>Suivi des actions</h1>
+    <p class="lead">Les actions décidées en réunion : responsable, échéance, priorité et avancement.</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn btn-secondary" (click)="export()"><edu-icon name="download" /> Excel (CSV)</button>
+  </div>
+</header>
+
+<div class="kpi-row rx-kpis">
+  <div class="kpi"><span class="kpi-value">{{ counts().total }}</span><span class="kpi-label">Actions</span></div>
+  <div class="kpi" [class.kpi-critical]="counts().overdue"><span class="kpi-value">{{ counts().overdue }}</span><span class="kpi-label">En retard</span></div>
+  <div class="kpi" [class.kpi-risk]="counts().blocked"><span class="kpi-value">{{ counts().blocked }}</span><span class="kpi-label">Bloquées</span></div>
+  <div class="kpi"><span class="kpi-value">{{ counts().done }}</span><span class="kpi-label">Terminées</span></div>
+</div>
+
+<div class="panel rx-filters">
+  <div class="panel-body form">
+    @if (seesAll()) {
+      <div class="field">
+        <label for="rx-a-scope">Actions</label>
+        <select id="rx-a-scope" [(ngModel)]="f.scope" (ngModelChange)="load()">
+          <option value="mine">Les miennes</option>
+          <option value="all">Toutes</option>
+        </select>
+      </div>
+    }
+    <div class="field">
+      <label for="rx-a-status">Statut</label>
+      <select id="rx-a-status" [(ngModel)]="f.status" (ngModelChange)="load()">
+        <option value="">Tous</option>
+        @for (s of statuses; track s) {
+          <option [value]="s">{{ actionLabel[s] }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="rx-a-proj">Projet</label>
+      <select id="rx-a-proj" [(ngModel)]="f.projectId" (ngModelChange)="load()">
+        <option value="">Tous</option>
+        @for (p of projects(); track p.id) {
+          <option [value]="p.id">{{ p.code }} · {{ p.name }}</option>
+        }
+      </select>
+    </div>
+    <label class="choice">
+      <input type="checkbox" [ngModel]="f.overdue === 'true'" (ngModelChange)="f.overdue = $event ? 'true' : ''; load()" />
+      Seulement en retard
+    </label>
+  </div>
+</div>
+
+@if (rows(); as rows) {
+  @if (rows.length) {
+    <section class="panel">
+      <div class="table-scroll">
+        <table class="table rx-table">
+          <thead>
+            <tr>
+              <th>Action</th>
+              <th>Réunion</th>
+              <th>Responsable</th>
+              <th>Échéance</th>
+              <th>Priorité</th>
+              <th>Statut</th>
+              <th><span class="visually-hidden">Suivi</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of rows; track a.id) {
+              <tr [class.rx-overdue]="a.overdue">
+                <td>
+                  {{ a.description }}
+                  @if (a.projectName) {
+                    <span class="edu-muted rx-small">{{ a.projectName }}</span>
+                  }
+                  @for (t of a.tags; track t) {
+                    <span class="badge badge-info">{{ t }}</span>
+                  }
+                </td>
+                <td>
+                  <a [routerLink]="['/reunions', a.meetingId]">{{ a.meetingTitle }}</a>
+                  <span class="edu-muted rx-small">{{ day(a.meetingDate) }}</span>
+                  @if (a.followUpMeetingId) {
+                    <span class="rx-small">Suivie à <a [routerLink]="['/reunions', a.followUpMeetingId]">{{ a.followUpTitle }}</a></span>
+                  }
+                </td>
+                <td>{{ a.ownerName }}</td>
+                <td>
+                  {{ day(a.dueDate) }}
+                  @if (a.overdue) {
+                    <span class="badge badge-danger">En retard</span>
+                  }
+                </td>
+                <td>{{ priorityLabel[a.priority] }}</td>
+                <td>
+                  @if (canChange(a)) {
+                    <select [attr.aria-label]="'Statut de ' + a.description" [ngModel]="a.status" (ngModelChange)="setStatus(a, $event)">
+                      @for (s of statuses; track s) {
+                        <option [value]="s">{{ actionLabel[s] }}</option>
+                      }
+                    </select>
+                  } @else {
+                    <span class="badge" [class]="actionTone(a)">{{ actionLabel[a.status] }}</span>
+                  }
+                </td>
+                <td class="rx-nowrap">
+                  @if (canChange(a)) {
+                    <button type="button" class="btn btn-ghost btn-sm" [attr.aria-label]="'Commenter ' + a.description" (click)="openComment(a)"><edu-icon name="message" /></button>
+                  }
+                  <button type="button" class="btn btn-ghost btn-sm" [attr.aria-label]="'Historique de ' + a.description" (click)="openHistory(a)"><edu-icon name="clock" /></button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  } @else {
+    <edu-empty-state icon="check" title="Aucune action" hint="Les actions décidées en réunion apparaissent ici." />
+  }
+}
+
+<edu-modal icon="message" title="Commenter l'action" [open]="!!commenting()" (openChange)="$event || commenting.set(null)">
+  <p class="edu-muted">{{ commenting()?.description }}</p>
+  <div class="field">
+    <label for="rx-ac-text">Commentaire</label>
+    <textarea id="rx-ac-text" rows="3" [(ngModel)]="comment"></textarea>
+  </div>
+  <div class="field">
+    <label for="rx-ac-file">Pièce jointe (facultatif)</label>
+    <input id="rx-ac-file" type="file" (change)="pick($event)" />
+  </div>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="commenting.set(null)">Fermer</button>
+    <button type="button" class="btn" [disabled]="!comment.trim() && !file" (click)="send()">Ajouter</button>
+  </div>
+</edu-modal>
+
+<edu-modal icon="clock" title="Historique de l'action" [open]="!!history()" (openChange)="$event || history.set(null)">
+  @if (history(); as h) {
+    <p><strong>{{ h.action.description }}</strong></p>
+    <ul class="rx-log">
+      @for (e of h.events; track e.id) {
+        <li>
+          <span class="edu-muted">{{ e.createdAt.slice(0, 16).replace('T', ' ') }}</span>
+          <span>{{ eventText(e) }}</span>
+          @if (e.comment) {
+            <span>« {{ e.comment }} »</span>
+          }
+          @if (e.fileId) {
+            <button type="button" class="rx-link" (click)="openFile(e)"><edu-icon name="paperclip" /> {{ e.fileName }}</button>
+          }
+          <span class="edu-muted">{{ e.by }}</span>
+        </li>
+      }
+    </ul>
+  }
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="history.set(null)">Fermer</button>
+  </div>
+</edu-modal>

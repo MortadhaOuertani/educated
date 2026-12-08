@@ -1,0 +1,50 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>Départements</h1>
+    <p class="lead">Chaque enseignant est rattaché à un département (fiche enseignant).</p>
+  </div>
+  <div class="page-actions">
+    @if (session.can('Department', 'CREATE')) {
+      <button type="button" class="btn" (click)="edit()"><edu-icon name="plus" /> Nouveau département</button>
+    }
+  </div>
+</header>
+
+<section class="list-panel" aria-label="Départements">
+  <edu-filter-bar [fields]="fields" [values]="filters()" (valuesChange)="filters.set($event)" placeholder="Rechercher"
+    ><span class="filter-result">{{ shown().length }} sur {{ departments().length }}</span></edu-filter-bar
+  >
+  <div class="line-list">
+    @for (d of shown(); track d.id) {
+      <edu-line-row [name]="d.name" [detail]="d.code">
+        <edu-row-actions [actions]="actions(d)" [of]="d.name" />
+      </edu-line-row>
+    } @empty {
+      <edu-empty-state icon="grid" title="Aucun département" />
+    }
+  </div>
+</section>
+
+<edu-modal
+  [icon]="editId() ? 'edit' : 'plus'"
+  [title]="editId() ? 'Modifier le département' : 'Nouveau département'"
+  [open]="open()"
+  (openChange)="open.set($event)"
+>
+  <form id="dep-form" class="form" (ngSubmit)="save()">
+    <div class="field">
+      <label for="dep-code">Code</label>
+      <input id="dep-code" name="code" maxlength="20" [(ngModel)]="form.code" required />
+    </div>
+    <div class="field field-wide">
+      <label for="dep-name">Nom</label>
+      <input id="dep-name" name="name" maxlength="255" [(ngModel)]="form.name" required />
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="open.set(false)">Annuler</button>
+    <button type="submit" class="btn" form="dep-form" [disabled]="!form.code.trim() || !form.name.trim()">
+      {{ editId() ? 'Enregistrer' : 'Ajouter' }}
+    </button>
+  </div>
+</edu-modal>

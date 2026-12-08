@@ -62,10 +62,11 @@ class MailController {
         this.currentUser = currentUser;
     }
 
-    /** Who the signed-in user may choose, for a message ("message") or an actualité ("news"). */
+    /** Who the signed-in user may choose, for a message ("message"), an actualité ("news") or a meeting ("meeting"). */
     @GetMapping("/recipients")
     Picker recipients(@RequestParam(defaultValue = "message") String mode) {
-        return directory.catalogue(currentUser.require()).picker("news".equals(mode) ? Mode.NEWS : Mode.MESSAGE);
+        Mode chosen = "news".equals(mode) ? Mode.NEWS : "meeting".equals(mode) ? Mode.MEETING : Mode.MESSAGE;
+        return directory.catalogue(currentUser.require()).picker(chosen);
     }
 
     record ReachRequest(List<String> targets) {

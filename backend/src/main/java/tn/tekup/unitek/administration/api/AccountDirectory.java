@@ -63,6 +63,24 @@ public class AccountDirectory {
                 .map(a -> new AccountInfo(a.getId(), a.getUsername(), a.getPersonType(), a.getPersonId())).toList();
     }
 
+    /** The staff of the current establishment by fonction: role name to the accounts that hold it today. */
+    public java.util.Map<String, List<UUID>> staffByRole() {
+        java.util.Set<UUID> staff = new java.util.HashSet<>(usersOfEstablishment(PersonType.STAFF));
+        java.util.Map<String, List<UUID>> byRole = new java.util.TreeMap<>();
+        roleAssignments.activeRolesByUser().forEach((userId, roles) -> {
+            if (staff.contains(userId)) {
+                roles.forEach(role -> byRole.computeIfAbsent(role.getName(), k -> new java.util.ArrayList<>())
+                        .add(userId));
+            }
+        });
+        return byRole;
+    }
+
+    /** The e-mail address of an account, when it has one. */
+    public Optional<String> emailOf(UUID userId) {
+        return accounts.findById(userId).map(UserAccount::getEmail).filter(e -> e != null && !e.isBlank());
+    }
+
     public Optional<AccountInfo> findAccount(UUID userId) {
         return accounts.findById(userId)
                 .map(a -> new AccountInfo(a.getId(), a.getUsername(), a.getPersonType(), a.getPersonId()));

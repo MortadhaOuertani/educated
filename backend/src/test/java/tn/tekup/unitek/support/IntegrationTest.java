@@ -22,7 +22,8 @@ import tn.tekup.unitek.administration.service.KeycloakAccounts;
 import tn.tekup.unitek.shared.files.FileStorage;
 
 /** Starts the whole application on embedded PostgreSQL. Requests carry a fake Keycloak token. */
-@SpringBootTest(properties = {"unitek.bootstrap.demo-extras=false", "unitek.mail.enabled=false"})
+@SpringBootTest(properties = {"unitek.bootstrap.demo-extras=false", "unitek.mail.enabled=false",
+        "unitek.reunions.reminders-enabled=false"})
 @AutoConfigureMockMvc
 @Import(EmbeddedPostgresConfig.class)
 public abstract class IntegrationTest {

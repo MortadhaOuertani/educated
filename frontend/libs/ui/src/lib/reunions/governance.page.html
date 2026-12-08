@@ -1,0 +1,193 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>Pilotage des réunions</h1>
+    <p class="lead">Comptes rendus en retard, décisions en attente, actions ouvertes et activité par instance.</p>
+  </div>
+</header>
+
+<div class="panel rx-filters">
+  <div class="panel-body form">
+    <div class="field">
+      <label for="rx-g-from">Du</label>
+      <input id="rx-g-from" type="date" [(ngModel)]="f.from" (ngModelChange)="load()" />
+    </div>
+    <div class="field">
+      <label for="rx-g-to">Au</label>
+      <input id="rx-g-to" type="date" [(ngModel)]="f.to" (ngModelChange)="load()" />
+    </div>
+    <div class="field">
+      <label for="rx-g-cat">Catégorie</label>
+      <select id="rx-g-cat" [(ngModel)]="f.category" (ngModelChange)="load()">
+        <option value="">Toutes</option>
+        @for (c of categories; track c) {
+          <option [value]="c">{{ categoryLabel[c] }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="rx-g-type">Type</label>
+      <select id="rx-g-type" [(ngModel)]="f.typeId" (ngModelChange)="load()">
+        <option value="">Tous</option>
+        @for (t of types(); track t.id) {
+          <option [value]="t.id">{{ t.code }} · {{ t.label }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="rx-g-dep">Département</label>
+      <select id="rx-g-dep" [(ngModel)]="f.departmentId" (ngModelChange)="load()">
+        <option value="">Tous</option>
+        @for (d of departments(); track d.id) {
+          <option [value]="d.id">{{ d.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="rx-g-proj">Projet</label>
+      <select id="rx-g-proj" [(ngModel)]="f.projectId" (ngModelChange)="load()">
+        <option value="">Tous</option>
+        @for (p of projects(); track p.id) {
+          <option [value]="p.id">{{ p.code }} · {{ p.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="rx-g-since">Décisions en attente depuis avant le</label>
+      <input id="rx-g-since" type="date" [(ngModel)]="f.pendingSince" (ngModelChange)="load()" />
+    </div>
+  </div>
+</div>
+
+@if (g(); as g) {
+  <div class="kpi-row rx-kpis">
+    <div class="kpi" [class.kpi-risk]="g.lateMinutes.length">
+      <span class="kpi-value">{{ g.lateMinutes.length }}</span><span class="kpi-label">Comptes rendus non validés</span>
+    </div>
+    <div class="kpi" [class.kpi-risk]="g.pendingDecisions.length">
+      <span class="kpi-value">{{ g.pendingDecisions.length }}</span><span class="kpi-label">Décisions en attente</span>
+    </div>
+    <div class="kpi"><span class="kpi-value">{{ g.openActions.length }}</span><span class="kpi-label">Actions ouvertes</span></div>
+    <div class="kpi" [class.kpi-critical]="overdue()">
+      <span class="kpi-value">{{ overdue() }}</span><span class="kpi-label">Actions en retard</span>
+    </div>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Activité</h2>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab" [class.active]="groupBy === 'byType'" (click)="groupBy = 'byType'">Par type</button>
+        <button type="button" class="tab" [class.active]="groupBy === 'byDepartment'" (click)="groupBy = 'byDepartment'">Par département</button>
+        <button type="button" class="tab" [class.active]="groupBy === 'byOrganizer'" (click)="groupBy = 'byOrganizer'">Par organisateur</button>
+        <button type="button" class="tab" [class.active]="groupBy === 'byProject'" (click)="groupBy = 'byProject'">Par projet</button>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table class="table rx-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th class="num">Réunions</th>
+            <th class="num">Tenues</th>
+            <th class="num">CR publiés</th>
+            <th class="num">Taux</th>
+            <th class="num">Décisions en attente</th>
+            <th class="num">Actions ouvertes</th>
+            <th class="num">En retard</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of groups(); track r.key) {
+            <tr>
+              <td>{{ r.label }}</td>
+              <td class="num">{{ r.meetings }}</td>
+              <td class="num">{{ r.held }}</td>
+              <td class="num">{{ r.published }}</td>
+              <td class="num">{{ rate(r) }}</td>
+              <td class="num">{{ r.pendingDecisions }}</td>
+              <td class="num">{{ r.openActions }}</td>
+              <td class="num" [class.rx-danger]="r.overdueActions">{{ r.overdueActions }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="edu-muted">Aucune réunion sur cette période.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="rx-columns">
+    <section class="panel">
+      <div class="panel-head"><h2>Comptes rendus en retard</h2></div>
+      <div class="rx-list">
+        @for (l of g.lateMinutes; track l.meeting.id) {
+          <a class="rx-item" [routerLink]="['/reunions', l.meeting.id]">
+            <strong>{{ l.meeting.typeCode }} · {{ l.meeting.title }}</strong>
+            <span class="edu-muted">
+              {{ day(l.meeting.meetingDate) }} · {{ l.meeting.writerName ?? l.meeting.organizerName }} ·
+              {{ l.minutesStatus ? minutesLabel[l.minutesStatus] : 'non rédigé' }}
+            </span>
+            <span class="badge badge-warning">{{ l.days }} j</span>
+          </a>
+        } @empty {
+          <p class="edu-muted rx-none">Tous les comptes rendus sont validés.</p>
+        }
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Décisions en attente</h2></div>
+      <div class="rx-list">
+        @for (d of g.pendingDecisions; track d.id) {
+          <a class="rx-item" [routerLink]="['/reunions', d.meetingId]">
+            <strong>{{ d.text }}</strong>
+            <span class="edu-muted">{{ d.meetingTitle }} · {{ day(d.decidedOn) }}</span>
+            <span class="badge badge-warning">{{ d.pendingDays }} j</span>
+          </a>
+        } @empty {
+          <p class="edu-muted rx-none">Aucune décision en attente.</p>
+        }
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Actions ouvertes</h2></div>
+    <div class="table-scroll">
+      <table class="table rx-table">
+        <thead>
+          <tr>
+            <th>Action</th>
+            <th>Responsable</th>
+            <th>Échéance</th>
+            <th>Priorité</th>
+            <th>Statut</th>
+            <th class="num">Ancienneté</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (a of g.openActions; track a.id) {
+            <tr [class.rx-overdue]="a.overdue">
+              <td><a [routerLink]="['/reunions', a.meetingId]">{{ a.description }}</a></td>
+              <td>{{ a.ownerName }}</td>
+              <td>
+                {{ day(a.dueDate) }}
+                @if (a.overdue) {
+                  <span class="badge badge-danger">En retard</span>
+                }
+              </td>
+              <td>{{ priorityLabel[a.priority] }}</td>
+              <td><span class="badge" [class]="actionTone(a)">{{ actionLabel[a.status] }}</span></td>
+              <td class="num">{{ a.ageDays }} j</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="edu-muted">Aucune action ouverte.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

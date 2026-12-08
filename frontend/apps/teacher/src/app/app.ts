@@ -16,6 +16,8 @@ export class App {
     { label: 'Mes classes', link: '/classes', icon: 'book' },
     { label: 'Notes et surveillances', link: '/notes', icon: 'chart', main: true },
     { label: 'Stages', link: '/stages', icon: 'briefcase' },
+    { label: 'Réunions', link: '/reunions', icon: 'users' },
+    { label: 'Mes actions', link: '/reunions-actions', icon: 'check' },
     { label: 'États de réalisation', link: '/etats', icon: 'clipboard' },
     { label: 'Mes honoraires', link: '/honoraires', icon: 'wallet' },
     { label: 'Actualités', link: '/actualites', icon: 'megaphone' },

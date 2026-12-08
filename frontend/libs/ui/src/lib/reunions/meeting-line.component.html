@@ -1,0 +1,27 @@
+@let m = meeting();
+<a class="rx-line" [routerLink]="['/reunions', m.id]">
+  <span class="rx-type" [attr.data-cat]="m.category">{{ m.typeCode }}</span>
+  <span class="rx-line-main">
+    <span class="rx-line-title">
+      {{ m.title }}
+      @if (m.confidential) {
+        <edu-icon name="lock" />
+      }
+    </span>
+    <span class="rx-line-detail">
+      {{ when(m) }} · {{ m.location }}
+      @if (showOrganizer()) {
+        · {{ m.organizerName }}
+      }
+    </span>
+  </span>
+  <span class="rx-line-badges">
+    <span class="badge" [class]="statusTone(m.status)">{{ statusLabel[m.status] }}</span>
+    @if (m.myResponse && m.myRole === 'PARTICIPANT') {
+      <span class="badge" [class]="responseTone(m.myResponse)">{{ responseLabel[m.myResponse] }}</span>
+    }
+    @if (m.minutesStatus) {
+      <span class="badge" [class]="minutesTone(m.minutesStatus)">CR {{ minutesLabel[m.minutesStatus] }}</span>
+    }
+  </span>
+</a>

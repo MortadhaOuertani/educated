@@ -15,6 +15,7 @@ export const MODULE_LABELS: Record<AppModule, string> = {
   FINANCES: 'Finances',
   VIE_ETABLISSEMENT: "Vie de l'établissement",
   COMMUNICATION: 'Communication',
+  REUNIONS: 'Réunions',
   PARAMETRAGE: 'Paramétrage',
   ADMINISTRATION: 'Administration',
 };
@@ -206,6 +207,19 @@ export const ENTITY_GROUPS: { module: string; appModule: AppModule; entities: { 
     ],
   },
   {
+    module: 'Réunions',
+    appModule: 'REUNIONS',
+    entities: [
+      { code: 'Meeting', label: 'Réunions (toutes, pilotage, archives)' },
+      { code: 'MeetingMinutes', label: 'Comptes rendus (validation, publication)' },
+      { code: 'Decision', label: 'Décisions' },
+      { code: 'MeetingAction', label: 'Actions (toutes)' },
+      { code: 'MeetingType', label: 'Types de réunions' },
+      { code: 'StructuralProject', label: 'Projets structurants' },
+      { code: 'RaaTag', label: 'Étiquettes RAA' },
+    ],
+  },
+  {
     module: 'Paramétrage',
     appModule: 'PARAMETRAGE',
     entities: [
@@ -217,6 +231,7 @@ export const ENTITY_GROUPS: { module: string; appModule: AppModule; entities: { 
       { code: 'StudyLevel', label: "Niveaux d'étude" },
       { code: 'SchoolClass', label: 'Classes' },
       { code: 'Room', label: 'Salles' },
+      { code: 'Department', label: 'Départements' },
     ],
   },
   {
@@ -275,6 +290,7 @@ export const RELATED_READS: Partial<Record<AppModule, string[]>> = {
   FINANCES: ['AcademicYear', 'Student', 'StudyLevel', 'Teacher'],
   VIE_ETABLISSEMENT: ['Student'],
   COMMUNICATION: ['AcademicYear', 'SchoolClass'],
+  REUNIONS: ['AcademicYear', 'Room', 'Teacher'],
 };
 
 /** True when a right only lets the role read and open the object (what checking a module adds). */

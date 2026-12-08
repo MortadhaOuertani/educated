@@ -9,6 +9,7 @@ export type AppModule =
   | 'FINANCES'
   | 'VIE_ETABLISSEMENT'
   | 'COMMUNICATION'
+  | 'REUNIONS'
   | 'PARAMETRAGE'
   | 'ADMINISTRATION';
 

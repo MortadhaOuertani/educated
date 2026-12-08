@@ -33,6 +33,14 @@ public class Mailer {
     }
 
     public void send(String to, String subject, String text) {
+        send(to, subject, text, null);
+    }
+
+    /** A file sent with the email: a calendar invitation (text/calendar), for example. */
+    public record Attachment(String fileName, String contentType, byte[] content) {
+    }
+
+    public void send(String to, String subject, String text, Attachment attachment) {
         if (to == null || to.isBlank()) {
             return;
         }
@@ -43,11 +51,16 @@ public class Mailer {
         }
         try {
             MimeMessage message = mail.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
+            MimeMessageHelper helper = new MimeMessageHelper(message, attachment != null, "UTF-8");
             helper.setFrom(from);
             helper.setTo(to.trim());
             helper.setSubject(subject);
             helper.setText(text, false);
+            if (attachment != null) {
+                helper.addAttachment(attachment.fileName(),
+                        new org.springframework.core.io.ByteArrayResource(attachment.content()),
+                        attachment.contentType());
+            }
             mail.send(message);
         } catch (MessagingException | MailException e) {
             throw new IllegalStateException("Email to " + to + " failed: " + e.getMessage(), e);

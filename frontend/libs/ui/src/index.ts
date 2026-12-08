@@ -37,3 +37,4 @@ export * from './lib/mail/compose.page';
 export * from './lib/mail/mailbox.page';
 export * from './lib/mail/news-editor.page';
 export * from './lib/mail/news-feed.page';
+export * from './lib/reunions/reunions.model';

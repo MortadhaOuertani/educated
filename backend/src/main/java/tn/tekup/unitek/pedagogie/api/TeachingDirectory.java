@@ -52,6 +52,14 @@ public class TeachingDirectory {
                 .filter(TeacherInfo::active).toList();
     }
 
+    /** The department of each active teacher who has one (teacher id to department id). */
+    public Map<UUID, UUID> departmentsOfTeachers() {
+        Map<UUID, UUID> departments = new java.util.LinkedHashMap<>();
+        teachers.findAll().stream().filter(t -> t.isActive() && t.getDepartmentId() != null)
+                .forEach(t -> departments.put(t.getId(), t.getDepartmentId()));
+        return departments;
+    }
+
     public Optional<TeacherInfo> findTeacher(UUID id) {
         return teachers.findById(id).map(TeachingDirectory::toInfo);
     }

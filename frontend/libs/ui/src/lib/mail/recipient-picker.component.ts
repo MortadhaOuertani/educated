@@ -30,8 +30,8 @@ export class RecipientPickerComponent {
 
   readonly picker = input<Picker | null>(null);
   readonly selected = model<string[]>([]);
-  /** "message" or "news": only changes the wording ("recevront" / "verront"). */
-  readonly mode = input<'message' | 'news'>('message');
+  /** "message", "news" or "meeting": only changes the wording ("recevront" / "verront" / "seront invitées"). */
+  readonly mode = input<'message' | 'news' | 'meeting'>('message');
   readonly error = input<string | null>(null);
   readonly labelId = input('to-label');
 

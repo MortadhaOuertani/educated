@@ -57,6 +57,7 @@ public class SystemRoles {
                     PermissionState.ALLOW, PermissionState.DENY, PermissionState.DENY, PermissionState.DENY)));
             scolarite.getModuleAccess().add(visible(scolarite, AppModule.SCOLARITE));
             scolarite.getModuleAccess().add(visible(scolarite, AppModule.COMMUNICATION));
+            scolarite.getModuleAccess().add(visible(scolarite, AppModule.REUNIONS));
             roles.save(scolarite);
         }
         createPortalRole(TEACHER, "Accès à l'espace enseignant.", RolePreset.TEACHER);

@@ -1,0 +1,100 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>Décisions</h1>
+    <p class="lead">Le registre des décisions prises en réunion et leur mise en œuvre.</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn btn-secondary" (click)="export()"><edu-icon name="download" /> Excel (CSV)</button>
+  </div>
+</header>
+
+<div class="kpi-row rx-kpis">
+  @for (s of statuses; track s) {
+    <div class="kpi" [class.kpi-risk]="s === 'PENDING' && counts()[s]">
+      <span class="kpi-value">{{ counts()[s] }}</span><span class="kpi-label">{{ label[s] }}</span>
+    </div>
+  }
+</div>
+
+<div class="panel rx-filters">
+  <div class="panel-body form">
+    <div class="field">
+      <label for="rx-d-fs">Statut</label>
+      <select id="rx-d-fs" [(ngModel)]="f.status" (ngModelChange)="load()">
+        <option value="">Tous</option>
+        @for (s of statuses; track s) {
+          <option [value]="s">{{ label[s] }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="rx-d-fp">Projet</label>
+      <select id="rx-d-fp" [(ngModel)]="f.projectId" (ngModelChange)="load()">
+        <option value="">Tous</option>
+        @for (p of projects(); track p.id) {
+          <option [value]="p.id">{{ p.code }} · {{ p.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="rx-d-ft">Étiquette</label>
+      <select id="rx-d-ft" [(ngModel)]="f.tagId" (ngModelChange)="load()">
+        <option value="">Toutes</option>
+        @for (t of tags(); track t.id) {
+          <option [value]="t.id">{{ t.label }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="rx-d-from">Du</label>
+      <input id="rx-d-from" type="date" [(ngModel)]="f.from" (ngModelChange)="load()" />
+    </div>
+    <div class="field">
+      <label for="rx-d-to">Au</label>
+      <input id="rx-d-to" type="date" [(ngModel)]="f.to" (ngModelChange)="load()" />
+    </div>
+  </div>
+</div>
+
+@if (rows(); as rows) {
+  @if (rows.length) {
+    <section class="panel">
+      <div class="table-scroll">
+        <table class="table rx-table">
+          <thead>
+            <tr>
+              <th>Décision</th>
+              <th>Réunion</th>
+              <th>Date</th>
+              <th>Projet</th>
+              <th>Statut</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of rows; track d.id) {
+              <tr>
+                <td>
+                  {{ d.text }}
+                  @for (t of d.tags; track t) {
+                    <span class="badge badge-info">{{ t }}</span>
+                  }
+                </td>
+                <td><a [routerLink]="['/reunions', d.meetingId]">{{ d.meetingTitle }}</a></td>
+                <td>{{ day(d.decidedOn) }}</td>
+                <td>{{ d.projectName ?? '—' }}</td>
+                <td>
+                  <span class="badge" [class]="tone(d.status)">{{ label[d.status] }}</span>
+                  @if (d.status === 'PENDING' && d.pendingDays > 0) {
+                    <span class="edu-muted rx-small">depuis {{ d.pendingDays }} j</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  } @else {
+    <edu-empty-state icon="flag" title="Aucune décision" />
+  }
+}

@@ -105,6 +105,16 @@ final class ParametrageDtos {
         }
     }
 
+    record DepartmentDto(UUID id, Long recordNumber, String code, String name) {
+        static DepartmentDto from(tn.tekup.unitek.parametrage.domain.Department d) {
+            return new DepartmentDto(d.getId(), d.getRecordNumber(), d.getCode(),
+                    d.getName() == null ? d.getCode() : d.getName().fr());
+        }
+    }
+
+    record DepartmentRequest(@NotBlank @Size(max = 20) String code, @NotBlank @Size(max = 255) String name) {
+    }
+
     record DiplomaRequest(@NotBlank @Size(max = 20) String code, @NotBlank @Size(max = 255) String name) {
     }
 

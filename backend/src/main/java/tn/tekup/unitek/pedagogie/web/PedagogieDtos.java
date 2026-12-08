@@ -173,14 +173,14 @@ final class PedagogieDtos {
             EmploymentType employmentType, LocalDate hireDate, Money hourlyRate, Integer statutoryHours,
             Integer maxWeeklyHours, boolean active, BigDecimal eveningHourlyRate, BigDecimal supervisionRate,
             Integer studentsToSupervise, Integer semesterHours, LocalDate permanentSince, String visitingGradeCode,
-            LocalizedText visitingGrade) {
+            LocalizedText visitingGrade, UUID departmentId) {
         static TeacherDto from(Teacher t) {
             return new TeacherDto(t.getId(), t.getRecordNumber(), t.getEmployeeNumber(), t.getPerson(), t.getGrade().getCode(),
                     t.getGrade().getLabel(), t.getEmploymentType(), t.getHireDate(), t.getHourlyRate(),
                     t.getStatutoryHours(), t.getMaxWeeklyHours(), t.isActive(), t.getEveningHourlyRate(),
                     t.getSupervisionRate(), t.getStudentsToSupervise(), t.getSemesterHours(), t.getPermanentSince(),
                     t.getVisitingGrade() == null ? null : t.getVisitingGrade().getCode(),
-                    t.getVisitingGrade() == null ? null : t.getVisitingGrade().getLabel());
+                    t.getVisitingGrade() == null ? null : t.getVisitingGrade().getLabel(), t.getDepartmentId());
         }
     }
 
@@ -188,7 +188,7 @@ final class PedagogieDtos {
             @NotBlank String gradeCode, @NotNull EmploymentType employmentType, LocalDate hireDate, Money hourlyRate,
             Integer statutoryHours, Integer maxWeeklyHours, @PositiveOrZero BigDecimal eveningHourlyRate,
             @PositiveOrZero BigDecimal supervisionRate, @PositiveOrZero Integer studentsToSupervise,
-            @PositiveOrZero Integer semesterHours, LocalDate permanentSince) {
+            @PositiveOrZero Integer semesterHours, LocalDate permanentSince, UUID departmentId) {
     }
 
     /** {@code classCode} is filled where the class is looked up (teacher portal, back-office list). */

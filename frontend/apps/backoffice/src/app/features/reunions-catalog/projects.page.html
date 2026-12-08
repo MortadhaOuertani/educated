@@ -1,0 +1,64 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>Projets structurants</h1>
+    <p class="lead">Les réunions, décisions et actions peuvent être rattachées à un projet pour en suivre l'avancement.</p>
+  </div>
+  <div class="page-actions">
+    @if (session.can('StructuralProject', 'CREATE')) {
+      <button type="button" class="btn" (click)="edit()"><edu-icon name="plus" /> Nouveau projet</button>
+    }
+  </div>
+</header>
+
+<section class="list-panel" aria-label="Projets structurants">
+  <edu-filter-bar [fields]="fields" [values]="filters()" (valuesChange)="filters.set($event)" placeholder="Rechercher"
+    ><span class="filter-result">{{ shown().length }} sur {{ projects().length }}</span></edu-filter-bar
+  >
+  <div class="line-list">
+    @for (p of shown(); track p.id) {
+      <edu-line-row [name]="p.code + ' · ' + p.name" [detail]="p.description ?? ''" [cells]="[['Responsable', p.ownerName ?? '—']]">
+        <span lineExtra class="badge" [class.badge-success]="p.active">{{ p.active ? 'Actif' : 'Inactif' }}</span>
+        <edu-row-actions [actions]="actions(p)" [of]="p.code" />
+      </edu-line-row>
+    } @empty {
+      <edu-empty-state icon="briefcase" title="Aucun projet structurant" />
+    }
+  </div>
+</section>
+
+<edu-modal
+  [icon]="editId() ? 'edit' : 'plus'"
+  [title]="editId() ? 'Modifier le projet' : 'Nouveau projet structurant'"
+  [open]="open()"
+  (openChange)="open.set($event)"
+>
+  <form id="sp-form" class="form" (ngSubmit)="save()">
+    <div class="field">
+      <label for="sp-code">Code</label>
+      <input id="sp-code" name="code" maxlength="20" [(ngModel)]="form.code" required />
+    </div>
+    <div class="field">
+      <label for="sp-owner">Responsable</label>
+      <select id="sp-owner" name="owner" [(ngModel)]="form.ownerUserId">
+        <option value="">Aucun</option>
+        @for (s of staff(); track s.userId) {
+          <option [value]="s.userId">{{ s.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="field field-wide">
+      <label for="sp-name">Nom</label>
+      <input id="sp-name" name="name" maxlength="200" [(ngModel)]="form.name" required />
+    </div>
+    <div class="field field-wide">
+      <label for="sp-desc">Description</label>
+      <textarea id="sp-desc" name="desc" rows="3" [(ngModel)]="form.description"></textarea>
+    </div>
+  </form>
+  <div modalFoot>
+    <button type="button" class="btn btn-secondary" (click)="open.set(false)">Annuler</button>
+    <button type="submit" class="btn" form="sp-form" [disabled]="!form.code.trim() || !form.name.trim()">
+      {{ editId() ? 'Enregistrer' : 'Ajouter le projet' }}
+    </button>
+  </div>
+</edu-modal>

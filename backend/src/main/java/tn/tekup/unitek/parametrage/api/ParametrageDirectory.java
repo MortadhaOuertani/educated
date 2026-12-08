@@ -9,6 +9,8 @@ import tn.tekup.unitek.parametrage.domain.AcademicPeriod;
 import tn.tekup.unitek.parametrage.domain.AcademicPeriodRepository;
 import tn.tekup.unitek.parametrage.domain.AcademicYear;
 import tn.tekup.unitek.parametrage.domain.AcademicYearRepository;
+import tn.tekup.unitek.parametrage.domain.Department;
+import tn.tekup.unitek.parametrage.domain.DepartmentRepository;
 import tn.tekup.unitek.parametrage.domain.ProgramRepository;
 import tn.tekup.unitek.parametrage.domain.Room;
 import tn.tekup.unitek.parametrage.domain.RoomRepository;
@@ -27,10 +29,12 @@ public class ParametrageDirectory {
     private final ProgramRepository programs;
     private final AcademicPeriodRepository periods;
     private final RoomRepository rooms;
+    private final DepartmentRepository departments;
 
     ParametrageDirectory(SchoolClassRepository schoolClasses, StudyLevelRepository studyLevels,
             AcademicYearRepository academicYears, ProgramRepository programs, AcademicPeriodRepository periods,
-            RoomRepository rooms) {
+            RoomRepository rooms, DepartmentRepository departments) {
+        this.departments = departments;
         this.schoolClasses = schoolClasses;
         this.studyLevels = studyLevels;
         this.academicYears = academicYears;
@@ -51,6 +55,30 @@ public class ParametrageDirectory {
 
     public Optional<AcademicYearInfo> currentAcademicYear() {
         return academicYears.findFirstByCurrentTrue().map(ParametrageDirectory::toInfo);
+    }
+
+    /** Every academic year, the latest first. */
+    public List<AcademicYearInfo> academicYears() {
+        return academicYears.findAll().stream().map(ParametrageDirectory::toInfo)
+                .sorted(java.util.Comparator.comparing(AcademicYearInfo::startDate).reversed()).toList();
+    }
+
+    /** The academic year a day falls in. */
+    public Optional<AcademicYearInfo> academicYearOn(java.time.LocalDate day) {
+        return academicYears().stream()
+                .filter(y -> !day.isBefore(y.startDate()) && !day.isAfter(y.endDate())).findFirst();
+    }
+
+    public List<DepartmentInfo> departments() {
+        return departments.findAllByOrderByCode().stream().map(ParametrageDirectory::toInfo).toList();
+    }
+
+    public Optional<DepartmentInfo> findDepartment(UUID id) {
+        return departments.findById(id).map(ParametrageDirectory::toInfo);
+    }
+
+    private static DepartmentInfo toInfo(Department d) {
+        return new DepartmentInfo(d.getId(), d.getCode(), d.getName() == null ? d.getCode() : d.getName().fr());
     }
 
     public Optional<AcademicYearInfo> findAcademicYear(UUID id) {

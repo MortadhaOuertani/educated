@@ -1,6 +1,6 @@
 package tn.tekup.unitek.shared.domain;
 
-/** The ten back-office modules a role can be shown. */
+/** The back-office modules a role can be shown. */
 public enum AppModule {
-    SCOLARITE, PEDAGOGIE, EMPLOIS_DU_TEMPS, EXAMENS_NOTES, STAGES, FINANCES, VIE_ETABLISSEMENT, COMMUNICATION, PARAMETRAGE, ADMINISTRATION
+    SCOLARITE, PEDAGOGIE, EMPLOIS_DU_TEMPS, EXAMENS_NOTES, STAGES, FINANCES, VIE_ETABLISSEMENT, COMMUNICATION, REUNIONS, PARAMETRAGE, ADMINISTRATION
 }

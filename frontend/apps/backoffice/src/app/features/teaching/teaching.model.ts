@@ -21,6 +21,8 @@ export interface Teacher {
   studentsToSupervise: number | null;
   semesterHours: number | null;
   active: boolean;
+  /** The département he belongs to (meetings invite « les enseignants du département »). */
+  departmentId: string | null;
 }
 
 export interface MakeUpRequest {

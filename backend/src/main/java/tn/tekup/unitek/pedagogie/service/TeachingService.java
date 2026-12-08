@@ -95,6 +95,15 @@ public class TeachingService {
         return teachers.save(teacher);
     }
 
+    /** The teacher's department (none: null); it must exist. */
+    public Teacher setDepartment(Teacher teacher, UUID departmentId) {
+        if (departmentId != null && parametrage.findDepartment(departmentId).isEmpty()) {
+            throw new NotFoundException("Department", departmentId);
+        }
+        teacher.setDepartmentId(departmentId);
+        return teacher;
+    }
+
     /** Changes the teacher's details; terms left empty take the (new) grade's. */
     public Teacher updateTeacher(UUID id, TeacherData data, TeacherTerms terms) {
         return apply(teacher(id), data, terms);

@@ -38,6 +38,16 @@ export class ApiService {
     return this.http.delete<T>(this.baseUrl + path);
   }
 
+  /** A file the backend makes (CSV, Word, calendar), read with the signed-in user's token. */
+  getBlob(path: string, query?: QueryParams): Observable<Blob> {
+    return this.http.get(this.baseUrl + path, { params: toParams(query), responseType: 'blob' });
+  }
+
+  /** The address of a backend path from the browser, e.g. a calendar feed to subscribe to. */
+  absoluteUrl(path: string): string {
+    return new URL(path, new URL(this.baseUrl, window.location.href)).href;
+  }
+
   /** multipart/form-data upload (files). */
   postForm<T>(path: string, form: FormData): Observable<T> {
     return this.http.post<T>(this.baseUrl + path, form);

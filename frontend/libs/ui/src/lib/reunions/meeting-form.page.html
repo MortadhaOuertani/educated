@@ -1,0 +1,225 @@
+<header class="page-head">
+  <div class="page-head-text">
+    <a class="rx-back" [routerLink]="editing() ? ['/reunions', id()] : '/reunions'"><edu-icon name="chevron-left" /> Retour</a>
+    <h1>{{ editing() ? 'Modifier la réunion' : 'Nouvelle réunion' }}</h1>
+    <p class="lead">
+      @if (editing()) {
+        Les participants reçoivent la mise à jour par notification et par e-mail.
+      } @else {
+        Les personnes invitées reçoivent une notification et un e-mail avec l'invitation pour leur agenda.
+      }
+    </p>
+  </div>
+</header>
+
+<form class="rx-form" (ngSubmit)="save()" #f="ngForm">
+  <section class="panel" aria-labelledby="rx-f-what">
+    <div class="panel-head"><h2 id="rx-f-what">La réunion</h2></div>
+    <div class="panel-body form">
+      <div class="field field-wide">
+        <label for="rx-type">Type de réunion</label>
+        <select id="rx-type" name="typeId" [(ngModel)]="typeId" required>
+          <option value="">Choisir…</option>
+          @for (g of typesByCategory(); track g.category) {
+            <optgroup [label]="categoryLabel[g.category]">
+              @for (t of g.types; track t.id) {
+                <option [value]="t.id">{{ t.code }} · {{ t.label }}</option>
+              }
+            </optgroup>
+          }
+        </select>
+      </div>
+      <div class="field field-wide">
+        <label for="rx-title">Objet</label>
+        <input id="rx-title" name="title" [(ngModel)]="title" required maxlength="200" />
+      </div>
+      <div class="field field-wide">
+        <label for="rx-purpose">Description <span class="edu-muted">(facultatif)</span></label>
+        <textarea id="rx-purpose" name="purpose" rows="3" [(ngModel)]="purpose"></textarea>
+      </div>
+      <div class="field">
+        <label for="rx-project">Projet structurant <span class="edu-muted">(facultatif)</span></label>
+        <select id="rx-project" name="projectId" [(ngModel)]="projectId">
+          <option value="">Aucun</option>
+          @for (p of projects(); track p.id) {
+            <option [value]="p.id">{{ p.code }} · {{ p.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="rx-dep">Département <span class="edu-muted">(facultatif)</span></label>
+        <select id="rx-dep" name="departmentId" [(ngModel)]="departmentId">
+          <option value="">Aucun</option>
+          @for (d of departments(); track d.id) {
+            <option [value]="d.id">{{ d.name }}</option>
+          }
+        </select>
+      </div>
+      <label class="choice field-wide">
+        <input type="checkbox" name="confidential" [(ngModel)]="confidential" />
+        Confidentielle : seuls les participants la voient, et les documents confidentiels restent réservés à
+        l'organisateur et au rédacteur.
+      </label>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="rx-f-when">
+    <div class="panel-head"><h2 id="rx-f-when">Date et lieu</h2></div>
+    <div class="panel-body form">
+      <div class="field">
+        <label for="rx-date">Date</label>
+        <input id="rx-date" type="date" name="meetingDate" [(ngModel)]="meetingDate" required />
+      </div>
+      <div class="field rx-hours">
+        <div>
+          <label for="rx-start">Début</label>
+          <input id="rx-start" type="time" name="startsAt" [(ngModel)]="startsAt" required />
+        </div>
+        <div>
+          <label for="rx-end">Fin</label>
+          <input id="rx-end" type="time" name="endsAt" [(ngModel)]="endsAt" required />
+        </div>
+      </div>
+      <fieldset class="field field-wide">
+        <legend>Lieu</legend>
+        <div class="choice-row" role="radiogroup">
+          @for (k of locationKinds; track k) {
+            <label class="choice">
+              <input type="radio" name="locationKind" [value]="k" [(ngModel)]="locationKind" />{{ locationLabel[k] }}
+            </label>
+          }
+        </div>
+      </fieldset>
+      @if (locationKind === 'ROOM' && rooms().length) {
+        <div class="field">
+          <label for="rx-room">Salle</label>
+          <select id="rx-room" name="roomId" [(ngModel)]="roomId">
+            <option value="">Choisir…</option>
+            @for (r of rooms(); track r.id) {
+              <option [value]="r.id">{{ r.code }} · {{ r.name }}{{ r.capacity ? ' (' + r.capacity + ' places)' : '' }}</option>
+            }
+          </select>
+        </div>
+      }
+      @if (locationKind !== 'REMOTE') {
+        <div class="field">
+          <label for="rx-place">{{ locationKind === 'ROOM' && rooms().length ? 'Précision' : 'Lieu exact' }}</label>
+          <input id="rx-place" name="locationDetail" [(ngModel)]="locationDetail" placeholder="Bâtiment, bureau, labo…" />
+        </div>
+      }
+      <div class="field field-wide">
+        <label for="rx-visio">
+          Lien de visioconférence
+          <span class="edu-muted">{{ locationKind === 'REMOTE' ? '(Teams, Meet, Zoom…)' : '(facultatif, réunion hybride)' }}</span>
+        </label>
+        <input id="rx-visio" type="url" name="videoLink" [(ngModel)]="videoLink" [required]="locationKind === 'REMOTE'" placeholder="https://" />
+      </div>
+
+      @if (!editing()) {
+        <div class="field">
+          <label for="rx-rec">Répétition</label>
+          <select id="rx-rec" name="recurrence" [(ngModel)]="recurrence">
+            @for (r of recurrences; track r) {
+              <option [value]="r">{{ recurrenceLabel[r] }}</option>
+            }
+          </select>
+        </div>
+        @if (recurrence === 'WEEKLY' || recurrence === 'MONTHLY') {
+          <div class="field">
+            <label for="rx-until">Jusqu'au</label>
+            <input id="rx-until" type="date" name="repeatUntil" [(ngModel)]="repeatUntil" required [min]="meetingDate" />
+          </div>
+        }
+        @if (recurrence === 'CUSTOM') {
+          <div class="field field-wide">
+            <label for="rx-extra">Autres dates</label>
+            <div class="rx-inline">
+              <input id="rx-extra" type="date" name="newDate" [(ngModel)]="newDate" />
+              <button type="button" class="btn btn-secondary btn-sm" (click)="addDate()"><edu-icon name="plus" /> Ajouter</button>
+            </div>
+            <div class="rx-chips">
+              @for (d of repeatDates; track d) {
+                <span class="chip">{{ d }}<button type="button" [attr.aria-label]="'Retirer ' + d" (click)="removeDate(d)"><edu-icon name="close" /></button></span>
+              }
+            </div>
+          </div>
+        }
+      } @else if ((detail()?.flags?.seriesSize ?? 1) > 1) {
+        <label class="choice field-wide">
+          <input type="checkbox" name="applyToSeries" [(ngModel)]="applyToSeries" />
+          Appliquer aux {{ detail()!.flags.seriesSize }} réunions de la série (sauf la date)
+        </label>
+      }
+    </div>
+  </section>
+
+  @if (editing()) {
+    <section class="panel" aria-labelledby="rx-f-writer">
+      <div class="panel-head"><h2 id="rx-f-writer">Rédaction du compte rendu</h2></div>
+      <div class="panel-body form">
+        <div class="field">
+          <label for="rx-writer">Rédacteur</label>
+          <select id="rx-writer" name="writerUserId" [(ngModel)]="writerUserId">
+            <option value="">L'organisateur</option>
+            @for (w of writers(); track w.userId) {
+              <option [value]="w.userId">{{ w.name }}</option>
+            }
+          </select>
+        </div>
+        <p class="edu-muted field-wide">Les participants et l'ordre du jour se gèrent sur la page de la réunion.</p>
+      </div>
+    </section>
+  } @else {
+    <section class="panel" aria-labelledby="rx-f-who">
+      <div class="panel-head"><h2 id="rx-f-who">Participants</h2></div>
+      <div class="panel-body">
+        <h3 class="rx-sub" id="rx-req-label">Obligatoires</h3>
+        <edu-recipient-picker mode="meeting" labelId="rx-req-label" [picker]="picker()" [(selected)]="required" />
+        <h3 class="rx-sub" id="rx-opt-label">Facultatifs</h3>
+        <edu-recipient-picker mode="meeting" labelId="rx-opt-label" [picker]="picker()" [(selected)]="optional" />
+
+        <h3 class="rx-sub">Invités externes</h3>
+        @for (g of guests; track $index; let i = $index) {
+          <div class="rx-guest">
+            <input [name]="'gname' + i" [(ngModel)]="g.name" placeholder="Nom" aria-label="Nom de l'invité" />
+            <input [name]="'gmail' + i" type="email" [(ngModel)]="g.email" placeholder="E-mail" aria-label="E-mail de l'invité" />
+            <label class="choice"><input type="checkbox" [name]="'greq' + i" [(ngModel)]="g.required" /> Obligatoire</label>
+            <button type="button" class="btn btn-ghost btn-sm" aria-label="Retirer l'invité" (click)="removeGuest(i)"><edu-icon name="trash" /></button>
+          </div>
+        }
+        <button type="button" class="btn btn-secondary btn-sm" (click)="addGuest()"><edu-icon name="plus" /> Invité externe</button>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="rx-f-agenda">
+      <div class="panel-head">
+        <h2 id="rx-f-agenda">Ordre du jour</h2>
+        <span class="edu-muted" [class.rx-warn]="agendaMinutes() > meetingMinutes()">
+          {{ agendaMinutes() }} min prévues sur {{ meetingMinutes() }} min
+        </span>
+      </div>
+      <div class="panel-body">
+        @for (a of agenda; track $index; let i = $index; let last = $last; let first = $first) {
+          <div class="rx-agenda-line">
+            <span class="rx-num">{{ i + 1 }}</span>
+            <input [name]="'atitle' + i" [(ngModel)]="a.title" placeholder="Point à traiter" [attr.aria-label]="'Point ' + (i + 1)" />
+            <input [name]="'adur' + i" type="number" min="0" step="5" [(ngModel)]="a.durationMinutes" placeholder="min" aria-label="Durée en minutes" class="rx-dur" />
+            <input [name]="'anote' + i" [(ngModel)]="a.notes" placeholder="Notes" aria-label="Notes" />
+            <button type="button" class="btn btn-ghost btn-sm" aria-label="Monter" [disabled]="first" (click)="moveItem(i, -1)"><edu-icon name="chevron-up" /></button>
+            <button type="button" class="btn btn-ghost btn-sm" aria-label="Descendre" [disabled]="last" (click)="moveItem(i, 1)"><edu-icon name="chevron-down" /></button>
+            <button type="button" class="btn btn-ghost btn-sm" aria-label="Retirer le point" (click)="removeItem(i)"><edu-icon name="trash" /></button>
+          </div>
+        }
+        <button type="button" class="btn btn-secondary btn-sm" (click)="addItem()"><edu-icon name="plus" /> Point</button>
+        <p class="edu-muted">Les intervenants et les documents s'ajoutent ensuite sur la page de la réunion.</p>
+      </div>
+    </section>
+  }
+
+  <div class="rx-form-foot">
+    <a class="btn btn-secondary" [routerLink]="editing() ? ['/reunions', id()] : '/reunions'">Annuler</a>
+    <button type="submit" class="btn" [disabled]="f.invalid || saving()">
+      {{ editing() ? 'Enregistrer' : 'Planifier et inviter' }}
+    </button>
+  </div>
+</form>

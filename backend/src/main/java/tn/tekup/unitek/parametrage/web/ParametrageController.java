@@ -88,11 +88,16 @@ class ParametrageController {
     private final StudyLevelRepository studyLevelRepository;
     private final CycleRepository cycleRepository;
     private final SchoolClassRepository schoolClassRepository;
+    private final tn.tekup.unitek.parametrage.domain.DepartmentRepository departmentRepository;
+    private final tn.tekup.unitek.parametrage.service.DepartmentService departmentService;
 
     // What each list can be filtered and sorted on (query key -> entity field); q searches the listed fields.
     private static final Sort BY_CODE = Sort.by("code");
     private static final ListQuery.Shape DIPLOMAS = new ListQuery.Shape(
             Map.of("recordNumber", "recordNumber", "code", "code", "name", "name"), List.of("code", "name"), BY_CODE);
+    private static final ListQuery.Shape DEPARTMENTS = new ListQuery.Shape(
+            Map.of("recordNumber", "recordNumber", "code", "code", "name", "name.fr"), List.of("code", "name.fr"),
+            BY_CODE);
     private static final ListQuery.Shape CYCLES = new ListQuery.Shape(
             Map.of("recordNumber", "recordNumber", "code", "code", "name", "name.fr", "durationYears", "durationYears"),
             List.of("code", "name.fr"), BY_CODE);
@@ -122,8 +127,12 @@ class ParametrageController {
             CurrentUserProvider currentUserProvider, TenantAccess tenantAccess, ParametrageDirectory directory,
             DiplomaRepository diplomaRepository, ProgramRepository programRepository,
             SpecializationRepository specializationRepository, StudyLevelRepository studyLevelRepository,
-            CycleRepository cycleRepository, SchoolClassRepository schoolClassRepository, FileStorage files) {
+            CycleRepository cycleRepository, SchoolClassRepository schoolClassRepository, FileStorage files,
+            tn.tekup.unitek.parametrage.domain.DepartmentRepository departmentRepository,
+            tn.tekup.unitek.parametrage.service.DepartmentService departmentService) {
         this.files = files;
+        this.departmentRepository = departmentRepository;
+        this.departmentService = departmentService;
         this.diplomaRepository = diplomaRepository;
         this.programRepository = programRepository;
         this.specializationRepository = specializationRepository;
@@ -287,6 +296,28 @@ class ParametrageController {
     @PreAuthorize("@perm.can('Program', 'WRITE')")
     ProgramDto updateProgram(@PathVariable UUID id, @Valid @RequestBody NewProgramRequest r) {
         return ProgramDto.from(structureService.updateProgram(id, r.code(), r.name(), r.diplomaId()));
+    }
+
+    /** Read by the teacher form and the meetings too. */
+    @GetMapping("/departments")
+    @PreAuthorize("@perm.can('Department', 'READ') or @perm.can('Teacher', 'READ') or @perm.can('Meeting', 'READ')")
+    @Transactional(readOnly = true)
+    Object departments(@RequestParam Map<String, String> params) {
+        return ListQuery.of(params).answer(departmentRepository, DEPARTMENTS, ParametrageDtos.DepartmentDto::from);
+    }
+
+    @PostMapping("/departments")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@perm.can('Department', 'CREATE')")
+    ParametrageDtos.DepartmentDto createDepartment(@Valid @RequestBody ParametrageDtos.DepartmentRequest r) {
+        return ParametrageDtos.DepartmentDto.from(departmentService.create(r.code(), r.name()));
+    }
+
+    @PutMapping("/departments/{id}")
+    @PreAuthorize("@perm.can('Department', 'WRITE')")
+    ParametrageDtos.DepartmentDto updateDepartment(@PathVariable UUID id,
+            @Valid @RequestBody ParametrageDtos.DepartmentRequest r) {
+        return ParametrageDtos.DepartmentDto.from(departmentService.update(id, r.code(), r.name()));
     }
 
     @GetMapping("/diplomas")

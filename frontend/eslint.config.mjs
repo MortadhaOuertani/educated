@@ -14,6 +14,8 @@ export default [
         'error',
         {
           enforceBuildableLibDependency: true,
+          // @edu/ui/reunions is its own entry point, loaded when a Réunions page opens; the rest of @edu/ui stays eager.
+          checkDynamicDependenciesExceptions: ['@edu/ui', '@edu/ui/reunions'],
           allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$'],
           depConstraints: [
             {

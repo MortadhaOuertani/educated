@@ -16,7 +16,8 @@
     "strict": false,
     "paths": {
       "@edu/core": ["./libs/core/src/index.ts"],
-      "@edu/ui": ["./libs/ui/src/index.ts"]
+      "@edu/ui": ["./libs/ui/src/index.ts"],
+      "@edu/ui/reunions": ["./libs/ui/src/reunions.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

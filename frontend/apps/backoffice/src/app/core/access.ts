@@ -21,6 +21,8 @@ const SCREENS: {
   orEntityTypes?: string[];
   icon: IconName;
   main?: boolean;
+  /** Shown to every back-office user whose role shows the module (their own meetings and actions). */
+  always?: boolean;
 }[] = [
   {
     group: 'Étudiant',
@@ -401,6 +403,81 @@ const SCREENS: {
     icon: 'key',
   },
   {
+    group: 'Réunions',
+    label: 'Mes réunions',
+    link: '/reunions',
+    module: 'REUNIONS',
+    entityType: 'Meeting',
+    icon: 'calendar',
+    main: true,
+    always: true,
+  },
+  {
+    group: 'Réunions',
+    label: 'Suivi des actions',
+    link: '/reunions-actions',
+    module: 'REUNIONS',
+    entityType: 'MeetingAction',
+    icon: 'check',
+    always: true,
+  },
+  {
+    group: 'Réunions',
+    label: 'Toutes les réunions',
+    link: '/reunions-liste',
+    module: 'REUNIONS',
+    entityType: 'Meeting',
+    icon: 'users',
+  },
+  {
+    group: 'Réunions',
+    label: 'Décisions',
+    link: '/reunions-decisions',
+    module: 'REUNIONS',
+    entityType: 'Decision',
+    icon: 'flag',
+  },
+  {
+    group: 'Réunions',
+    label: 'Pilotage',
+    link: '/reunions-pilotage',
+    module: 'REUNIONS',
+    entityType: 'Meeting',
+    icon: 'trend',
+  },
+  {
+    group: 'Réunions',
+    label: 'Archives',
+    link: '/reunions-archives',
+    module: 'REUNIONS',
+    entityType: 'Meeting',
+    icon: 'inbox',
+  },
+  {
+    group: 'Réunions',
+    label: 'Types de réunions',
+    link: '/reunions-types',
+    module: 'REUNIONS',
+    entityType: 'MeetingType',
+    icon: 'clipboard',
+  },
+  {
+    group: 'Réunions',
+    label: 'Projets structurants',
+    link: '/reunions-projets',
+    module: 'REUNIONS',
+    entityType: 'StructuralProject',
+    icon: 'briefcase',
+  },
+  {
+    group: 'Réunions',
+    label: 'Étiquettes RAA',
+    link: '/reunions-etiquettes',
+    module: 'REUNIONS',
+    entityType: 'RaaTag',
+    icon: 'star',
+  },
+  {
     group: 'Administration',
     label: 'Années universitaires',
     link: '/parametrage',
@@ -415,6 +492,14 @@ const SCREENS: {
     module: 'PARAMETRAGE',
     entityType: 'Room',
     icon: 'pin',
+  },
+  {
+    group: 'Administration',
+    label: 'Départements',
+    link: '/departements',
+    module: 'PARAMETRAGE',
+    entityType: 'Department',
+    icon: 'grid',
   },
   {
     group: 'Parcours académique',
@@ -530,6 +615,7 @@ const GROUPS: { label: string; icon: IconName }[] = [
   { label: 'Finances', icon: 'wallet' },
   { label: 'Honoraires enseignants', icon: 'briefcase' },
   { label: 'Campus', icon: 'coffee' },
+  { label: 'Réunions', icon: 'users' },
   { label: 'Administration', icon: 'settings' },
 ];
 
@@ -545,7 +631,7 @@ export function buildNavGroups(can: Can, visible: Visible = () => true, shown: S
     (screen) =>
       visible(screen.module) &&
       shown(screen.link) &&
-      [screen.entityType, ...(screen.orEntityTypes ?? [])].some((type) => can(type, 'READ')),
+      (screen.always || [screen.entityType, ...(screen.orEntityTypes ?? [])].some((type) => can(type, 'READ'))),
   );
   return GROUPS.map((group) => ({
     ...group,
