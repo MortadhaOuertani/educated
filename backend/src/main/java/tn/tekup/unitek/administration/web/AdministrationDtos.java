@@ -33,7 +33,8 @@ final class AdministrationDtos {
     record MeDto(UUID userId, String username, String email, String firstName, String lastName, PersonType personType,
             UUID personId, boolean administrative, ThemeMode theme, DisplayDensity displayDensity,
             String preferredLocale, UUID establishmentId, List<AppModule> visibleModules,
-            java.util.Map<String, List<Operation>> permissions, List<String> deniedActions) {
+            java.util.Map<String, List<Operation>> permissions, List<String> deniedActions,
+            List<String> hiddenSections) {
     }
 
     record PreferencesRequest(@NotNull ThemeMode theme, @NotNull DisplayDensity displayDensity,

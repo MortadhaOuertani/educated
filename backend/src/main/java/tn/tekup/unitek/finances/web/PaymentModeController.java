@@ -95,14 +95,15 @@ class PaymentModeController {
     }
 
     @GetMapping("/payment-modes")
-    @PreAuthorize("@perm.can('PaymentMode', 'READ') or @perm.can('PreRegistrationRequest', 'WRITE')")
+    @PreAuthorize("@perm.can('PaymentMode', 'READ') or @perm.can('PaymentPeriod', 'READ')"
+            + " or @perm.can('StudentFeePlan', 'READ') or @perm.can('PreRegistrationRequest', 'WRITE')")
     @Transactional(readOnly = true)
     List<PaymentModeDto> list() {
         return service.all().stream().map(PaymentModeDto::from).toList();
     }
 
     @GetMapping("/payment-periods")
-    @PreAuthorize("@perm.can('PaymentMode', 'READ')")
+    @PreAuthorize("@perm.can('PaymentPeriod', 'READ') or @perm.can('PaymentMode', 'READ')")
     @Transactional(readOnly = true)
     List<PeriodDto> periods() {
         return service.periods().stream().map(PeriodDto::from).toList();
@@ -110,13 +111,13 @@ class PaymentModeController {
 
     @PostMapping("/payment-periods")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@perm.can('PaymentMode', 'CREATE')")
+    @PreAuthorize("@perm.can('PaymentPeriod', 'CREATE')")
     PeriodDto createPeriod(@Valid @RequestBody PeriodRequest r) {
         return PeriodDto.from(service.savePeriod(null, r.data()));
     }
 
     @PutMapping("/payment-periods/{id}")
-    @PreAuthorize("@perm.can('PaymentMode', 'WRITE')")
+    @PreAuthorize("@perm.can('PaymentPeriod', 'WRITE')")
     PeriodDto updatePeriod(@PathVariable UUID id, @Valid @RequestBody PeriodRequest r) {
         return PeriodDto.from(service.savePeriod(id, r.data()));
     }

@@ -148,6 +148,7 @@ export class DashboardPage {
     buildNavGroups(
       (type, operation) => this.session.can(type, operation),
       (module) => this.session.isModuleVisible(module),
+      (link) => this.session.isSectionVisible(link),
     )
       .filter((group) => group.label !== 'Accueil')
       .flatMap((group) => group.items),

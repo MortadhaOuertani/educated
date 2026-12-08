@@ -16,14 +16,12 @@
         <edu-icon name="copy" /> Copier d’une autre année
       </button>
     }
-    @if (session.can('StudyPlan', 'WRITE')) {
-      @if (view === 'units') {
-        <button type="button" class="btn" (click)="openUnit()"><edu-icon name="plus" /> Nouvelle unité</button>
-      } @else {
-        <button type="button" class="btn" (click)="openSubject()">
-          <edu-icon name="plus" /> Nouvelle matière d'unité
-        </button>
-      }
+    @if (view === 'units' && session.can('TeachingUnit', 'CREATE')) {
+      <button type="button" class="btn" (click)="openUnit()"><edu-icon name="plus" /> Nouvelle unité</button>
+    } @else if (view !== 'units' && session.can('StudyPlanSubject', 'CREATE')) {
+      <button type="button" class="btn" (click)="openSubject()">
+        <edu-icon name="plus" /> Nouvelle matière d'unité
+      </button>
     }
   </div>
 </header>

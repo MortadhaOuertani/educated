@@ -176,4 +176,53 @@ class AccessControlIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.visibleModules.length()").value(2))
                 .andExpect(jsonPath("$.typePermissions.length()").value(2));
     }
+
+    @Test
+    void eachSectionHasItsOwnRightsAndARoleCanHideIt() throws Exception {
+        String agentId = signIn("agent.stages");
+        signIn("superadmin");
+        String roleId = read(body(mvc.perform(post("/api/administration/roles").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Sessions de stage\", \"permissionPolicy\": \"DENY_ALL_BY_DEFAULT\"}"))
+                .andExpect(status().isCreated())), "$.id");
+        String layers = """
+                {"description": "", "visibleModules": ["STAGES"],
+                 "typePermissions": [
+                   {"targetType": "InternshipCampaign", "read": "ALLOW", "write": "ALLOW", "create": "INHERIT",
+                    "delete": "INHERIT", "navigate": "ALLOW"},
+                   {"targetType": "DefenseMention", "read": "ALLOW", "write": "INHERIT", "create": "INHERIT",
+                    "delete": "INHERIT", "navigate": "ALLOW"}],
+                 "navigationPermissions": [{"itemPath": "/mentions", "navigate": "DENY"}], "deniedActions": []}""";
+        mvc.perform(put("/api/administration/roles/" + roleId + "/layers").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content(layers))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/administration/users/" + agentId + "/roles").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roleId\":\"" + roleId + "\"}"))
+                .andExpect(status().isOk());
+
+        // The request sessions and the mentions are readable without the right on the requests or the defenses.
+        mvc.perform(get("/api/stages/campaigns").with(as("agent.stages"))).andExpect(status().isOk());
+        mvc.perform(get("/api/stages/mentions").with(as("agent.stages"))).andExpect(status().isOk());
+        mvc.perform(get("/api/stages/natures").with(as("agent.stages"))).andExpect(status().isOk());
+        mvc.perform(get("/api/stages/internships").with(as("agent.stages"))).andExpect(status().isForbidden());
+        // Reading the mentions does not let the role add one, nor touch the tranches of Finances.
+        mvc.perform(post("/api/stages/mentions").with(as("agent.stages")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"label\": \"Passable\", \"minGrade\": 10}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/finances/payment-periods").with(as("agent.stages"))).andExpect(status().isForbidden());
+
+        mvc.perform(get("/api/me").with(as("agent.stages")))
+                .andExpect(jsonPath("$.permissions.InternshipCampaign", hasItem("WRITE")))
+                .andExpect(jsonPath("$.permissions.DefenseMention", hasItem("READ")))
+                .andExpect(jsonPath("$.permissions.DefenseMention", not(hasItem("CREATE"))))
+                .andExpect(jsonPath("$.hiddenSections", hasItem("/mentions")));
+        mvc.perform(get("/api/me").with(as("superadmin"))).andExpect(jsonPath("$.hiddenSections.length()").value(0));
+
+        // With a second role that does not hide it, the section comes back.
+        String scolariteRoleId = roleId("Scolarité");
+        mvc.perform(post("/api/administration/users/" + agentId + "/roles").with(as("superadmin"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roleId\":\"" + scolariteRoleId + "\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/me").with(as("agent.stages"))).andExpect(jsonPath("$.hiddenSections.length()").value(0));
+    }
 }

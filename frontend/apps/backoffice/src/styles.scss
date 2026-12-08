@@ -1474,6 +1474,20 @@ table.data td.list-empty {
   }
 }
 
+.perm-sections {
+  padding: 0.75rem 1rem 1rem;
+  border-block-start: 1px solid var(--edu-border);
+
+  h4 {
+    margin: 0;
+    font-size: var(--edu-text-sm);
+  }
+
+  p {
+    margin: 0.25rem 0 0.75rem;
+  }
+}
+
 .perm-switch {
   display: flex;
   align-items: center;

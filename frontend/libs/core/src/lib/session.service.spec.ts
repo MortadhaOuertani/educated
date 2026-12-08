@@ -24,6 +24,7 @@ const agent: Me = {
   visibleModules: ['SCOLARITE'],
   permissions: { Student: ['READ', 'WRITE', 'CREATE'] },
   deniedActions: [],
+  hiddenSections: [],
 };
 
 describe('SessionService', () => {

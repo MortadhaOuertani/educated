@@ -33,6 +33,8 @@ export interface Me {
   visibleModules: AppModule[];
   permissions: Record<string, Operation[]>;
   deniedActions: string[];
+  /** The menu sections (their link, e.g. '/mentions') every role of the user hides. */
+  hiddenSections: string[];
 }
 
 export interface LocalizedText {

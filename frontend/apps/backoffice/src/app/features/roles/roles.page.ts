@@ -26,9 +26,12 @@ import {
   RELATED_READS,
   isPlainRead,
   readRule,
+  entityLabel,
   layersFormOf,
+  navigationRulesOf,
   splitActions,
 } from './roles.model';
+import { sectionsOf } from '../../core/access';
 import { RowAction, RowActionsComponent, ConfirmService, FilterBarComponent, FilterField, FilterValues, IconComponent, ModalComponent, applyFilters, optionsOf, EmptyStateComponent, toastSignal } from '@edu/ui';
 import { map, switchMap } from 'rxjs';
 import { RecordActions } from '../../shared/record-actions.service';
@@ -199,6 +202,20 @@ export class RolesPage {
     }
   }
 
+  /** The sections of a module in the menu, each with the object it lists (its « Voir » right must be allowed). */
+  protected sectionsOf(module: AppModule): { label: string; link: string; group: string; object: string }[] {
+    return sectionsOf(module).map((s) => ({ ...s, object: entityLabel(s.entityType) }));
+  }
+
+  protected isSectionShown(form: LayersForm, link: string): boolean {
+    return !form.hiddenSections.includes(link);
+  }
+
+  protected toggleSection(form: LayersForm, link: string, shown: boolean): void {
+    const others = form.hiddenSections.filter((l) => l !== link);
+    form.hiddenSections = shown ? others : [...others, link];
+  }
+
   protected isDenied(form: LayersForm, action: string): boolean {
     return splitActions(form.deniedActions).includes(action);
   }
@@ -230,7 +247,7 @@ export class RolesPage {
       description: this.form.description,
       visibleModules: this.form.visibleModules,
       typePermissions: this.form.typePermissions,
-      navigationPermissions: detail.navigationPermissions,
+      navigationPermissions: navigationRulesOf(this.form),
       deniedActions: splitActions(this.form.deniedActions),
     };
     this.api.put<RoleDetail>(`/administration/roles/${detail.role.id}/layers`, body).subscribe({

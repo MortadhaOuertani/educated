@@ -24,7 +24,7 @@
         }
       }
       @case ('mentions') {
-        @if (session.can('Defense', 'WRITE')) {
+        @if (session.can('DefenseMention', 'CREATE')) {
           <button type="button" class="btn" (click)="openMention()"><edu-icon name="plus" />Nouvelle mention</button>
         }
       }

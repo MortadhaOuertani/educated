@@ -21,6 +21,7 @@ export class App {
     buildNavGroups(
       (type, operation) => this.session.can(type, operation),
       (module) => this.session.isModuleVisible(module),
+      (link) => this.session.isSectionVisible(link),
     ),
   );
 

@@ -76,7 +76,7 @@ export class StatementPage {
   protected readonly correction = signal<Correction | null>(null);
   protected directionComment = '';
 
-  protected readonly canWrite = this.session.can('TeacherPayment', 'WRITE');
+  protected readonly canWrite = this.session.can('TeacherStatement', 'WRITE');
   /** Only the Super Admin may approve a month the teacher has not validated. */
   protected readonly superAdmin = computed(() => !!this.session.me()?.administrative);
   protected readonly monthTitle = computed(() => (this.month() ? monthName(this.month()) : ''));

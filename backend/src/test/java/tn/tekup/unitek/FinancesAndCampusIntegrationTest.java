@@ -106,7 +106,7 @@ class FinancesAndCampusIntegrationTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"description": "Approuve les états", "visibleModules": ["FINANCES"],
                                  "typePermissions": [
-                                   {"targetType": "TeacherPayment", "read": "ALLOW", "write": "ALLOW",
+                                   {"targetType": "TeacherStatement", "read": "ALLOW", "write": "ALLOW",
                                     "create": "INHERIT", "delete": "INHERIT", "navigate": "INHERIT"}],
                                  "navigationPermissions": [], "deniedActions": []}
                                 """))

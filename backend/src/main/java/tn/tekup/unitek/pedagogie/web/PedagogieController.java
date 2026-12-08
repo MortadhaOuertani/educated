@@ -190,14 +190,16 @@ class PedagogieController {
     }
 
     @GetMapping("/study-plans")
-    @PreAuthorize("@perm.can('StudyPlan', 'READ')")
+    @PreAuthorize("@perm.can('StudyPlan', 'READ') or @perm.can('TeachingUnit', 'READ')"
+            + " or @perm.can('StudyPlanSubject', 'READ')")
     @Transactional(readOnly = true)
     Object studyPlans(@RequestParam Map<String, String> params) {
         return ListQuery.of(params).answer(studyPlanRepository, STUDY_PLANS, StudyPlanDto::from);
     }
 
     @GetMapping("/study-plans/{id}")
-    @PreAuthorize("@perm.can('StudyPlan', 'READ')")
+    @PreAuthorize("@perm.can('StudyPlan', 'READ') or @perm.can('TeachingUnit', 'READ')"
+            + " or @perm.can('StudyPlanSubject', 'READ')")
     @Transactional(readOnly = true)
     StudyPlanDto studyPlan(@PathVariable UUID id) {
         return StudyPlanDto.from(catalog.studyPlan(id));
@@ -230,7 +232,7 @@ class PedagogieController {
     }
 
     @PutMapping("/study-plans/{id}/subjects/{planSubjectId}/hours")
-    @PreAuthorize("@perm.can('StudyPlan', 'WRITE')")
+    @PreAuthorize("@perm.can('StudyPlanSubject', 'WRITE')")
     @Transactional
     @Operation(summary = "Change the hour volume of a subject of a study plan (cours, TD, TP, projet)")
     StudyPlanDto changeHours(@PathVariable UUID id, @PathVariable UUID planSubjectId, @Valid @RequestBody HoursRequest r) {
@@ -247,7 +249,7 @@ class PedagogieController {
 
     @PostMapping("/study-plans/{id}/units")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@perm.can('StudyPlan', 'WRITE')")
+    @PreAuthorize("@perm.can('TeachingUnit', 'CREATE')")
     @Transactional
     @Operation(summary = "Add an empty teaching unit at the end of a study plan")
     StudyPlanDto addUnit(@PathVariable UUID id, @Valid @RequestBody UnitEditRequest r) {
@@ -257,7 +259,7 @@ class PedagogieController {
 
     @PostMapping("/units")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@perm.can('StudyPlan', 'WRITE')")
+    @PreAuthorize("@perm.can('TeachingUnit', 'CREATE')")
     @Transactional
     @Operation(summary = "Add an empty teaching unit to a level and semester (its study plan is made if missing)")
     StudyPlanDto addUnitToLevel(@Valid @RequestBody NewUnitRequest r) {
@@ -268,7 +270,7 @@ class PedagogieController {
     }
 
     @PutMapping("/units/{unitId}")
-    @PreAuthorize("@perm.can('StudyPlan', 'WRITE')")
+    @PreAuthorize("@perm.can('TeachingUnit', 'WRITE')")
     @Transactional
     StudyPlanDto updateUnit(@PathVariable UUID unitId, @Valid @RequestBody UnitEditRequest r) {
         return StudyPlanDto.from(catalog.updateUnit(unitId, r.code().trim(), LocalizedText.of(r.name().trim()),
@@ -277,7 +279,7 @@ class PedagogieController {
 
     @PostMapping("/units/{unitId}/subjects")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@perm.can('StudyPlan', 'WRITE')")
+    @PreAuthorize("@perm.can('StudyPlanSubject', 'CREATE')")
     @Transactional
     @Operation(summary = "Put a subject in a teaching unit")
     StudyPlanDto addUnitSubject(@PathVariable UUID unitId, @Valid @RequestBody UnitSubjectRequest r) {
@@ -285,7 +287,7 @@ class PedagogieController {
     }
 
     @PutMapping("/unit-subjects/{planSubjectId}")
-    @PreAuthorize("@perm.can('StudyPlan', 'WRITE')")
+    @PreAuthorize("@perm.can('StudyPlanSubject', 'WRITE')")
     @Transactional
     StudyPlanDto updateUnitSubject(@PathVariable UUID planSubjectId, @Valid @RequestBody UnitSubjectRequest r) {
         return StudyPlanDto.from(catalog.updateUnitSubject(planSubjectId, planSubjectData(r), rules(r)));

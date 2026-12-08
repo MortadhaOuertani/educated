@@ -5,6 +5,7 @@ import { forkJoin, of } from 'rxjs';
 import {
   ApiService,
   LiveService,
+  SessionService,
   StatementStatus,
   StatementSummary,
   errorMessage,
@@ -77,6 +78,8 @@ const ICON = {
 export class StatementsPage {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  /** Approving and reminding change the statements: only for roles allowed to. */
+  protected readonly canWrite = inject(SessionService).can('TeacherStatement', 'WRITE');
 
   protected readonly icon = ICON;
   protected readonly heads = HEADS;

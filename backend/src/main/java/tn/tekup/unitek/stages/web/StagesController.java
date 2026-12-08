@@ -202,7 +202,8 @@ class StagesController {
     }
 
     @GetMapping("/natures")
-    @PreAuthorize("@perm.can('InternshipNature', 'READ')")
+    @PreAuthorize("@perm.can('InternshipNature', 'READ') or @perm.can('Internship', 'READ')"
+            + " or @perm.can('InternshipCampaign', 'READ')")
     Object natures(@RequestParam Map<String, String> params) {
         return ListQuery.of(params).answer(natureRepository, NATURES, NatureDto::from);
     }
@@ -304,7 +305,7 @@ class StagesController {
     // ---- Request sessions (campagnes de demandes de stage)
 
     @GetMapping("/campaigns")
-    @PreAuthorize("@perm.can('Internship', 'READ')")
+    @PreAuthorize("@perm.can('InternshipCampaign', 'READ') or @perm.can('Internship', 'READ')")
     @Transactional(readOnly = true)
     List<CampaignDto> campaigns() {
         return internships.campaigns().stream()
@@ -313,14 +314,14 @@ class StagesController {
 
     @PostMapping("/campaigns")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@perm.can('Internship', 'CREATE')")
+    @PreAuthorize("@perm.can('InternshipCampaign', 'CREATE')")
     @Transactional
     CampaignDto createCampaign(@Valid @RequestBody CampaignRequest r) {
         return views.campaign(internships.saveCampaign(null, campaignData(r)), 0);
     }
 
     @PutMapping("/campaigns/{id}")
-    @PreAuthorize("@perm.can('Internship', 'WRITE')")
+    @PreAuthorize("@perm.can('InternshipCampaign', 'WRITE')")
     @Transactional
     CampaignDto updateCampaign(@PathVariable UUID id, @Valid @RequestBody CampaignRequest r) {
         return views.campaign(internships.saveCampaign(id, campaignData(r)), internshipRepository.countByCampaign_Id(id));
@@ -436,7 +437,7 @@ class StagesController {
     }
 
     @GetMapping("/mentions")
-    @PreAuthorize("@perm.can('Defense', 'READ')")
+    @PreAuthorize("@perm.can('DefenseMention', 'READ') or @perm.can('Defense', 'READ')")
     @Transactional(readOnly = true)
     List<MentionDto> mentions() {
         return defenses.mentions().stream().map(MentionDto::from).toList();
@@ -444,14 +445,14 @@ class StagesController {
 
     @PostMapping("/mentions")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@perm.can('Defense', 'WRITE')")
+    @PreAuthorize("@perm.can('DefenseMention', 'CREATE')")
     @Transactional
     MentionDto createMention(@Valid @RequestBody MentionRequest r) {
         return MentionDto.from(defenses.saveMention(null, r.label().trim(), r.minGrade()));
     }
 
     @PutMapping("/mentions/{id}")
-    @PreAuthorize("@perm.can('Defense', 'WRITE')")
+    @PreAuthorize("@perm.can('DefenseMention', 'WRITE')")
     @Transactional
     MentionDto updateMention(@PathVariable UUID id, @Valid @RequestBody MentionRequest r) {
         return MentionDto.from(defenses.saveMention(id, r.label().trim(), r.minGrade()));

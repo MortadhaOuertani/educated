@@ -12,28 +12,32 @@
         </svg>
         Exporter
       </button>
-      <button
-        type="button"
-        class="ax-btn-line"
-        (click)="remindAll(toRemind())"
-        [disabled]="busy() || toRemind().length === 0"
-      >
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.75">
-          <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"></path>
-        </svg>
-        {{ remindLabel() }}
-      </button>
-      <button
-        type="button"
-        class="ax-btn-primary"
-        (click)="confirmAll.set(true)"
-        [disabled]="busy() || toApprove().length === 0"
-      >
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.25">
-          <path [attr.d]="icon.check"></path>
-        </svg>
-        {{ approveLabel() }}
-      </button>
+      @if (canWrite) {
+        <button
+          type="button"
+          class="ax-btn-line"
+          (click)="remindAll(toRemind())"
+          [disabled]="busy() || toRemind().length === 0"
+        >
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="1.75">
+            <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"></path>
+          </svg>
+          {{ remindLabel() }}
+        </button>
+      }
+      @if (canWrite) {
+        <button
+          type="button"
+          class="ax-btn-primary"
+          (click)="confirmAll.set(true)"
+          [disabled]="busy() || toApprove().length === 0"
+        >
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.25">
+            <path [attr.d]="icon.check"></path>
+          </svg>
+          {{ approveLabel() }}
+        </button>
+      }
     </div>
   </header>
 
@@ -324,25 +328,29 @@
             selection().length > 1 ? 's' : ''
           }}</span
         >
-        <button
-          type="button"
-          class="ax-bulk-btn ax-bulk-primary"
-          (click)="approveAll(selApprove())"
-          [disabled]="busy() || selApprove().length === 0"
-        >
-          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke-width="2.25">
-            <path [attr.d]="icon.check"></path>
-          </svg>
-          Approuver ({{ selApprove().length }})
-        </button>
-        <button
-          type="button"
-          class="ax-bulk-btn"
-          (click)="remindAll(selRemind())"
-          [disabled]="busy() || selRemind().length === 0"
-        >
-          Rappeler ({{ selRemind().length }})
-        </button>
+        @if (canWrite) {
+          <button
+            type="button"
+            class="ax-bulk-btn ax-bulk-primary"
+            (click)="approveAll(selApprove())"
+            [disabled]="busy() || selApprove().length === 0"
+          >
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke-width="2.25">
+              <path [attr.d]="icon.check"></path>
+            </svg>
+            Approuver ({{ selApprove().length }})
+          </button>
+        }
+        @if (canWrite) {
+          <button
+            type="button"
+            class="ax-bulk-btn"
+            (click)="remindAll(selRemind())"
+            [disabled]="busy() || selRemind().length === 0"
+          >
+            Rappeler ({{ selRemind().length }})
+          </button>
+        }
         <button type="button" class="ax-bulk-btn" (click)="exportCsv(selection())">Exporter</button>
         <button type="button" class="ax-bulk-btn ax-bulk-close" aria-label="Désélectionner" (click)="selected.set({})">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
@@ -456,18 +464,20 @@
                 }}</span>
               </span>
               <span class="ax-actions">
-                <button
-                  type="button"
-                  class="ax-icon-btn row-approve"
-                  [attr.aria-label]="'Approuver ' + longName(r.month).toLowerCase() + ' de ' + r.s.teacherName"
-                  title="Approuver (direction)"
-                  (click)="approve(r)"
-                  [disabled]="busy() || r.s.status !== 'TEACHER_APPROVED'"
-                >
-                  <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24">
-                    <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 12l3 3 5-6"></path>
-                  </svg>
-                </button>
+                @if (canWrite) {
+                  <button
+                    type="button"
+                    class="ax-icon-btn row-approve"
+                    [attr.aria-label]="'Approuver ' + longName(r.month).toLowerCase() + ' de ' + r.s.teacherName"
+                    title="Approuver (direction)"
+                    (click)="approve(r)"
+                    [disabled]="busy() || r.s.status !== 'TEACHER_APPROVED'"
+                  >
+                    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24">
+                      <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 12l3 3 5-6"></path>
+                    </svg>
+                  </button>
+                }
                 <a
                   class="ax-icon-btn"
                   [routerLink]="link(r)"
@@ -526,12 +536,12 @@
                     <a class="ax-btn-line ax-btn-sm" [routerLink]="link(r)">{{
                       r.claimed ? 'Corriger l’état' : 'Ouvrir l’état complet'
                     }}</a>
-                    @if (canRemind(r)) {
+                    @if (canWrite && canRemind(r)) {
                       <button type="button" class="ax-btn-line ax-btn-sm" (click)="remind(r)" [disabled]="busy()">
                         Rappeler l’enseignant
                       </button>
                     }
-                    @if (r.s.status === 'TEACHER_APPROVED') {
+                    @if (canWrite && r.s.status === 'TEACHER_APPROVED') {
                       <button type="button" class="ax-btn-primary ax-btn-sm" (click)="approve(r)" [disabled]="busy()">
                         Approuver le mois
                       </button>

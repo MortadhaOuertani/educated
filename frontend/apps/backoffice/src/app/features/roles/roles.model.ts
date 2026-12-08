@@ -50,6 +50,8 @@ export interface LayersForm {
   visibleModules: AppModule[];
   typePermissions: TypeRule[];
   deniedActions: string;
+  /** The menu sections (their link) the role hides, kept as navigation rules set to « Refusé ». */
+  hiddenSections: string[];
 }
 
 export function layersFormOf(detail: RoleDetail): LayersForm {
@@ -58,7 +60,13 @@ export function layersFormOf(detail: RoleDetail): LayersForm {
     visibleModules: [...detail.visibleModules],
     typePermissions: detail.typePermissions.map((rule) => ({ ...rule })),
     deniedActions: detail.deniedActions.join(', '),
+    hiddenSections: detail.navigationPermissions.filter((n) => n.navigate === 'DENY').map((n) => n.itemPath),
   };
+}
+
+/** The navigation rules to save: one « Refusé » rule per hidden section. */
+export function navigationRulesOf(form: LayersForm): { itemPath: string; navigate: string }[] {
+  return form.hiddenSections.map((itemPath) => ({ itemPath, navigate: 'DENY' }));
 }
 
 /** "Payer, Publier" → ['Payer', 'Publier'] (empty items dropped). */
@@ -86,6 +94,7 @@ export const ENTITY_GROUPS: { module: string; appModule: AppModule; entities: { 
       { code: 'Guardian', label: 'Responsables (parents)' },
       { code: 'StudentGuardian', label: 'Liens apprenant – responsable' },
       { code: 'Kinship', label: 'Liens de parenté' },
+      { code: 'PreRegistrationRequest', label: 'Préinscriptions' },
       { code: 'Enrollment', label: 'Inscriptions' },
       { code: 'ClassAssignment', label: 'Affectations aux classes' },
       { code: 'Sanction', label: 'Sanctions' },
@@ -100,7 +109,6 @@ export const ENTITY_GROUPS: { module: string; appModule: AppModule; entities: { 
       { code: 'Teacher', label: 'Enseignants' },
       { code: 'TeacherGrade', label: 'Grades des enseignants' },
       { code: 'TeacherWorkload', label: 'Charges horaires' },
-      { code: 'TeachingAssignment', label: 'Affectations des cours (qui enseigne quoi)' },
       { code: 'Subject', label: 'Matières' },
       { code: 'StudyPlan', label: "Plans d'étude" },
       { code: 'TeachingUnit', label: 'Unités' },
@@ -113,6 +121,7 @@ export const ENTITY_GROUPS: { module: string; appModule: AppModule; entities: { 
     appModule: 'EMPLOIS_DU_TEMPS',
     entities: [
       { code: 'Timetable', label: 'Emplois du temps' },
+      { code: 'TeachingAssignment', label: 'Affectations enseignants/classes (qui enseigne quoi)' },
       { code: 'TimeSlotTemplate', label: 'Créneaux horaires' },
       { code: 'SessionKind', label: 'Types séances' },
       { code: 'SessionOccurrence', label: 'Séances (annulation, contrôle des créneaux)' },
@@ -151,24 +160,29 @@ export const ENTITY_GROUPS: { module: string; appModule: AppModule; entities: { 
     module: 'Stages',
     appModule: 'STAGES',
     entities: [
-      { code: 'Internship', label: 'Stages' },
-      { code: 'InternshipNature', label: 'Natures de stage' },
+      { code: 'Internship', label: 'Demandes de stage' },
+      { code: 'InternshipCampaign', label: 'Sessions de demande' },
+      { code: 'InternshipNature', label: 'Types de stage' },
       { code: 'Company', label: 'Entreprises' },
       { code: 'Jury', label: 'Jurys' },
       { code: 'DefenseSession', label: 'Sessions de soutenance' },
       { code: 'Defense', label: 'Soutenances' },
+      { code: 'DefenseMention', label: 'Mentions' },
     ],
   },
   {
     module: 'Finances',
     appModule: 'FINANCES',
     entities: [
-      { code: 'FeeSchedule', label: 'Tarifs' },
-      { code: 'StudentFeePlan', label: 'Plans de paiement' },
+      { code: 'FeeSchedule', label: 'Frais par niveau' },
+      { code: 'PaymentMode', label: 'Modes de paiement' },
+      { code: 'PaymentPeriod', label: 'Tranches de paiement' },
+      { code: 'StudentFeePlan', label: "Comptes des apprenants (plans de paiement)" },
       { code: 'Installment', label: 'Échéances' },
       { code: 'Payment', label: 'Paiements' },
       { code: 'PaymentReminder', label: 'Relances' },
-      { code: 'TeacherPayment', label: 'Honoraires des enseignants' },
+      { code: 'TeacherStatement', label: 'États de réalisation et heures supplémentaires' },
+      { code: 'TeacherPayment', label: 'Paiements des enseignants (semestre)' },
     ],
   },
   {
@@ -254,8 +268,8 @@ export function moduleOf(code: string): AppModule | null {
  */
 export const RELATED_READS: Partial<Record<AppModule, string[]>> = {
   SCOLARITE: ['AcademicYear', 'SchoolClass', 'StudyLevel'],
-  PEDAGOGIE: ['AcademicYear', 'SchoolClass', 'StudyLevel', 'Room'],
-  EMPLOIS_DU_TEMPS: ['AcademicYear', 'SchoolClass', 'Room', 'Teacher', 'TeachingAssignment'],
+  PEDAGOGIE: ['AcademicYear', 'SchoolClass', 'StudyLevel', 'Room', 'TeachingAssignment'],
+  EMPLOIS_DU_TEMPS: ['AcademicYear', 'SchoolClass', 'StudyLevel', 'Room', 'Teacher', 'Subject'],
   EXAMENS_NOTES: ['AcademicYear', 'SchoolClass', 'Room', 'Teacher', 'TeachingAssignment'],
   STAGES: ['AcademicYear', 'Student', 'Teacher', 'Room'],
   FINANCES: ['AcademicYear', 'Student', 'StudyLevel', 'Teacher'],

@@ -17,6 +17,7 @@ const base: Me = {
   visibleModules: [],
   permissions: {},
   deniedActions: [],
+  hiddenSections: [],
 };
 
 describe('portalsOf', () => {

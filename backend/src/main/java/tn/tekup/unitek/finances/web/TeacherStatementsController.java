@@ -59,40 +59,40 @@ class TeacherStatementsController {
     }
 
     @GetMapping("/statements")
-    @PreAuthorize("@perm.can('TeacherPayment', 'READ')")
+    @PreAuthorize("@perm.can('TeacherStatement', 'READ')")
     List<StatementSummary> month(@RequestParam String month) {
         return statements.month(parseMonth(month));
     }
 
     /** A teacher's months, newest first, with their figures, approvals and payment. */
     @GetMapping("/statements/{teacherId}")
-    @PreAuthorize("@perm.can('TeacherPayment', 'READ')")
+    @PreAuthorize("@perm.can('TeacherStatement', 'READ')")
     List<StatementSummary> history(@PathVariable UUID teacherId) {
         return statements.history(teacherId);
     }
 
     /** Approuver several months at once: those the teachers validated; the others are skipped. */
     @PostMapping("/statements/approve")
-    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    @PreAuthorize("@perm.can('TeacherStatement', 'WRITE')")
     BatchResult approveAll(@Valid @RequestBody BatchRequest r) {
         return statements.approveAll(months(r));
     }
 
     /** Rappeler several teachers at once: the months waiting for them, without an unread reminder. */
     @PostMapping("/statements/remind")
-    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    @PreAuthorize("@perm.can('TeacherStatement', 'WRITE')")
     BatchResult remindAll(@Valid @RequestBody BatchRequest r) {
         return statements.remindAll(months(r));
     }
 
     @GetMapping("/statements/{teacherId}/{month}")
-    @PreAuthorize("@perm.can('TeacherPayment', 'READ')")
+    @PreAuthorize("@perm.can('TeacherStatement', 'READ')")
     Statement statement(@PathVariable UUID teacherId, @PathVariable String month) {
         return statements.statement(teacherId, parseMonth(month));
     }
 
     @PutMapping("/statements/{teacherId}/{month}/comment")
-    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    @PreAuthorize("@perm.can('TeacherStatement', 'WRITE')")
     Statement comment(@PathVariable UUID teacherId, @PathVariable String month,
             @Valid @RequestBody CommentRequest r) {
         return statements.comment(teacherId, parseMonth(month), r.comment());
@@ -100,7 +100,7 @@ class TeacherStatementsController {
 
     /** Corrects the minutes counted for a session or an invigilation; no minutes puts back the recorded ones. */
     @PutMapping("/statements/{teacherId}/{month}/items")
-    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    @PreAuthorize("@perm.can('TeacherStatement', 'WRITE')")
     Statement correct(@PathVariable UUID teacherId, @PathVariable String month,
             @Valid @RequestBody CorrectionRequest r) {
         return statements.correct(teacherId, parseMonth(month), r.kind(), r.sourceId(), r.minutes());
@@ -108,52 +108,52 @@ class TeacherStatementsController {
 
     /** Re-notifier l'enseignant: a reminder that the month waits for his approval. */
     @PostMapping("/statements/{teacherId}/{month}/remind")
-    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    @PreAuthorize("@perm.can('TeacherStatement', 'WRITE')")
     Statement remind(@PathVariable UUID teacherId, @PathVariable String month) {
         return statements.remind(teacherId, parseMonth(month));
     }
 
     @PostMapping("/statements/{teacherId}/{month}/reopen")
-    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    @PreAuthorize("@perm.can('TeacherStatement', 'WRITE')")
     Statement reopen(@PathVariable UUID teacherId, @PathVariable String month) {
         return statements.reopen(teacherId, parseMonth(month));
     }
 
     /** Valider pour l'enseignant (Super Admin only). */
     @PostMapping("/statements/{teacherId}/{month}/teacher-approve")
-    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    @PreAuthorize("@perm.can('TeacherStatement', 'WRITE')")
     Statement teacherApprove(@PathVariable UUID teacherId, @PathVariable String month) {
         return statements.teacherApproveFor(teacherId, parseMonth(month));
     }
 
     /** Désapprouver pour l'enseignant (Super Admin only). */
     @PostMapping("/statements/{teacherId}/{month}/teacher-disapprove")
-    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    @PreAuthorize("@perm.can('TeacherStatement', 'WRITE')")
     Statement teacherDisapprove(@PathVariable UUID teacherId, @PathVariable String month) {
         return statements.teacherDisapproveFor(teacherId, parseMonth(month));
     }
 
     /** Approuver (direction), once the teacher validated the month. */
     @PostMapping("/statements/{teacherId}/{month}/approve")
-    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    @PreAuthorize("@perm.can('TeacherStatement', 'WRITE')")
     Statement approve(@PathVariable UUID teacherId, @PathVariable String month) {
         return statements.approve(teacherId, parseMonth(month));
     }
 
     @PostMapping("/statements/{teacherId}/{month}/disapprove")
-    @PreAuthorize("@perm.can('TeacherPayment', 'WRITE')")
+    @PreAuthorize("@perm.can('TeacherStatement', 'WRITE')")
     Statement disapprove(@PathVariable UUID teacherId, @PathVariable String month) {
         return statements.disapprove(teacherId, parseMonth(month));
     }
 
     @GetMapping("/overtime")
-    @PreAuthorize("@perm.can('TeacherPayment', 'READ')")
+    @PreAuthorize("@perm.can('TeacherStatement', 'READ')")
     List<Overtime> overtimeOfYear(@RequestParam(required = false) UUID academicYearId) {
         return overtime.all(academicYearId);
     }
 
     @GetMapping("/overtime/{teacherId}")
-    @PreAuthorize("@perm.can('TeacherPayment', 'READ')")
+    @PreAuthorize("@perm.can('TeacherStatement', 'READ')")
     Overtime overtime(@PathVariable UUID teacherId) {
         return overtime.of(teacherId);
     }

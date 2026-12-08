@@ -211,6 +211,12 @@ export class SessionService {
     return !!me && (me.administrative || !me.deniedActions.includes(action));
   }
 
+  /** False when the user's roles hide this menu section (its link, e.g. '/mentions'). */
+  isSectionVisible(link: string): boolean {
+    const me = this.me();
+    return !!me && (me.administrative || !me.hiddenSections.includes(link));
+  }
+
   isModuleVisible(module: AppModule): boolean {
     const me = this.me();
     return !!me && (me.administrative || me.visibleModules.includes(module));

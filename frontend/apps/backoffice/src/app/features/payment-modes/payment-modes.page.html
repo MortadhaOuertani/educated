@@ -6,7 +6,7 @@
     @if (tab === 'modes' && session.can('PaymentMode', 'CREATE')) {
       <button type="button" class="btn" (click)="startEdit()"><edu-icon name="plus" />Ajouter un mode</button>
     }
-    @if (tab === 'periods' && session.can('PaymentMode', 'CREATE')) {
+    @if (tab === 'periods' && session.can('PaymentPeriod', 'CREATE')) {
       <button type="button" class="btn" (click)="startPeriod()"><edu-icon name="plus" />Nouvelle tranche</button>
     }
   </div>

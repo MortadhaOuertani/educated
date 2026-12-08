@@ -106,7 +106,6 @@ export class InternshipsPage {
   protected readonly tone = toneOf;
   protected readonly initials = initialsOf;
   protected readonly canWrite = this.session.can('Internship', 'WRITE');
-  protected readonly canCreate = this.session.can('Internship', 'CREATE');
   /** Keeps the statuses in their written order. */
   protected readonly keepOrder = () => 0;
 
@@ -246,6 +245,9 @@ export class InternshipsPage {
   // ---- Loading
 
   protected load(): void {
+    if (!this.session.can('Internship', 'READ')) {
+      return;
+    }
     this.api.get<Internship[]>('/stages/internships').subscribe({
       next: (list) => {
         this.internships.set(list);
@@ -609,7 +611,7 @@ export class InternshipsPage {
   }
 
   protected campaignActions(c: Campaign): (RowAction | null)[] {
-    const ref = { type: 'Internship', id: c.id, what: `la session « ${c.name} »` };
+    const ref = { type: 'InternshipCampaign', id: c.id, what: `la session « ${c.name} »` };
     return [
       {
         kind: 'view',
@@ -617,7 +619,7 @@ export class InternshipsPage {
         run: () => this.router.navigate(['/stages'], { queryParams: { session: c.id } }),
       },
       this.act.edit(ref, () => this.openCampaign(c)),
-      this.act.remove({ ...ref, type: 'InternshipCampaign' }, () => this.loadCampaigns(), c.requests > 0 ? 'des demandes y sont déposées' : null),
+      this.act.remove(ref, () => this.loadCampaigns(), c.requests > 0 ? 'des demandes y sont déposées' : null),
     ];
   }
 

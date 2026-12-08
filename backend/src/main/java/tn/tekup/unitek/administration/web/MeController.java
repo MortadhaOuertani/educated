@@ -44,7 +44,7 @@ class MeController {
                 user.personType(), user.personId(), user.administrative(), account.getTheme(),
                 account.getDisplayDensity(), account.getPreferredLocale(),
                 TenantContext.currentEstablishment().orElse(null), access.visibleModules(), access.permissions(),
-                access.deniedActions());
+                access.deniedActions(), access.hiddenSections());
     }
 
     @PutMapping("/preferences")

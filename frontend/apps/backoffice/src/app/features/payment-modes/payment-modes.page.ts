@@ -259,7 +259,7 @@ export class PaymentModesPage {
     const ref = { type: 'PaymentPeriod', id: p.id, what: `la tranche « ${p.label} »` };
     const done = () => this.load();
     return [
-      this.act.edit({ ...ref, type: 'PaymentMode' }, () => this.startPeriod(p)),
+      this.act.edit(ref, () => this.startPeriod(p)),
       this.act.remove(ref, done, this.usedBy(p) ? `utilisée par ${this.usedBy(p)}` : null),
     ];
   }

@@ -8,7 +8,7 @@
     </h1>
   </div>
   <div class="page-actions">
-    @if (tab() === 'campaigns' && canCreate) {
+    @if (tab() === 'campaigns' && session.can('InternshipCampaign', 'CREATE')) {
       <button type="button" class="btn" (click)="openCampaign()"><edu-icon name="plus" />Nouvelle session</button>
     }
     @if (tab() === 'natures' && session.can('InternshipNature', 'CREATE')) {

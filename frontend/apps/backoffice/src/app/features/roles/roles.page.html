@@ -214,6 +214,29 @@
                       </tbody>
                     </table>
                   </div>
+                  <div class="perm-sections">
+                    <h4>Sections du menu</h4>
+                    <p class="edu-muted">
+                      Décochez une section pour la retirer du menu de ce rôle. Une section cochée s'affiche si le rôle
+                      peut voir l'objet indiqué.
+                    </p>
+                    <div class="role-modules">
+                      @for (sec of sectionsOf(m); track sec.link) {
+                        <label [class.on]="isSectionShown(f, sec.link)" [title]="sec.group + ' › ' + sec.label">
+                          <input
+                            type="checkbox"
+                            [checked]="isSectionShown(f, sec.link)"
+                            [disabled]="!canEdit"
+                            (change)="toggleSection(f, sec.link, $any($event.target).checked)"
+                          />
+                          <span>
+                            {{ sec.label }}
+                            <span class="edu-muted">· {{ sec.object }}</span>
+                          </span>
+                        </label>
+                      }
+                    </div>
+                  </div>
                 }
               </section>
             }

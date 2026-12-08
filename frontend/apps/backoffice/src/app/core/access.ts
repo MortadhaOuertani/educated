@@ -5,6 +5,7 @@ import { IconName, NavGroup, NavItem } from '@edu/ui';
 
 type Can = (entityType: string, operation: Operation) => boolean;
 type Visible = (module: AppModule) => boolean;
+type Shown = (link: string) => boolean;
 
 /**
  * Each screen of the menu and the entity the role must be allowed to read to see it. `orEntityTypes` lists other
@@ -212,7 +213,7 @@ const SCREENS: {
     label: 'Sessions de demande',
     link: '/sessions-stage',
     module: 'STAGES',
-    entityType: 'Internship',
+    entityType: 'InternshipCampaign',
     icon: 'calendar',
   },
   {
@@ -260,7 +261,7 @@ const SCREENS: {
     label: 'Mentions',
     link: '/mentions',
     module: 'STAGES',
-    entityType: 'Defense',
+    entityType: 'DefenseMention',
     icon: 'trophy',
   },
   {
@@ -300,8 +301,7 @@ const SCREENS: {
     label: "Compte d'un apprenant",
     link: '/finances',
     module: 'FINANCES',
-    entityType: 'Installment',
-    orEntityTypes: ['Payment'],
+    entityType: 'StudentFeePlan',
     icon: 'wallet',
   },
   {
@@ -333,7 +333,7 @@ const SCREENS: {
     label: 'Tranches de paiement',
     link: '/tranches-paiement',
     module: 'FINANCES',
-    entityType: 'PaymentMode',
+    entityType: 'PaymentPeriod',
     icon: 'calendar',
   },
   {
@@ -341,7 +341,7 @@ const SCREENS: {
     label: 'États de réalisation',
     link: '/honoraires/etats',
     module: 'FINANCES',
-    entityType: 'TeacherPayment',
+    entityType: 'TeacherStatement',
     icon: 'clipboard',
   },
   {
@@ -349,7 +349,7 @@ const SCREENS: {
     label: 'Heures supplémentaires',
     link: '/honoraires/heures-sup',
     module: 'FINANCES',
-    entityType: 'TeacherPayment',
+    entityType: 'TeacherStatement',
     icon: 'clock',
   },
   {
@@ -469,7 +469,7 @@ const SCREENS: {
     label: 'Unités',
     link: '/unites',
     module: 'PEDAGOGIE',
-    entityType: 'StudyPlan',
+    entityType: 'TeachingUnit',
     icon: 'grid',
   },
   {
@@ -477,7 +477,7 @@ const SCREENS: {
     label: 'Matières des unités',
     link: '/matieres-unites',
     module: 'PEDAGOGIE',
-    entityType: 'StudyPlan',
+    entityType: 'StudyPlanSubject',
     icon: 'book',
   },
   {
@@ -537,12 +537,15 @@ const GROUPS: { label: string; icon: IconName }[] = [
  * The menu, by module: only the screens the user's roles allow, plus the home everyone has (messages and
  * notifications are in the top bar). A module with no allowed screen is left out of the rail.
  */
-export function buildNavGroups(can: Can, visible: Visible = () => true): NavGroup[] {
+export function buildNavGroups(can: Can, visible: Visible = () => true, shown: Shown = () => true): NavGroup[] {
   const home: NavItem[] = [{ label: 'Tableau de bord', link: '/', icon: 'home', main: true }];
-  // A screen shows when its module is visible for the role AND the role may read what the screen lists.
+  // A screen shows when its module is visible for the role, the role does not hide the section AND the role may read
+  // what the screen lists.
   const allowed = SCREENS.filter(
     (screen) =>
-      visible(screen.module) && [screen.entityType, ...(screen.orEntityTypes ?? [])].some((type) => can(type, 'READ')),
+      visible(screen.module) &&
+      shown(screen.link) &&
+      [screen.entityType, ...(screen.orEntityTypes ?? [])].some((type) => can(type, 'READ')),
   );
   return GROUPS.map((group) => ({
     ...group,
@@ -560,20 +563,46 @@ export function moduleOfScreen(link: string): AppModule | null {
   return SCREENS.find((screen) => screen.link === link)?.module ?? null;
 }
 
+/** The sections of a module, in menu order, for the role editor (each can be hidden for a role). */
+export function sectionsOf(module: AppModule): { label: string; link: string; group: string; entityType: string }[] {
+  return SCREENS.filter((screen) => screen.module === module).map(({ label, link, group, entityType }) => ({
+    label,
+    link,
+    group,
+    entityType,
+  }));
+}
+
+/** The menu section a page belongs to: its own link, or the section it opens from ('/honoraires/etats/…'). */
+export function sectionOfUrl(url: string): string | null {
+  const path = url.split(/[?#]/)[0];
+  return SCREENS.find((screen) => path === screen.link || path.startsWith(screen.link + '/'))?.link ?? null;
+}
+
 /** The same menu as one list (tests, shortcuts). */
-export function buildNav(can: Can, visible: Visible = () => true): NavItem[] {
-  return buildNavGroups(can, visible).flatMap((group) => group.items);
+export function buildNav(can: Can, visible: Visible = () => true, shown: Shown = () => true): NavItem[] {
+  return buildNavGroups(can, visible, shown).flatMap((group) => group.items);
 }
 
-/** Route guard: sends the user back to the dashboard when their roles do not allow the screen. */
+/** True when the roles of the user do not hide the section of the page. */
+function sectionAllowed(session: SessionService, url: string): boolean {
+  const section = sectionOfUrl(url);
+  return section === null || session.isSectionVisible(section);
+}
+
+/** Route guard: sends the user back to the dashboard when their roles do not allow the screen or hide it. */
 export function requirePermission(entityType: string, operation: Operation): CanActivateFn {
-  return () => inject(SessionService).can(entityType, operation) || inject(Router).parseUrl('/');
+  return (_route, state) => {
+    const session = inject(SessionService);
+    return (session.can(entityType, operation) && sectionAllowed(session, state.url)) || inject(Router).parseUrl('/');
+  };
 }
 
-/** Route guard: opens the screen when the role may read at least one of the entities. */
+/** Route guard: opens the screen when the role may read at least one of the entities and does not hide it. */
 export function requireAnyPermission(entityTypes: string[], operation: Operation): CanActivateFn {
-  return () => {
+  return (_route, state) => {
     const session = inject(SessionService);
-    return entityTypes.some((type) => session.can(type, operation)) || inject(Router).parseUrl('/');
+    const allowed = entityTypes.some((type) => session.can(type, operation)) && sectionAllowed(session, state.url);
+    return allowed || inject(Router).parseUrl('/');
   };
 }

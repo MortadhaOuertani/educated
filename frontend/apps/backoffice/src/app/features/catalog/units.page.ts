@@ -418,10 +418,10 @@ export class UnitsPage {
   protected unitActions(u: Parameters<typeof this.openUnit>[0] & { id: string; name: string }): (RowAction | null)[] {
     const ref = { type: 'TeachingUnit', id: u.id, what: `l’unité « ${u.name} »` };
     return [
-      this.session.can('StudyPlan', 'WRITE')
+      this.session.can('StudyPlanSubject', 'CREATE')
         ? { kind: 'add', label: 'Ajouter une matière', run: () => this.openSubject(u.id) }
         : null,
-      this.session.can('StudyPlan', 'WRITE') ? { kind: 'edit', run: () => this.openUnit(u) } : null,
+      this.act.edit(ref, () => this.openUnit(u)),
       this.act.remove(ref, () => this.loadPlans()),
     ];
   }
@@ -434,7 +434,7 @@ export class UnitsPage {
   ): (RowAction | null)[] {
     const ref = { type: 'StudyPlanSubject', id, what: `la matière « ${name} » de cette unité` };
     return [
-      this.session.can('StudyPlan', 'WRITE') ? { kind: 'edit', run: () => this.openSubject(unitId, subject) } : null,
+      this.act.edit(ref, () => this.openSubject(unitId, subject)),
       this.act.remove(ref, () => this.loadPlans()),
     ];
   }
@@ -444,7 +444,7 @@ export class UnitsPage {
   ): (RowAction | null)[] {
     const ref = { type: 'StudyPlanSubject', id: s.id, what: `la matière « ${s.subjectName} » de son unité` };
     return [
-      this.session.can('StudyPlan', 'WRITE') ? { kind: 'edit', run: () => this.editSubjectRow(s) } : null,
+      this.act.edit(ref, () => this.editSubjectRow(s)),
       this.act.remove(ref, () => this.loadPlans()),
     ];
   }

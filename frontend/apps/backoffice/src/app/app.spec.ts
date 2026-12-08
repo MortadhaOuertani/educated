@@ -4,7 +4,7 @@ import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree, provideRouter } from '@angular/router';
 import { Operation, SessionService, ApiService, LiveService } from '@edu/core';
-import { buildNav, requirePermission } from './core/access';
+import { buildNav, requirePermission, sectionOfUrl, sectionsOf } from './core/access';
 import { App } from './app';
 import { nextStatuses } from './features/document-requests/document-requests.model';
 import { planRest, remainingAmount } from './features/finances/finances.model';
@@ -15,7 +15,7 @@ const scolariteRights: Record<string, Operation[]> = {
   DocumentRequest: ['READ', 'WRITE', 'CREATE', 'NAVIGATE'],
 };
 
-function fakeSession(administrative: boolean, permissions: Record<string, Operation[]>) {
+function fakeSession(administrative: boolean, permissions: Record<string, Operation[]>, hidden: string[] = []) {
   const me = signal({ administrative, permissions });
   return {
     status: signal('ready'),
@@ -28,6 +28,7 @@ function fakeSession(administrative: boolean, permissions: Record<string, Operat
     logout: vi.fn(),
     can: (type: string, op: Operation) => administrative || (permissions[type] ?? []).includes(op),
     isModuleVisible: () => true,
+    isSectionVisible: (link: string) => administrative || !hidden.includes(link),
   };
 }
 
@@ -54,10 +55,24 @@ describe('back-office', () => {
         },
       ],
     });
-    const allowed = TestBed.runInInjectionContext(() => requirePermission('Student', 'READ')({} as never, {} as never));
-    const refused = TestBed.runInInjectionContext(() => requirePermission('Role', 'READ')({} as never, {} as never));
-    expect(allowed).toBe(true);
+    const open = (type: string, url: string) =>
+      TestBed.runInInjectionContext(() => requirePermission(type, 'READ')({} as never, { url } as never));
+    expect(open('Student', '/apprenants/42')).toBe(true);
+    const refused = open('Role', '/roles');
     expect(refused instanceof UrlTree && TestBed.inject(Router).serializeUrl(refused)).toBe('/');
+  });
+
+  it('sends users back to the dashboard from a section their role hides', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: SessionService, useValue: fakeSession(false, scolariteRights, ['/demandes']) },
+      ],
+    });
+    const open = (url: string) =>
+      TestBed.runInInjectionContext(() => requirePermission('DocumentRequest', 'READ')({} as never, { url } as never));
+    expect(open('/demandes') instanceof UrlTree).toBe(true);
+    expect(TestBed.runInInjectionContext(() => requirePermission('Student', 'READ')({} as never, { url: '/apprenants' } as never))).toBe(true);
   });
 
   it('offers only the allowed next statuses of a document request', () => {
@@ -89,7 +104,7 @@ describe('back-office', () => {
   });
 
   it('shows a module screen only to roles allowed to read it', () => {
-    const financeOnly = fakeSession(false, { Installment: ['READ'] });
+    const financeOnly = fakeSession(false, { StudentFeePlan: ['READ'], Installment: ['READ'] });
     const labels = buildNav(financeOnly.can).map((item) => item.label);
     expect(labels).toContain("Compte d'un apprenant");
     expect(labels).toContain('Échéances en retard');
@@ -99,7 +114,7 @@ describe('back-office', () => {
   });
 
   it('hides the screens of the modules the role does not show, even with the right to read them', () => {
-    const financeOnly = fakeSession(false, { Installment: ['READ'], Student: ['READ'] });
+    const financeOnly = fakeSession(false, { StudentFeePlan: ['READ'], Student: ['READ'] });
     const labels = buildNav(financeOnly.can, (module) => module === 'FINANCES').map((item) => item.label);
     expect(labels).toContain("Compte d'un apprenant");
     expect(labels).not.toContain('Étudiants');
@@ -108,13 +123,45 @@ describe('back-office', () => {
   it('shows only the finance lists a role reads (the fees and the teacher payments)', () => {
     const feesOnly = fakeSession(false, { FeeSchedule: ['READ'], TeacherPayment: ['READ'] });
     const labels = buildNav(feesOnly.can, (module) => module === 'FINANCES').map((item) => item.label);
+    expect(labels).toEqual(['Tableau de bord', 'Frais par niveau', 'Paiements du semestre']);
+  });
+
+  it('opens each section with its own object: statements, tranches, request sessions, mentions, units', () => {
+    const can = (type: string, op: Operation) =>
+      op === 'READ' &&
+      ['TeacherStatement', 'PaymentPeriod', 'InternshipCampaign', 'DefenseMention', 'TeachingUnit'].includes(type);
+    const labels = buildNav(can).map((item) => item.label);
     expect(labels).toEqual([
       'Tableau de bord',
-      'Frais par niveau',
+      'Sessions de demande',
+      'Mentions',
+      'Unités',
+      'Tranches de paiement',
       'États de réalisation',
       'Heures supplémentaires',
-      'Paiements du semestre',
     ]);
+  });
+
+  it('leaves out the sections the role hides, even with the right to read them', () => {
+    const can = (type: string, op: Operation) => op === 'READ' && ['Defense', 'DefenseMention'].includes(type);
+    const labels = buildNav(can, () => true, (link) => link !== '/mentions').map((item) => item.label);
+    expect(labels).toContain('Soutenances');
+    expect(labels).not.toContain('Mentions');
+  });
+
+  it('finds the section of a page, its detail pages included', () => {
+    expect(sectionOfUrl('/mentions')).toBe('/mentions');
+    expect(sectionOfUrl('/honoraires/etats/t1/2026-11?x=1')).toBe('/honoraires/etats');
+    expect(sectionOfUrl('/apprenants/42')).toBe('/apprenants');
+    expect(sectionOfUrl('/finances-autre')).toBeNull();
+    expect(sectionOfUrl('/')).toBeNull();
+  });
+
+  it('lists the sections of a module with the object each one needs', () => {
+    const stages = sectionsOf('STAGES');
+    expect(stages.map((s) => s.link)).toContain('/sessions-stage');
+    expect(stages.find((s) => s.link === '/sessions-stage')?.entityType).toBe('InternshipCampaign');
+    expect(stages.every((s) => s.link.startsWith('/'))).toBe(true);
   });
 
   it('computes what is left to pay on an installment in millimes', () => {
@@ -133,8 +180,11 @@ describe('back-office', () => {
     expect(slotProblem({ ...slot, endTime: '17:00' })).toBe('La fin doit être après le début.');
   });
 
-  it('opens a screen to a role given only one of the rights it lists (the student account with the payments right)', () => {
-    const can = (type: string, op: Operation) => type === 'Payment' && op === 'READ';
+  it('opens the student account to the roles that read the accounts, not to the payments right alone', () => {
+    expect(buildNav((type, op) => type === 'Payment' && op === 'READ').map((i) => i.label)).not.toContain(
+      "Compte d'un apprenant",
+    );
+    const can = (type: string, op: Operation) => type === 'StudentFeePlan' && op === 'READ';
     const labels = buildNav(can).map((item) => item.label);
     expect(labels).toContain("Compte d'un apprenant");
     expect(labels).not.toContain('Enseignants');
